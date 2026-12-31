@@ -1,0 +1,131 @@
+id: nestcode-pc-primer-canary
+title: 'NestCode: stage-1 pseudocode (pc) advisory primer — CLI, canary, A/B on real dispatches'
+column: backlog
+updated: 2026-12-31 21:36
+brief: Wire OPS-3636's winning pc (pseudocode-only) stage-1 into real dispatches as a fail-open advisory primer,
+  then A/B it on coding cards.
+priority: medium
+tags:
+- nestcode
+- eval
+- dispatch
+spec: 'Evidence (updated 2026-12-31):
+
+  - OPS-3636 reps=3 (evals/nestcode/reports/2026-12-30-p0-followup-reps-ref-tests.md): pc (pseudocode-only) beat
+  direct +16pp 1st-pass (64% vs 48%), -31% fix-iters (0.73 vs 1.06), fewer total tokens, 70% vs 67% held-out; pct
+  (pseudocode+tests) was worse than pc.
+
+  - OPS-3692 weak stage-2 (or-free-gemma31b, 44/44): confirmed pct self-inflates without held-out gain (64% vs direct
+  68%).
+
+  - Stage-1 JSON adherence: gemini-3.5-flash-lite-free 100%, qwen3:14b @ tony-omen 82% (clears 80% gate), qwen2.5-coder:7b
+  59% (fails), BitNet b1.58 2B4T base GGUF (SYS-3694) 0/9 (rejected — no instruct tuning).
+
+
+  Phase 1 — scripts/nestcode/stage1_pc.py (module + CLI):
+
+  - Reuse STAGE1_PC_TEMPLATE / litellm_generate / extract_json from evals/nestcode/run_eval.py; pc-only (no tests[]).
+
+  - Enforce JSON-schema structured output (LiteLLM response_format, Ollama format).
+
+  - Ground in repo by passing a <=4KB signature outline (imports + def/class/fn/struct) of files in action.touched_paths
+  or paths found in spec.
+
+  - 15s timeout, fail-open returning None; return {ok, pseudocode, model, latency_ms, tokens_in, tokens_out}.
+
+  - CLI: --card-id <id> and --spec-file <path>. Manually test on 5-10 real backlog coding cards and record samples
+  in a short report.
+
+
+  Phase 2 — advisory primer hook in scripts/board/runner-agent.py:
+
+  - Hook next to dt.build_task_text (same fail-open pattern as KNOWN_PITFALLS primer, never a claim blocker).
+
+  - Gated by env NESTCODE_PC_PRIMER=1 on ONE runner + card tag nestcode-pc.
+
+  - Writes taskdir/stage1-pc.json, appends ''## STAGE-1 DRAFT PSEUDOCODE (ADVISORY)'' with anti-anchoring header
+  (codebase conventions and compiler/test errors override the outline) to prompt.txt, and posts comms ''nestcode-pc
+  injected (model, latency, tokens)''.
+
+  - Output never touches allowed_paths, host pins, or gates. Free LiteLLM only (gemini-3.5-flash-lite-free, $0).
+
+
+  Phase 3 — 50/50 A/B on coding cards only:
+
+  - Eligible only when task_class=repo_fix AND touched_paths has .py/.rs/.ts/.go (excluding pure docs/ssot/ansible).
+
+  - Arm = sha256(card_id) % 2; control logs ''nestcode-pc control''.
+
+  - After ~20-30 cards/arm, compare: 1st-attempt pass rate, spec-gap remainder rate, wall-time + stage-2 cost, stage-1
+  parse/fallback rate.
+
+  - Promote only if pc wins 1st-attempt pass or cuts cost/time >=15% with no regression in spec-gap/test-gate failures.
+
+  - Optional later: calibrated kev-0.8b (KNB-3614) as stage-0 use_pc router.
+
+
+  Done when:
+
+  - stage1_pc.py + tests merged; canary hook merged behind env flag (off by default); A/B report under evals/nestcode/reports/
+  + ssot.nest-bench.yml nestcode entry updated.
+
+
+  Executor fit: devin lane (multi-step, touches runner-agent.py). Enabling NESTCODE_PC_PRIMER=1 on a runner host
+  is a separate Ansible step.'
+ansible: 'na: repo code + env flag on one runner; any runner env change lands via ansible as a separate step'
+ref: OPS-3891
+comms:
+- at: 2026-12-31 21:36
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-31 21:36
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 21:36
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 21:36
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): nestcode-p0-followup-reps-ref-tests-spec-gap (evals/nestcode/run_eval.py,
+    host:tony-omen); nestcode-p0-followup-tails-spec-gap (evals/nestcode/reports/2026-12-30-p0-followup-reps-ref-tests.md,
+    evals/nestcode/run_eval.py, host:tony-omen); phone-screen-to-tv-hls-cast (host:tony-omen) — auto-extracted hints,
+    verify before parallel dispatch'
+- at: 2026-12-31 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-tails'' (review/done shares 14b, arm, direct,
+    followup, gemma31b, ollama)'
+- at: 2026-12-31 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-reps-ref-tests'' (review/done shares 1st,
+    beat, bitnet, coder, direct, followup)'
+- at: 2026-12-31 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-llm-packs-constrained-json-output-74391b'' (backlog/idle
+    shares outline, output, parse, structured)'
+- at: 2026-12-31 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares behind, cost,
+    reuse, total)'
+- at: 2026-12-31 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-selfcontained-corpus'' (doing/idle shares arm, coding,
+    held, record, self, task)'
+- at: 2026-12-31 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares advisory, flag, format,
+    pattern)'
+- at: 2026-12-31 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares arm, enforce,
+    entry)'
+- at: 2026-12-31 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares pattern,
+    touch)'
+- at: 2026-12-31 21:36
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-31, ansible=na: repo code + env flag on one runner; any runner env
+    change lands via ansible  by devin: stamp verified refs and ansible-first disposition at filing'
+spec_verified: '2026-12-31'
