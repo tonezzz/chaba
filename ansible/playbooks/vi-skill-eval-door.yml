@@ -2,7 +2,7 @@
 # (DEV-2430 skill-gym eval door, card
 # trading-skill-gym-tools-for-clawbot-herm-2eef71).
 #
-# The unit serves scripts/vi-skill-eval-door.py — a single-flight HTTP
+# The unit serves scripts/trading/vi/vi-skill-eval-door.py — a single-flight HTTP
 # wrapper around vi-skill-eval.py (stages 1-2 only; sealed verdicts are
 # unreachable by construction). tailnet-only bind 100.68.142.13:8791.
 #
@@ -18,7 +18,7 @@
 # unit_scope=user, unit_state=started).
 #
 # Prereq: the job-exec checkout ~/CascadeProjects/chaba on tony-dell must
-# carry scripts/vi-skill-eval-door.py (chaba-repo-sync.timer, hourly;
+# carry scripts/trading/vi/vi-skill-eval-door.py (chaba-repo-sync.timer, hourly;
 # 15-min cadence on dell) — without it the unit crash-loops on start.
 
 - name: tony-dell vi-skill-eval-door.service — converge unit file
@@ -31,7 +31,7 @@
     vi_skill_eval_door_unit_src: "{{ playbook_dir }}/../../systemd/vi-skill-eval-door.service"
     vi_skill_eval_door_unit_dest: /home/tony/.config/systemd/user/vi-skill-eval-door.service
     vi_skill_eval_door_checkout: /home/tony/CascadeProjects/chaba
-    vi_skill_eval_door_script: /home/tony/CascadeProjects/chaba/scripts/vi-skill-eval-door.py
+    vi_skill_eval_door_script: /home/tony/CascadeProjects/chaba/scripts/trading/vi/vi-skill-eval-door.py
 
   tasks:
     - name: Scope guard — apply requires --limit tony-dell
