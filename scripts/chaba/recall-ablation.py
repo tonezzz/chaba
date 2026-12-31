@@ -47,6 +47,30 @@ REPORT = Path.home() / ".local/share/chaba/report.yml"
 BM25_K1 = 1.2
 BM25_B = 0.75
 
+# Canonical-doc prior (OPS-3812, 2026-12-31): the corpus is dominated by
+# thousands of small kanban card files that are keyword-dense and win the
+# filename boost, so canonical SSOT declarations (ssot.jobs.yml,
+# ssot.kanban.yml, ...) rank 40-1000+ on "where is X documented" questions
+# while the answer file sits in the corpus. Golden-set audit: ZERO cases
+# expect a card/archive file — cards are ephemeral workflow state, SSOT
+# files are the durable answer. Prior multiplies the file score.
+PRIOR_CANONICAL = 4.0     # ssot.*.yml anywhere + infrastructure/
+PRIOR_DEFAULT = 1.0
+PRIOR_JOBS = 0.5          # dated job reports under */jobs/
+PRIOR_EPHEMERAL = 0.10    # kanban cards, card-archive, */archive/*
+
+
+def _path_prior(p) -> float:
+    s = str(p)
+    name = p.name.lower()
+    if "/kanban/cards" in s or "card-archive" in s or "/archive/" in s:
+        return PRIOR_EPHEMERAL
+    if name.startswith("ssot.") or "/infrastructure/" in s:
+        return PRIOR_CANONICAL
+    if "/jobs/" in s:
+        return PRIOR_JOBS
+    return PRIOR_DEFAULT
+
 STOP = set("""a an the is are was were be been of for to in on at by with from
 what which who whom how where when why does do did can could should would
 mean means host hosts run runs service services component declared find
@@ -172,6 +196,7 @@ def _rank(question: str, files: list[Path]) -> list[Path]:
         best = max(score(c) for c in chunks)
         best += 5.0 * sum(1 for q in qs
                           if q in _norm_token(p.name.lower()))
+        best *= _path_prior(p)
         if best:
             scored.append((best, str(p), p))
     scored.sort(key=lambda x: (-x[0], x[1]))
