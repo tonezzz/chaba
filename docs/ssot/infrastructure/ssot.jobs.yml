@@ -6738,11 +6738,93 @@ jobs:
   after: network-online.target
   wants: network-online.target
   cwd: /home/tony/CascadeProjects/chaba-tony-dell
-  exec: "/bin/bash -c 'cd /home/tony/CascadeProjects/chaba-tony-dell && /usr/bin/python3 scripts/audit-hosts.py --all --cards || true; /usr/bin/python3 scripts/audit-hosts.py --consolidate; /usr/bin/python3 scripts/home-assistant/command-truth.py --cards || true; /usr/bin/python3 scripts/report-system.py' >> /home/tony/CascadeProjects/chaba-tony-dell/logs/system-report.log 2>&1"
+  exec: "/bin/bash -c 'cd /home/tony/CascadeProjects/chaba-tony-dell && export CHABA_AUDIT_CARDS_DIR=$HOME/CascadeProjects/chaba-kanban-sync/docs/ssot/kanban/cards && mkdir -p \"$CHABA_AUDIT_CARDS_DIR\" && /usr/bin/python3 scripts/audit-hosts.py --all --cards || true; /usr/bin/python3 scripts/audit-hosts.py --consolidate; /usr/bin/python3 scripts/home-assistant/command-truth.py --cards || true; /usr/bin/python3 scripts/report-system.py' >> /home/tony/CascadeProjects/chaba-tony-dell/logs/system-report.log 2>&1"
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).
     StandardOutput=/StandardError=append:logs/system-report.log
     preserved via ExecStart >>; live User=tony dropped (user unit);
-    multi-line bash -c collapsed to one logical line.'
+    multi-line bash -c collapsed to one logical line.
+    2026-12-30 (OPS-3765): CHABA_AUDIT_CARDS_DIR redirects the
+    audit-auto-*/cast-auto-command-truth card writes into the
+    chaba-kanban-sync detached worktree — the mirror/exec checkouts
+    can never commit cards/, so writes there stranded ~12 audit-auto
+    files. kanban-sync.sh commits+pushes docs/ssot/kanban/cards/
+    every 15min, same lane as runner-fleet-health/cms-auto cards.'
+- id: checkout-writer-audit
+  name: Checkout single-writer lint (daily 06:50)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:50:00'
+  persistent: true
+  timeout: 5m
+  exec: /bin/bash %h/CascadeProjects/chaba/scripts/check-single-writer.sh --strict
+  note: 'OPS-3765 (2026-12-30): scheduled run of the checkout role/
+    divergence/untracked-ssot-artifact lint. --strict exits nonzero on
+    any finding so job-health-sweep cards it; warn-only without the
+    flag. Scans ~/CascadeProjects/chaba* on the host it runs on.'
+- id: checkout-writer-audit-idc03
+  name: Checkout single-writer lint (daily 06:50)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:50:00'
+  persistent: true
+  timeout: 5m
+  exec: /bin/bash %h/CascadeProjects/chaba/scripts/check-single-writer.sh --strict
+  note: 'OPS-3765 (2026-12-30): idc03 holds the served writer plus
+    exec/job checkouts — the highest-value host for this lint.'
+- id: checkout-writer-audit-idc02
+  name: Checkout single-writer lint (daily 06:50)
+  host: idc02
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:50:00'
+  persistent: true
+  timeout: 5m
+  exec: /bin/bash %h/CascadeProjects/chaba/scripts/check-single-writer.sh --strict
+  note: 'OPS-3765 (2026-12-30).'
+- id: checkout-writer-audit-con01
+  name: Checkout single-writer lint (daily 06:50)
+  host: con01
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:50:00'
+  persistent: true
+  timeout: 5m
+  exec: /bin/bash %h/CascadeProjects/chaba/scripts/check-single-writer.sh --strict
+  note: 'OPS-3765 (2026-12-30).'
+- id: checkout-writer-audit-mn01
+  name: Checkout single-writer lint (daily 06:50)
+  host: mn01
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:50:00'
+  persistent: true
+  timeout: 5m
+  exec: /bin/bash %h/CascadeProjects/chaba/scripts/check-single-writer.sh --strict
+  note: 'OPS-3765 (2026-12-30). Portable host — Persistent catchup
+    covers sleep.'
+- id: checkout-writer-audit-tony-omen
+  name: Checkout single-writer lint (daily 06:50)
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:50:00'
+  persistent: true
+  timeout: 5m
+  exec: /bin/bash %h/CascadeProjects/chaba/scripts/check-single-writer.sh --strict
+  note: 'OPS-3765 (2026-12-30).'
+- id: checkout-writer-audit-macbook
+  name: Checkout single-writer lint (daily 06:50)
+  host: macbook
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:50:00'
+  persistent: true
+  timeout: 5m
+  exec: /bin/bash %h/CascadeProjects/chaba/scripts/check-single-writer.sh --strict
+  note: 'OPS-3765 (2026-12-30). Portable host — Persistent catchup
+    covers sleep.'
 - id: cms-h3-publish
   name: Publish public CMS pages to chaba.h3 every 15min
   host: tony_dell

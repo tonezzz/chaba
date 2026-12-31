@@ -1,0 +1,9 @@
+[Unit]
+Description=Checkout single-writer lint (daily 06:50) (job:checkout-writer-audit-idc03, rendered from ssot.jobs.yml — do not edit)
+ConditionPathExists=!%h/var/chaba/state/saturation-shed.active
+
+[Service]
+Type=oneshot
+TimeoutStartSec=300
+ExecStart=/bin/bash %h/CascadeProjects/chaba/scripts/check-single-writer.sh --strict
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job checkout-writer-audit-idc03 --host idc03 --unit %n
