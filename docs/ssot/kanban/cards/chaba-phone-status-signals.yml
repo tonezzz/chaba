@@ -1,7 +1,7 @@
 id: chaba-phone-status-signals
 title: 'Chaba App: enrich debug /status + instrument silent agents'
 column: review
-updated: 2027-01-01 00:44
+updated: 2027-01-01 00:47
 brief: Debug /status emits only version/persona/ws_state/log_tail while the app knows far more. Merge DeviceOps.statusJson
   fields, expose per-agent Diagnostics chips, control/hb/screen-capture/dcim state; add Diagnostics.status emitters
   to agents that report nothing (dcim, location, wakeword, recorder, screencapture, debugserver).
@@ -40,10 +40,9 @@ action:
     | devin-task-20270101-002420-two-part-signal-upgrade-for-th.service: Consumed 1min 14.493s CPU time, 694.8M
     memory peak, 0B memory swap peak.'
   verified: true
+  sweep:
+    close_held: 2027-01-01 00:47
 comms:
-- at: 2026-12-30 16:49
-  from: chaba
-  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
 - at: 2026-12-30 16:49
   from: chaba
   text: 'tony-omen defers: host overloaded (5m load/core 1.16 > 0.8)'
@@ -733,6 +732,9 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20270101-002420-two-part-signal-upgrade-for-th,
     branch dispatch/20270101-002420-two-part-signal-upgrade-for-th'
+- at: 2027-01-01 00:47
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''feat-debug-status-signals-is-c''] block close)'
 note: Repo ~/CascadeProjects/chaba-phone. Follow-up to OPS-3760 debug server. Manual/session work — repo not in
   dispatch whitelist.
 ref: OPS-3775
@@ -763,3 +765,4 @@ requests:
   suggested: tony-dell session (OPS-3754 owner) fetches bundle onto feat/debug-status-signals then merges to main
     — no publish-apk.sh
 review_kind: verify
+awaiting_action: true
