@@ -1,7 +1,7 @@
 id: os-update-scheduled-cadence-20261222
 title: 'Decide cadence for os-update.yml: scheduled fleet apt dist-upgrade vs manual-only'
 column: backlog
-updated: 2026-12-31 12:10
+updated: 2026-12-31 12:26
 brief: 'unattended-upgrades covers security-only; the non-security backlog grew to 233 pkgs on mn01 before the first
   manual os-update.yml run (2026-12-22). Options: (a) monthly systemd timer running playbooks/os-update.yml via
   ansible-run.sh with reboot reporting only; (b) weekly report-only run that files a card when backlog >N; (c) keep
@@ -12,9 +12,6 @@ spec: 'Playbook: ansible/playbooks/os-update.yml (added 2026-12-22, card OPS-297
   + render-jobs.py --install. Reboot stays a separate gated decision either way.'
 ref: OPS-2975
 comms:
-- at: 2026-12-29 17:12
-  from: chaba
-  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
 - at: 2026-12-29 17:13
   from: chaba
   text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -695,6 +692,9 @@ comms:
 - at: 2026-12-31 12:10
   from: chaba
   text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 12:26
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.74 > 0.7)'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
