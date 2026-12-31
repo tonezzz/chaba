@@ -60,6 +60,7 @@ except ImportError:
 ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CORPUS = ROOT / "scripts/bench-kanban-triage-corpus.json"
 DEFAULT_CARDS = ROOT / "docs/ssot/kanban/cards"
+DEFAULT_GOLD_OVERRIDE = ROOT / "scripts/bench-kanban-triage-gold-override.json"
 REPORTS = ROOT / "docs/reports"
 
 GOLD_WINDOW = 10
@@ -160,6 +161,49 @@ def evidence_for(comms, primary):
         if len(out) >= 2:
             break
     return out
+
+
+def load_gold_override(path):
+    """OPS-3719: rule-independent adjudicated gold overlay.
+
+    Regex-derived gold is circular — it is produced by the same
+    classify_comms() the l0 lane runs, so with aligned evidence windows
+    l0 scores 1.000 by construction and the promotion gate is unwinnable
+    (verified 2026-12-31: --comms-window 10 -> l0 macro-F1 1.000).
+    The override file maps card ref -> {blocker_classes,
+    primary_actionable, evidence?, rationale?} labelled by reading the
+    comms, not by the regex. Unlisted refs keep regex gold."""
+    if not path:
+        return {}
+    try:
+        d = json.loads(Path(path).expanduser().read_text(encoding="utf-8"))
+    except Exception as e:
+        print(f"gold override: load failed ({e})")
+        return {}
+    cards = d.get("cards") if isinstance(d, dict) else d
+    return cards if isinstance(cards, dict) else {}
+
+
+def apply_gold_override(corpus, override):
+    """Rewrite c['gold'] for refs present in the override; returns count."""
+    n = 0
+    for c in corpus.get("cards") or []:
+        ref = str(c.get("ref") or "")
+        o = override.get(ref) or override.get(ref.upper()) \
+            or override.get(ref.lower())
+        if not isinstance(o, dict):
+            continue
+        gold = c.setdefault("gold", {})
+        if o.get("blocker_classes") is not None:
+            gold["blocker_classes"] = sorted(o["blocker_classes"])
+        if o.get("primary_actionable"):
+            gold["primary_actionable"] = o["primary_actionable"]
+        if o.get("evidence"):
+            gold["evidence"] = list(o["evidence"])
+        gold["adjudicated"] = True
+        gold["adjudication_rationale"] = o.get("rationale")
+        n += 1
+    return n
 
 
 def _corpus_card(d, comms):
@@ -594,6 +638,9 @@ def main():
                     help="board-api base URL for --live")
     ap.add_argument("--corpus", default=str(DEFAULT_CORPUS))
     ap.add_argument("--cards-dir", default=str(DEFAULT_CARDS))
+    ap.add_argument("--gold-override", default=str(DEFAULT_GOLD_OVERRIDE),
+                    help="Adjudicated gold overlay JSON (ref -> gold); "
+                         "auto-loads when the file exists, '' disables")
     ap.add_argument("--limit", type=int, default=25)
     ap.add_argument("--comms-window", type=int, default=5)
     ap.add_argument("--lanes", default="l0,hermes,clawbot,flash-lite")
@@ -628,9 +675,16 @@ def main():
     else:
         corpus = json.loads(corpus_path.read_text(encoding="utf-8"))
     cards = corpus["cards"][:args.limit]
+    n_override = 0
+    if args.gold_override:
+        override = load_gold_override(args.gold_override)
+        n_override = apply_gold_override(corpus, override)
+        if n_override:
+            cards = corpus["cards"][:args.limit]
     print(f"corpus {corpus.get('source') or corpus_path.name}: "
           f"{len(cards)} cards, gold_window={corpus['gold_window']}, "
-          f"visible={args.comms_window}")
+          f"visible={args.comms_window}"
+          + (f", gold_override={n_override}" if n_override else ""))
 
     if not args.no_lock:
         lockdir = Path(tempfile.gettempdir())
@@ -728,6 +782,7 @@ def main():
             "ollama_model": args.ollama_model,
             "corpus": str(corpus_path),
             "live": bool(args.live),
+            "gold_override_cards": n_override,
             "clean_streaks": streaks}
     jp.write_text(json.dumps({"meta": meta, "summary": rows, "details": details}, indent=2),
                   encoding="utf-8")
