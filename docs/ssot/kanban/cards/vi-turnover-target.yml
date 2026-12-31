@@ -1,7 +1,7 @@
 id: vi-turnover-target
 title: 'VI turnover: add >=2-quarter min-hold shadow variant (live rebalance turns ~14%/qtr, bleeds on spreads)'
-column: doing
-updated: 2026-12-31 08:32
+column: backlog
+updated: 2026-12-31 08:35
 priority: high
 tags:
 - vi
@@ -581,6 +581,14 @@ comms:
   from: chaba
   text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261231-075607-problem-the-live-vi-paper-quar,
     branch dispatch/20261231-075607-problem-the-live-vi-paper-quar on tony-omen'
+- at: 2026-12-31 08:35
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261231-083147-problem-the-live-vi-paper-quar.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-31 08:35
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-31 09:35'
 action:
   sweep:
     stalled_claim: 2026-12-26 09:51
@@ -589,26 +597,25 @@ action:
     spec_cov_carded: vi-turnover-target-spec-gap
     verify_hold: 2026-12-31 00:17
   type: dispatch
-  status: running
+  status: failed
   queued_at: 1798678787
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 2
-  last_failure: 'exit=1  devin-task-20261231-075607-problem-the-live-vi-paper-quar.service: Failed with result ''exit-code''.
-    | devin-task-20261231-075607-problem-the-live-vi-paper-quar.service: Consumed 3.995s CPU time over 4.042s wall
-    clock time, 162M memory peak.'
-  result: 'exit=1  devin-task-20261231-075607-problem-the-live-vi-paper-quar.service: Failed with result ''exit-code''.
-    | devin-task-20261231-075607-problem-the-live-vi-paper-quar.service: Consumed 3.995s CPU time over 4.042s wall
-    clock time, 162M memory peak.'
+  last_failure: 'exit=1 evin-task-20261231-083147-problem-the-live-vi-paper-quar.service: Failed with result ''exit-code''.
+    | devin-task-20261231-083147-problem-the-live-vi-paper-quar.service: Consumed 4.041s CPU time over 4.226s wall
+    clock time, 240.8M memory peak.'
+  result: 'exit=1 evin-task-20261231-083147-problem-the-live-vi-paper-quar.service: Failed with result ''exit-code''.
+    | devin-task-20261231-083147-problem-the-live-vi-paper-quar.service: Consumed 4.041s CPU time over 4.226s wall
+    clock time, 240.8M memory peak.'
   runner: tony-omen
   task_id: 20261231-083147-problem-the-live-vi-paper-quar
 spec_verified: '2026-12-29'
 ansible: 'na: triage pass; use ansible/SSOT path if host mutation is required'
 claim:
   since: 2026-12-31 08:30
-  session: 20261231-083147-problem-the-live-vi-paper-quar
 requests:
 - id: v1-minhold2q-is-seeded-ca450e2-and-turno-3e92cc
   ask: 'v1-minhold2q is seeded (ca450e2) and turnover reporting is in — but the merged retention rule (incumbent
