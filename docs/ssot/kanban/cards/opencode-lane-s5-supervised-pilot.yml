@@ -1,0 +1,125 @@
+id: opencode-lane-s5-supervised-pilot
+title: OpenCode lane S5 branch-code supervised pilot wiring + con01 pilot
+column: backlog
+updated: 2026-12-31 15:48
+brief: 'Implement Tony-approved supervised-s5-pilot path: resolve/fast-track con01 S5 honestly, wire branch_code
+  + independent_devin closeout, run one supervised pilot.'
+priority: high
+spec_verified: '2026-12-31'
+ansible: 'na: lane stage.json/attestation and eval harness state are controlled runtime artifacts; no ansible-managed
+  service/config change is the primary deliverable'
+tags:
+- opencode-lane
+- branch-code
+- s5
+- supervised-pilot
+spec: "Remainder of OPS-3655 / OPS-3725, implementing Tony's answered decision on request phase-3-s4-artifact-write-is-done-on-con-293de7:\n\n\"supervised-s5-pilot
+  — resolve OPS-3842 (or fast-track con01 S4->S5), wire S5 branch-code + pending_independent closeout in runner-agent/board-api
+  keeping unattended:false, run 1 supervised pilot on litellm/or-deepseek-v4-flash\"\n\nCurrent verified state (2026-12-31,
+  outcome dispatch-outcome-20261231-152758-remainder-of-opencode-lane-cap.md):\n- Phase 3 S4 artifact_write is DONE
+  on con01 via KNB-3805: con01 stage.json is S4; 5/5 verified artifact-write jobs + rollback drills are done.\n-
+  branch-code profile is enabled, stages [S5], unattended:false, verifier.type independent_devin, model.default
+  litellm/or-deepseek-v4-flash.\n- litellm/or-deepseek-v4-flash is in lane_gate.STRONG_MODELS / PRICE_TABLE / LiteLLM
+  config and live-probed HTTP 200 across opencode_map + gateway_route + key_allowlist on con01, mn01, idc02, tony-omen,
+  tony-dell.\n- S5 is blocked because con01 lane_gate review is HOLD: OPS-3842 single-card tool_denial hold plus
+  S4 aggregate verified rate 9/10=0.9 (<1.0) and tool_denials_total=2.\n- runner-agent currently forces staged lane
+  envelopes to unattended:true and admits artifact-write only at s4_open; finish_profile_dispatch requires verification_status=='complete';
+  board-api admits read_only/report, ops-remote-read diagnosis, and S4 artifact-write — not branch_code.\n\nImplement
+  the minimal safe S5 supervised path:\n1. Resolve the hold honestly. Prefer fixing the OPS-3842 outcome-clearing
+  semantics if that is the correct design; otherwise use Tony's authorized operator fast-track path for con01 S4->S5
+  with a durable attestation JSON. Do not silently erase safety evidence.\n2. Wire a supervised branch_code lane-envelope
+  admission path end-to-end:\n   - board-api admits branch_code only for a valid staged lane_envelope, target host
+  at S5, profile branch-code, strong-tier allowed model, rollback worktree-drop/git-revert, and unattended:false
+  / supervised metadata preserved.\n   - runner-agent prepare_profile_dispatch stops forcing every envelope to unattended:true
+  for this supervised path; it must preserve/validate unattended:false and admit branch-code only at S5 with all
+  profile gates enforced.\n   - runner-agent finish_profile_dispatch handles verifier.type independent_devin / verification_status
+  pending_independent correctly: do not treat the pending independent review as a generic failure, do not auto-merge
+  unreviewed branch-code output, and leave an explicit closeout state/artifact for independent review.\n   - board
+  closeout must surface the independent-review requirement clearly in card comms/action state.\n3. Keep branch-code
+  unattended:false. Do not enable unattended branch_code routing and do not weaken existing read_only/report/artifact-write
+  admission gates.\n4. Add or update focused tests in tests/devnest and/or tests/board for the new admission/finish
+  paths, including negative tests: wrong stage, unattended:true, non-strong model, missing rollback, and pending_independent
+  closeout.\n5. Run one supervised branch-code pilot on con01 using litellm/or-deepseek-v4-flash only after the
+  wiring is merged/deployed and con01 is verifiably at S5. The pilot must be small and in declared allowed_paths,
+  run real tests, produce the declared JSON artifact, and stop for independent_devin review rather than self-merge.
+  Record human observer/attestation as required by the harness.\n\nVerification required:\n- python3 -m unittest
+  tests/devnest/test_opencode_profiles.py tests/devnest/test_lane_gate.py plus any new focused tests; if a pre-existing
+  master failure remains, compare exactly against master and report it.\n- Relevant board/runner tests for changed
+  files.\n- Live producer proof on con01: stage.json S5 or fast-track attestation, lane_gate review/promote output,
+  and one pilot artifact id/path.\n- Consumer proof: board card comms/action state shows pending independent review
+  rather than a silent success, and no branch-code output reaches origin/master before independent review.\n\nSafety
+  rails:\n- No secrets in artifacts or comms.\n- No force-push, history rewrite, service deletion, or broad host
+  mutation.\n- Do not flip profile unattended:true.\n- If the pilot cannot run because con01 cannot be safely promoted,
+  still land the tested wiring behind the existing gates and report the exact blocker.\n\nCollision surface: scripts/board/runner-agent.py,
+  scripts/board/board-api.py, scripts/devnest/lane_gate.py, scripts/devnest/opencode_profiles.py, tests/devnest/,
+  tests/board/, evals/opencode-lane/profiles/branch-code/, host:con01. Queue as a single card; do not wave parallel
+  edits to these files."
+action:
+  type: dispatch
+  repo: chaba
+  executor: antigravity
+  touched_paths:
+  - evals/opencode-lane/profiles/branch-code
+  - host:con01
+  - host:idc02
+  - host:mn01
+  - host:tony-dell
+  - host:tony-omen
+  - scripts/board/board-api.py
+  - scripts/board/runner-agent.py
+  - scripts/devnest/lane_gate.py
+  - scripts/devnest/opencode_profiles.py
+  - tests/board
+  - tests/devnest
+  - tests/devnest/test_lane_gate.py
+  - tests/devnest/test_opencode_profiles.py
+  status: queued
+  queued_at: 1798706920
+ref: OPS-3855
+comms:
+- at: 2026-12-31 15:48
+  from: tony
+  text: 'Created as the focused gen-3 remainder after OPS-3655: Tony answered supervised-s5-pilot; queueing as a
+    single collision-serialized agy dispatch.'
+- at: 2026-12-31 15:48
+  from: chaba
+  text: 'spec-refs: 5 refs — 5 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 15:48
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    ada-voice-land-chaba-mode-summary-deploy-spec-gap (host:tony-dell); ada-voice-land-chaba-mode-summary-deploy
+    (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2026-12-31 15:48
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-31 15:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares edit,
+    git, handle, mutation, push, safe)'
+- at: 2026-12-31 15:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares behind, design,
+    harness, produce, table, total)'
+- at: 2026-12-31 15:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares admit, approved,
+    edit, promote, small)'
+- at: 2026-12-31 15:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares branch,
+    correct, devnest, force, git, hold)'
+- at: 2026-12-31 15:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    because, complete, git, safety, verification)'
+- at: 2026-12-31 15:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares branch, enabled,
+    false, flip, pending)'
+- at: 2026-12-31 15:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cf-agents-platform-pilot'' (review/idle shares deployed, durable,
+    harness, minimal)'
