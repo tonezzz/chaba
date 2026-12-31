@@ -6,7 +6,7 @@ subtitle: Production catalog of execution lanes — which work avoids paid
   OPS-0823.
 icon: route
 version: 1
-updated: 2026-12-28
+updated: 2026-12-31
 
 # Routing model (the one rule that makes the math work)
 # Interactive workstation Antigravity (`agy`) tool surface lives in
@@ -205,13 +205,12 @@ lanes:
       or gemini fallback so a job never stalls (chat-local lesson)
 
   free-opencode:
-    label: Free OpenCode executor lane — post-closeout
+    label: Free OpenCode executor lane — S3 staged pool
     status: >-
-      gated — supervised pilot only; OPS-0846 proven 2026-10-26 (Dell
-      closeout probe landed dispatch worktree + branch + flash-lite +
-      push + baseline-aware gate + auto-merge). OPENCODE_LANES=1 per
-      supervised push-capable runner; pilot cards devnest-fl-pilot-*
-      (job doc docs/ssot/jobs/devnest/2026-10-26-free-lane-savings-pilot.yml)
+      live — S3 5-host staged pool (idc02, con01, mn01, tony-omen,
+      tony-dell); report_triage auto-stages ops-bounded-report
+      (OPS-0846 proven 2026-10-26; fast-tracked 2026-12-23..29).
+      job doc docs/ssot/jobs/devnest/2026-10-26-free-lane-savings-pilot.yml
     plane: work
     executor: >-
       runner-agent start_opencode_lane: dispatch/<tid> worktree +
@@ -435,7 +434,7 @@ lanes:
 
   antigravity:
     label: Antigravity CLI headless lane (agy-dispatch)
-    status: pilot
+    status: live (tony-dell API-key lane; auto-route active when claude unavailable or on free_lane spillover)
     plane: work
     executor: >-
       scripts/devin/agy-dispatch.sh — runs unmodified `agy` CLI in
@@ -451,7 +450,8 @@ lanes:
       devin-lane semaphore.
     task_classes:
       - repo tasks explicitly pinned action.executor=antigravity
-      - R0/R1 pilot cards before any auto-routing
+      - bounded single-repo repo_fix / verify_only / report_triage via dr.agy_route (when claude pool is braked/unavailable)
+      - single-repo non-deploy free_lane spillover from lane_envelope_fallback
     verifier: >-
       dispatch-outcome-<task>.md + terminal stream-json result.status ==
       SUCCESS + merge-sweep close-out
@@ -462,8 +462,8 @@ lanes:
       dispatch-outcome-<task>.md + $DISPATCH_DIR/tasks/<id>/transcript.jsonl
       (includes usage tokens and conversation_id)
     escalation: >-
-      declared pins fail closed (never fall back to devin); operator
-      reroutes or re-queues on auth/quota error
+      declared pins fail closed (never fall back to devin); auto-routed
+      failures escalate one tier to devin (EXECUTOR_TIER_UP)
 
   manual:
     label: Tony's hands — terminal lane

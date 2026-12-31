@@ -120,7 +120,7 @@ class TestResolution(unittest.TestCase):
                  spec="collect the host facts and write the report",
                  action={"type": "dispatch", "status": "idle",
                          "lane": "free_lane",
-                         "task_class": "report_triage"})
+                         "task_class": "repo_fix"})
         ok, ex, why = swe.eligible(c)
         self.assertFalse(ok)
         self.assertIn("fallback->devin(task-class-rejected)", why)

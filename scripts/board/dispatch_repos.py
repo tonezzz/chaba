@@ -1241,7 +1241,13 @@ def _lane_envelope_plan(card: dict, lane: str,
     # dispatch worktree, so a foreign-repo card can never satisfy them.
     if canon_repo(str(a.get("repo") or "chaba")) != "chaba":
         return None, "foreign-repo"
-    prof_id = card_profile(card) or LANE_PROFILES.get(lane)
+    prof_id = card_profile(card)
+    if not prof_id:
+        if lane == "free_lane" \
+                and str(a.get("task_class") or "").strip() == "report_triage":
+            prof_id = "ops-bounded-report"
+        else:
+            prof_id = LANE_PROFILES.get(lane)
     if not prof_id or not PROFILE_ID_RE.match(prof_id) \
             or prof_id not in STAGED_LANE_PROFILES:
         return None, "profile-not-staged"
@@ -1460,7 +1466,8 @@ def lane_envelope_plan(card: dict, lane: str, repo_root=None) -> dict | None:
 
 
 def lane_envelope_fallback(card: dict, lane: str,
-                           repo_root=None) -> dict | None:
+                           repo_root=None,
+                           default_executor: str = "devin") -> dict | None:
     """Executor fallback for a free_lane card whose lane_envelope
     could not be staged (queue-lane-envelope-devin-fallback).
 
@@ -1468,9 +1475,9 @@ def lane_envelope_fallback(card: dict, lane: str,
     guard used to sit HELD at claim forever ('lane free_lane resolves
     to the opencode executor but action.lane_envelope is not staged')
     until someone hand-pinned executor=devin. This returns that pin
-    automatically: {"executor": <declared executor or "devin">,
-    "reason": <plan refusal slug>} or None when the card carries other
-    lane evidence and must keep the hold.
+    automatically: {"executor": <declared executor or target_ex>,
+    "reason": <plan refusal slug>} or None when
+    the card carries other lane evidence and must keep the hold.
 
     The fallback fires ONLY when all hold:
       - type is dispatch (the only type the hold applies to);
@@ -1479,16 +1486,20 @@ def lane_envelope_fallback(card: dict, lane: str,
       - no author-staged lane_envelope (that is the author's contract);
       - no declared agent_profile/profile outside the staged set —
         an exotic profile pin (ops-remote-read, supervised pilots) is
-        lane evidence the devin executor would silently void;
-      - no declared action.model the devin executor can't validate —
+        lane evidence the fallback executor would silently void;
+      - no declared action.model the target executor can't validate —
         a litellm/* pin is opencode-namespace evidence and would fail
         devin's model preflight if carried over.
 
+    When default_executor == "antigravity", it is chosen only for
+    single-repo, non-deploy cards (same scope guards as claude_route);
+    otherwise the target reverts to "devin".
+
     Host pins (target_host/host/runner), subject_host, repo, task_class
-    and artifact are NOT lane evidence: executor=devin honors the host
-    pins and ignores the lane-contract fields, so the card keeps its
-    constraints and simply runs on the general executor instead of
-    starving.
+    and artifact are NOT lane evidence: the fallback executor honors
+    the host pins and ignores the lane-contract fields, so the card
+    keeps its constraints and simply runs on the general executor
+    instead of starving.
     """
     a = _act(card)
     if str(a.get("type") or "dispatch") != "dispatch":
@@ -1505,10 +1516,19 @@ def lane_envelope_fallback(card: dict, lane: str,
     if prof and prof not in STAGED_LANE_PROFILES:
         return None                       # declared exotic opencode
                                            # profile — lane evidence
+    declared_ex = card_executor(card)
+    target_ex = declared_ex or str(default_executor or "devin")
+    if not declared_ex and target_ex == "antigravity":
+        low = " ".join(str(x) for x in
+                       (card.get("title"), card.get("brief"),
+                        card.get("spec"), card.get("note"),
+                        a.get("prompt")) if x).lower()
+        if CLAUDE_SCOPE_RE.search(low) or _claude_cross_repo(card, a, low):
+            target_ex = "devin"
     model = str(a.get("model") or "").strip()
-    if model and not model_valid_for_executor(model, "devin"):
+    if model and not model_valid_for_executor(model, target_ex):
         return None                       # opencode-namespace model pin
-    return {"executor": card_executor(card) or "devin",
+    return {"executor": target_ex,
             "reason": reason or "unstaged"}
 
 
@@ -2189,6 +2209,17 @@ def claude_route(card: dict) -> str:
     return tc
 
 
+def agy_route(card: dict) -> str:
+    """Bounded-class auto-route to executor=antigravity: reuses the
+    same single-repo / verify-cmd / non-deploy / non-cross-repo guards
+    as claude_route so bounded code/verify/triage work shifts onto the
+    BYOK Antigravity lane when Claude is unavailable or braked."""
+    tc = _claude_route_impl(card)
+    if tc and executor_floor_reason(card, "antigravity"):
+        return ""
+    return tc
+
+
 # --- zero-commit retry re-route (POINT 2 of the same card) -----------
 # OPS-1741 retries a zero-commit dispatch on the SAME executor — right
 # for a provider flake, a deterministic re-failure for a capability
@@ -2198,7 +2229,8 @@ def claude_route(card: dict) -> str:
 # capability_mismatch -> bump one tier via EXECUTOR_TIER_UP before
 # re-queue; anything else — including missing evidence — is
 # provider_flake and merge-sweep keeps the same executor.
-EXECUTOR_TIER_UP = {"kk_mac_local": "devin", "opencode-lite": "devin"}
+EXECUTOR_TIER_UP = {"kk_mac_local": "devin", "opencode-lite": "devin",
+                    "antigravity": "devin"}
 EXECUTOR_FLOOR_TOKEN_CAP = 10000
 EXECUTOR_FLOOR_SESSION_S = 600.0
 

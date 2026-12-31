@@ -1,0 +1,177 @@
+"""Unit tests for the 2026-12-31 Kanban processing lanes restructure:
+- report_triage auto-stages ops-bounded-report (no task-class-rejected)
+- lane_envelope_fallback supports antigravity + devin scope fallback + clear_lane
+- do_move(col='review') clears zombie action.status='queued'
+- _apply_classify_at_queue diverts claude_route -> antigravity when claude is down
+- queue_unclaimable_warn flags bare executor=opencode without lane_envelope
+- lane-reclass-sweep includes antigravity in POOL_EXECUTORS and respects ready pools
+"""
+from __future__ import annotations
+
+import importlib.util
+import os
+import sys
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+os.environ["BOARD_API_COMMIT"] = "0"
+
+REPO = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(REPO / "scripts" / "board"))
+
+
+def _load(name: str):
+    if not name.endswith(".py"):
+        name += ".py"
+    spec = importlib.util.spec_from_file_location(
+        "lr_" + name[:-3].replace("-", "_"),
+        REPO / "scripts" / "board" / name)
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+class LanesRestructureTest(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.dr = _load("dispatch_repos")
+        cls.api = _load("board-api")
+        cls.api.dr = cls.dr
+        cls.sweep = _load("lane-reclass-sweep")
+
+    def setUp(self):
+        self.api.CARD_DIR = Path("/tmp/nonexistent")
+        self.api.now = lambda: "2026-12-31T11:00:00Z"
+        self.api.comms_add = lambda card, frm, text: card.setdefault(
+            "comms", []).append({"from": frm, "text": text})
+        self.api.save = lambda p, c: None
+        self.api.queue_starve_warn = lambda c: ""
+        self.api.queue_unclaimable_warn = lambda c: ""
+        self.api.HOST = "localhost"
+
+    def test_report_triage_stages_ops_bounded_report(self):
+        card = {
+            "id": "ops-triage-1",
+            "title": "weekly host health report",
+            "spec": "collect host facts and write the report",
+            "column": "backlog",
+            "action": {
+                "type": "dispatch",
+                "lane": "free_lane",
+                "task_class": "report_triage",
+            },
+        }
+        plan, reason = self.dr._lane_envelope_plan(card, "free_lane", REPO)
+        self.assertEqual(reason, "")
+        self.assertIsNotNone(plan)
+        self.assertEqual(plan["envelope"]["profile"], "ops-bounded-report")
+        self.assertEqual(plan["envelope"]["task_class"], "report")
+        self.assertEqual(plan["action"]["task_class"], "report_triage")
+        self.assertEqual(plan["action"]["executor"], "opencode")
+
+    def test_fallback_selects_antigravity_and_respects_scope_guard(self):
+        bounded = {
+            "id": "c-mut",
+            "title": "install the weekly report collector",
+            "spec": "install the collector in chaba and run unittest",
+            "column": "backlog",
+            "action": {"type": "dispatch", "lane": "free_lane"},
+        }
+        fb = self.dr.lane_envelope_fallback(
+            bounded, "free_lane", REPO, default_executor="antigravity")
+        self.assertIsNotNone(fb)
+        self.assertEqual(fb["executor"], "antigravity")
+
+        deploy = {
+            "id": "c-dep",
+            "title": "deploy the service to prod",
+            "spec": "deploy and restart the daemon in production",
+            "column": "backlog",
+            "action": {"type": "dispatch", "lane": "free_lane"},
+        }
+        fb2 = self.dr.lane_envelope_fallback(
+            deploy, "free_lane", REPO, default_executor="antigravity")
+        self.assertIsNotNone(fb2)
+        self.assertEqual(fb2["executor"], "devin")
+
+    def test_do_move_review_clears_queued_zombie(self):
+        card = {
+            "id": "z1",
+            "column": "backlog",
+            "action": {
+                "type": "dispatch",
+                "status": "queued",
+                "queued_at": 1798621513,
+                "runner": "idc02",
+                "task_id": "t-1",
+                "attempts": 1,
+            },
+        }
+        res = self.api.do_move(card, {"column": "review"}, frm="devin")
+        self.assertEqual(res, "moved to review")
+        self.assertEqual(card["column"], "review")
+        self.assertEqual(card["action"]["status"], "idle")
+        self.assertNotIn("queued_at", card["action"])
+        self.assertNotIn("runner", card["action"])
+        self.assertNotIn("task_id", card["action"])
+        self.assertEqual(card["action"]["attempts"], 1)
+
+    def test_queue_diverts_claude_route_to_antigravity_when_claude_down(self):
+        card = {
+            "id": "ag1",
+            "title": "Fix flaky parser bug",
+            "spec": "fix the bug in scripts/x.py and run pytest tests/test_x.py",
+            "column": "backlog",
+            "action": {"type": "dispatch"},
+        }
+        with patch.object(
+            self.api, "_executor_pool_live",
+            side_effect=lambda ex: ex == "antigravity",
+        ):
+            res = self.api.do_action(card, "queue", "devin")
+        self.assertTrue(res.startswith("queued"), res)
+        self.assertEqual(card["action"]["executor"], "antigravity")
+        self.assertEqual(card["action"]["executor_source"], "queue")
+        self.assertEqual(card["action"]["task_class"], "repo_fix")
+        self.assertTrue(any("claude pool unavailable" in c["text"]
+                            for c in card["comms"]))
+
+    def test_queue_fallback_clears_free_lane_and_sets_executor_source(self):
+        card = {
+            "id": "fb1",
+            "title": "install the weekly report collector",
+            "spec": "install the collector and write the report",
+            "column": "backlog",
+            "action": {"type": "dispatch", "lane": "free_lane"},
+        }
+        with patch.object(
+            self.api, "_executor_pool_live",
+            side_effect=lambda ex: ex == "antigravity",
+        ):
+            res = self.api.do_action(card, "queue", "devin")
+        self.assertTrue(res.startswith("queued"), res)
+        self.assertEqual(card["action"]["executor"], "antigravity")
+        self.assertEqual(card["action"]["executor_source"], "queue")
+        self.assertNotIn("lane", card["action"])
+
+    def test_executor_tier_up_includes_antigravity(self):
+        self.assertEqual(self.dr.EXECUTOR_TIER_UP.get("antigravity"), "devin")
+
+    def test_sweep_includes_antigravity_and_respects_ready_pools(self):
+        self.assertIn("antigravity", self.sweep.POOL_EXECUTORS)
+        card = {
+            "id": "sw1",
+            "title": "Fix flaky parser bug",
+            "spec": "fix the bug in scripts/x.py and run pytest tests/test_x.py",
+            "column": "backlog",
+            "action": {"type": "dispatch"},
+        }
+        ex, why = self.sweep.resolved_executor(
+            card, ready_pools={"antigravity": 1, "claude": 0}, brakes=set())
+        self.assertEqual(ex, "antigravity")
+        self.assertIn("claude-divert", why)
+
+
+if __name__ == "__main__":
+    unittest.main()

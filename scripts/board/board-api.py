@@ -2161,6 +2161,12 @@ def queue_unclaimable_warn(card: dict) -> str:
     except Exception:
         return ""
     if not reasons:
+        a = _act(card)
+        if str(a.get("executor") or "") == "opencode" \
+                and not a.get("lane_envelope"):
+            return ("WARNING: executor=opencode without action.lane_envelope "
+                    "— OpenCode runners will hold this card at start. "
+                    "Stage an envelope or clear executor/model to re-route.")
         return ""
     return ("WARNING: unclaimable by the declared runner fleet — "
             + "; ".join(reasons)
@@ -2310,6 +2316,52 @@ def _unstaged_opencode_error(action: dict) -> str:
             "stage action.lane_envelope or drop the executor pin")
 
 
+def _executor_pool_live(ex: str) -> bool:
+    """True when the fleet can currently serve executor `ex` — checks
+    active /brake entries and non-stale, claim-available /ready
+    host meta.lanes. In bootstrap/test mode (no host has reported
+    meta.lanes yet), keeps claude=True (legacy test contract unless
+    braked) and antigravity=BOARD_AGY_AUTO_ROUTE=='1'."""
+    ex = str(ex or "").strip()
+    if not ex:
+        return False
+    try:
+        active_b = _brake_active(_brake_load())
+        if ex in active_b or "*" in active_b:
+            return False
+    except Exception:
+        pass
+    try:
+        hosts_in = (_ready_load().get("hosts") or {})
+        deny = dr.claim_denied_hosts()
+        susp = dr.claim_suspended_hosts()
+    except Exception:
+        hosts_in, deny, susp = {}, {}, {}
+    now_ts = time.time()
+    saw_meta = False
+    for h, hb in hosts_in.items():
+        if not isinstance(hb, dict):
+            continue
+        if h in deny or h in susp:
+            continue
+        if now_ts - float(hb.get("at") or 0) > READY_STALE_S:
+            continue
+        mlanes = ((hb.get("meta") or {}).get("lanes") or {})
+        if not isinstance(mlanes, dict) or not mlanes:
+            continue
+        saw_meta = True
+        info = mlanes.get(ex)
+        if isinstance(info, dict) and info.get("ok") is True:
+            return True
+    if saw_meta:
+        return False
+    if ex == "claude":
+        return True
+    if ex == "antigravity":
+        return os.environ.get("BOARD_AGY_AUTO_ROUTE", "0") == "1"
+    return False
+
+
 def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
     """Queue-time classification (OPS-0838). Sets lane (and lane_source);
     the lane->model pick is executor-aware and resolves at claim/launch
@@ -2374,13 +2426,22 @@ def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
         claude_fn = getattr(dr, "claude_route", None)
         ct = claude_fn(card) if claude_fn else ""
         if ct:
-            a["task_class"] = ct
-            a["executor"] = "claude"
-            a["executor_source"] = "queue"
-            comms_add(card, "chaba",
-                      f"auto-routed to executor=claude "
-                      f"(task_class={ct})")
-            return None
+            if _executor_pool_live("claude"):
+                a["task_class"] = ct
+                a["executor"] = "claude"
+                a["executor_source"] = "queue"
+                comms_add(card, "chaba",
+                          f"auto-routed to executor=claude "
+                          f"(task_class={ct})")
+                return None
+            if _executor_pool_live("antigravity"):
+                a["task_class"] = ct
+                a["executor"] = "antigravity"
+                a["executor_source"] = "queue"
+                comms_add(card, "chaba",
+                          f"auto-routed to executor=antigravity "
+                          f"(task_class={ct}; claude pool unavailable)")
+                return None
         lane, source, conf = dr.classify_lane(card, with_detail=True)
         a["lane"] = lane
         a["lane_source"] = source.split(":", 1)[0]
@@ -2421,9 +2482,21 @@ def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
                       "executor=opencode)")
         else:
             fb_fn = getattr(dr, "lane_envelope_fallback", None)
-            fb = fb_fn(card, lane, REPO) if fb_fn else None
+            def_ex = "antigravity" if _executor_pool_live("antigravity") \
+                else "devin"
+            try:
+                fb = fb_fn(card, lane, REPO,
+                           default_executor=def_ex) if fb_fn else None
+            except TypeError:
+                fb = fb_fn(card, lane, REPO) if fb_fn else None
             if fb:
+                had_ex = bool(a.get("executor"))
                 a["executor"] = fb["executor"]
+                if not had_ex and fb["executor"] == "antigravity":
+                    a["executor_source"] = "queue"
+                    if a.get("lane") == "free_lane":
+                        a.pop("lane", None)
+                        a.pop("lane_source", None)
                 comms_add(card, "chaba",
                           f"lane_envelope not staged ({fb['reason']}) — "
                           f"fell back to executor={fb['executor']}")
@@ -2520,6 +2593,27 @@ def do_action(card: dict, verb: str, frm: str,
         msg = _apply_classify_at_queue(card, a)
         if msg:
             return msg
+        # Prevent bare executor=opencode deadlocks at queue time:
+        # try auto-staging an envelope (clearing classifier-owned model
+        # if needed); queue_unclaimable_warn flags any remaining gap.
+        if a.get("executor") == "opencode" and a.get("executor_source") \
+                and not a.get("lane_envelope"):
+            plan = dr.lane_envelope_plan(
+                card, str(a.get("lane") or "free_lane"), REPO)
+            if not plan and a.get("executor_source") and a.get("model"):
+                saved_m = a.pop("model", None)
+                plan = dr.lane_envelope_plan(
+                    card, str(a.get("lane") or "free_lane"), REPO)
+                if not plan and saved_m is not None:
+                    a["model"] = saved_m
+            if plan:
+                a.update(plan["action"])
+                comms_add(card, "chaba",
+                          "staged lane_envelope "
+                          f"(profile={plan['envelope'].get('profile')} "
+                          f"model={plan['envelope'].get('model')} "
+                          f"stage={plan['envelope'].get('stage')} "
+                          "executor=opencode)")
         if host and str(a.get("host") or "") != host:
             # /action do=queue host=<h> pins the executor host at queue
             # time (devnest-tg RUN host=...): every claimer honors
@@ -2733,6 +2827,12 @@ def do_move(card: dict, body: dict, frm: str = "tony") -> str:
         # every review card needs a close-out contract or the ssot-optimize
         # gate fails commits repo-wide (same rule do_finish enforces)
         card.setdefault("review_kind", "verify")
+        if (_act(card)).get("status") == "queued":
+            a = _ensure_act(card)
+            a["status"] = "idle"
+            a.pop("queued_at", None)
+            a.pop("runner", None)
+            a.pop("task_id", None)
     if col == "lab":
         lab = card.setdefault("lab", {})
         if not lab.get("review_by"):
