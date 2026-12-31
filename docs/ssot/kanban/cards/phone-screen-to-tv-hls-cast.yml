@@ -110,10 +110,6 @@ action:
 comms:
 - at: 2026-12-30 13:52
   from: chaba
-  text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
-    shares 100, 168, 192, fallback, reboot, root)'
-- at: 2026-12-30 13:52
-  from: chaba
   text: 'possible duplicate/overlap: live card ''fleet-status-phone-vitals-lane'' (backlog/queued shares 8000, honor,
     phoneapp, wifi)'
 - at: 2026-12-30 13:52
@@ -817,6 +813,10 @@ comms:
     37975->40163->closed, adb stuck offline). (2) Phone roamed OFF home LAN — native app /cmd status reports wifi_ip=172.20.10.3
     (non-home subnet; Chromecast cannot reach it inbound even if unfrozen). NEW CAPABILITY found: Chaba App DebugServer
     :8001 binds loopback+TAILNET and stay'
+- at: 2027-01-01 00:58
+  from: devin
+  text: 'raised request phone-is-frozen-termux-cgroup-frozen-45m-8b87ff: Phone is frozen (Termux cgroup frozen ~45min,
+    ssh banner timeout, adb endpoint dead) AND roamed off the home LAN (wifi_i'
 ref: MED-3756
 spec_verified: '2026-12-30'
 ansible: 'na: phone app/Termux code + on-device APK install, no playbook'
@@ -838,5 +838,18 @@ requests:
   - Split — merge code side, file a separate on-device bring-up card
   suggested: I will do the phone steps now — re-dispatch deploy-stack + live verify after
   answer: I will do the phone steps now — re-dispatch deploy-stack + live verify after
+- id: phone-is-frozen-termux-cgroup-frozen-45m-8b87ff
+  ask: Phone is frozen (Termux cgroup frozen ~45min, ssh banner timeout, adb endpoint dead) AND roamed off the home
+    LAN (wifi_ip=172.20.10.3 — not 192.168.2.x, so the Chromecast cannot reach the HLS server even if unfrozen).
+    Cast code is merged and deploy-stack+live-verify is the only remainder — but it needs the phone awake on home
+    wifi. Is the phone off-site/traveling, or should it be home?
+  status: open
+  at: 2027-01-01 00:58
+  from: devin
+  options:
+  - Phone will be unlocked/on home wifi — re-dispatch deploy-stack + live verify
+  - Phone is off-site for now — defer cast bring-up, keep card open
+  - Phone should be home — investigate why it roamed to 172.20.10.x (hotspot/extender/router issue)
+  suggested: Phone will be unlocked/on home wifi — re-dispatch deploy-stack + live verify
 review_kind: verify
 awaiting_action: true
