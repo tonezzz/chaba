@@ -1,7 +1,7 @@
 id: fix-chaba-archive-digest-lesson-body-exc-89b8a4
 title: 'Fix chaba-archive-digest: lesson body exceeds 200k cap (chunk/restructure digest)'
 column: backlog
-updated: 2026-12-31 11:36
+updated: 2026-12-31 12:40
 priority: high
 tags:
 - timer-alert
@@ -262,6 +262,13 @@ comms:
   from: chaba
   text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-31T05:05:50Z)
     while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 12:40
+  from: devin
+  text: 'IMPLEMENTED — PR #608 merged (option A: size-aware chunking). Groups pack into <=190k bodies; chunk1 keeps
+    kanban-shipped-digest, continuations -p2/-p3; oversized single-prefix groups split at item boundaries; stale
+    part-topics swept via /lesson op=list+delete. Real-data dry-run on current 7d window: 916 cards -> 2 chunks
+    (179k + 17.6k), both under cap. 4 new unit tests green. Deploy: script runs from idc03 served checkout — verifying
+    service run after sync.'
 note: follow-up to timer-alert-idc03-chaba-archive-digest — RCA verified, fix is producer-side
 ref: OPS-3659
 spec_verified: '2026-12-29'
