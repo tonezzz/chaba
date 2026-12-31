@@ -1,7 +1,7 @@
 id: trading-god-eval-loop-efficiency
 title: God-eval loop efficiency — scaffold, data_ready_after gates, god-wave ansible playbook, catalog funnel
 column: backlog
-updated: 2026-12-31 15:00
+updated: 2026-12-31 15:01
 priority: low
 tags:
 - trading
@@ -89,6 +89,13 @@ comms:
   from: chaba
   text: 'mn01 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
     queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 15:01
+  from: devin
+  text: 'scope addition (found while queueing wave-3): the verdict->registry loop is OPEN — registry_milestones.py
+    only diffs+announces; nothing writes scorecard/tournament verdicts into strategy-registry.json statuses. Every
+    flip so far was manual/dispatch-edited. Add item (5): registry-verdict-apply — a script that reads latest scorecard/tournament
+    JSONs and proposes/apply registry status transitions under the contract rules (reject/incubate/paper only, no
+    promotion on IS evidence), emitting the diff t'
 action:
   type: dispatch
   status: queued
