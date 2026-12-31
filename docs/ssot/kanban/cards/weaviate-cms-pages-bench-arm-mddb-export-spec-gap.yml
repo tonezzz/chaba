@@ -1,0 +1,140 @@
+id: weaviate-cms-pages-bench-arm-mddb-export-spec-gap
+title: 'weaviate-cms-pages-bench-arm-mddb-export: spec-gap remainder (2 item(s))'
+column: backlog
+updated: 2026-12-31 20:02
+brief: 'Auto-carded by merge-sweep: dispatch 20261231-183002-gate-first-do-not-start-ingest covered only part of
+  weaviate-cms-pages-bench-arm-mddb-export''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of weaviate-cms-pages-bench-arm-mddb-export — spec_coverage gap declared by dispatch 20261231-183002-gate-first-do-not-start-ingest
+  (outcome doc dispatch-outcome-20261231-183002-gate-first-do-not-start-ingest.md).
+
+  Parent card: docs/ssot/kanban/cards/weaviate-cms-pages-bench-arm-mddb-export.yml — read its spec and comms for
+  full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=weaviate-cms-pages-bench-arm-mddb-export sig=df9a27a871bd664f run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Step 3: Chunk 512/50, embed MiniLM, idempotent upsert per (collection|key|lang|chunkIndex)
+
+  - Step 5 & DECISION RULE: Run full bench, write docs/reports/bench-retrieval-cms-pages-<date>.md+.json and docs/ssot/jobs/
+  doc, enforce a/b verdict
+
+
+  --- parent spec (context) ---
+
+  GATE FIRST: do not start ingest until the KNB-3664 first full index run finishes — card weaviate-ssotdocument-corpus-expansion-i-72f11d
+  (PRs #508/#511/#517 merged 2026-12-29; run launched ~21:38, ETA hours). Verify: SSOTDocument Aggregate count stable
+  across two polls ~10min apart AND/OR that card closed. Reason: embed-service contention + bench must run against
+  the final corpus.
+
+
+  CONTEXT: decision doc docs/ssot/jobs/mddb/2026-12-30-weaviate-cms-pages-dual-store-decision.yml (card weaviate-ada-cms-pages-coverage-dual-sto-5c5a49,
+  option (c) bench-first). Weaviate :8084 has NO cms class (classes: SSOTDocument, TradingVerdict, GeminiTest, YomiMessage).
+  mddb :11027 ada-cms-pages corpus = ada-cms-pages (~2075+, /v1/search caps at 1000/page — paginate) + ada-cms-pages-kk
+  168 + ada-cms-pages-kk-dev 19 + ada-cms-pages-mn 10 ≈ 2.3k docs. Export pattern: POST /v1/search {collection,
+  limit:500, offset} — see scripts/ada/cms-audit.py mddb_search(). Doc id format: collection|key|lang; fields include
+  key, lang, meta{}, body/content.
+
+
+  STEPS:
+
+  1. Export all 4 collections from http://100.102.134.91:11027/v1/search into worktree data/cms-pages-export.jsonl
+  (read-only against mddb).
+
+  2. Create weaviate class CMSPage on http://100.123.163.11:8084 — mirror SSOTDocument property shape (title, content,
+  path/key, plus bank/collection, lang, chunkIndex, updated) with client-supplied 384d vectors (no vectorizer —
+  same pattern as SSOTDocument; see scripts/weaviate/schema.json + index-ssot.mjs).
+
+  3. Chunk ~512 tokens / 50 overlap (reuse scripts/chunk-text.py or the index-ssot.mjs chunkText approach), embed
+  each chunk via MiniLM http://100.123.163.11:5000/embed-single (same embed path as the existing weaviate bench
+  arm), upsert with deterministic UUID per (collection|key|lang|chunkIndex) so re-runs are idempotent. ~2.3k docs
+  → est. 5-15k chunks; CPU embed at ~0.2-0.6s/chunk.
+
+  4. Extend fixtures/bench-retrieval-mddb-weaviate.json: keep the 12 existing cms queries AND add ~4-6 kk/mn cms
+  queries (corpus has kk/mn variants; existing fixture cms queries are en/th only — language coverage matters because
+  MiniLM-L6-v2 is English-centric vs mddb bge-m3 multilingual; this asymmetry is the key risk to measure, not assume).
+  Extend scripts/bench-retrieval-mddb-weaviate.py with a weaviate-cms arm: hybrid α=0.5 on CMSPage, same embed path,
+  doc-level dedupe to (collection,key,lang).
+
+  5. Run the bench, write docs/reports/bench-retrieval-cms-pages-<date>.md + .json and a job doc under docs/ssot/jobs/.
+
+
+  DECISION RULE (pre-registered): weaviate-hybrid beats mddb-semantic on the cms subset (recall@5 and/or MRR, report
+  per-lang splits) -> file/build option (a): recurring CMSPage sync job from mddb (deterministic UUIDs + state file,
+  promote the bench ingest path to a timer). Not -> close as (b): delete the CMSPage class, mddb keeps ada-cms-pages.
+  Boundary rule stands either way: dual-store allowed, vectors never cross-reference (docs/kb/jev-weaviate-architecture-assessment.md).
+
+
+  Verify: bench report committed; card comms carry the a/b verdict + numbers; if (a) wins, file the sync-job card.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/kb/jev-weaviate-architecture-assessment.md
+  - docs/reports/bench-retrieval-cms-pages-
+  - docs/ssot/jobs
+  - docs/ssot/jobs/mddb/2026-12-30-weaviate-cms-pages-dual-store-decision.yml
+  - docs/ssot/kanban/cards/weaviate-cms-pages-bench-arm-mddb-export.yml
+  - host:kk-dev
+  - scripts/ada/cms-audit.py
+  - scripts/bench-retrieval-mddb-weaviate.py
+  - scripts/chunk-text.py
+  - scripts/weaviate/schema.json
+  status: queued
+  queued_at: 1798722160
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-31 20:02
+  from: chaba
+  text: classified as devin (fallback conf 0.08)
+- at: 2026-12-31 20:02
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): bench-v2-recurring-event-qrel-staleness (scripts/bench-retrieval-mddb-weaviate.py);
+    ssot-jobs-yaml-lint-at-write-door (docs/ssot/jobs); vi-set-fcf-scorer-consumer (docs/ssot/jobs); weaviate-ada-cms-pages-coverage-dual-sto-5c5-spec-gap-474bbd
+    (host:kk-dev) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''geopolitical_risk'' (verdict/NULL owned by geopolitical-risk-phase3-event-study)'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''weaviate-cms-pages-bench-arm-mddb-export'' (review/done shares
+    5c5a49, arm, cmspage, coverage, dual, export)'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''promote-pr-green-merge-loop-to-declared-b543a8'' (backlog/idle
+    shares 10min, launched, promote, prs)'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bench-v2-recurring-event-qrel-staleness'' (backlog/queued shares
+    3664, dedupe, knb, recurring, retrieval, weaviate)'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''weaviate-ada-cms-pages-coverage-dual-sto-5c5-spec-gap-474bbd''
+    (backlog/queued shares 20261231, 5c5a49, coverage, dual, sto, weaviate)'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/queued shares jsonl, merged,
+    stand, store, worktree)'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares arm, enforce,
+    registered, until, worktree)'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/idle shares cpu, launched, pre,
+    registered)'
+- at: 2026-12-31 20:02
+  from: chaba
+  text: auto-carded from weaviate-cms-pages-bench-arm-mddb-export's spec_coverage gap — dispatch 20261231-183002-gate-first-do-not-start-ingest
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261231-183002-gate-first-do-not-start-ingest.md)
+    carry the context
+ref: OPS-3878
