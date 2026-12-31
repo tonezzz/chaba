@@ -1,7 +1,7 @@
 id: nondevin-session-end-capture
 title: Session-end capture contract for non-Devin agents (OpenChamber/opencode/antigravity)
-column: doing
-updated: 2027-01-01 00:23
+column: review
+updated: 2027-01-01 00:28
 brief: Only Devin has session-end hooks. OpenChamber/opencode/antigravity sessions can produce mddb-only artifacts
   with no repo commit, no card comms, no focus-inbox entry — the 2026-12-30 benchnest handoff evaporated into mddb
   benchnest/ref until Tony pointed at it.
@@ -20,27 +20,6 @@ spec: 'Give non-Devin agent sessions the same open-ask/artifact-landing duty Dev
   card artifact without human prompting.'
 ref: OPS-3733
 comms:
-- at: 2026-12-30 10:21
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares capture, human)'
-- at: 2026-12-30 12:21
-  from: chaba
-  text: auto-routed to executor=claude (task_class=report_triage)
-- at: 2026-12-30 12:21
-  from: chaba
-  text: queued for processing
-- at: 2026-12-30 12:21
-  from: chaba
-  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-30 12:21
-  from: chaba
-  text: 'tony-omen defers: disk headroom 15MB < 2048MB floor'
-- at: 2026-12-30 12:22
-  from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 1.14 > 0.7)'
-- at: 2026-12-30 12:22
-  from: chaba
-  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-30 12:22
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 4.51 > 1.5)'
@@ -717,9 +696,33 @@ comms:
     dispatch_repos.py close_out_notes() with _nondevin_artifact_summary() + emit_nondevin_inbox_summary() (paired
     with OPS-3732), bumped runner-tooling.manifest.json pins, verified test_runner_tooling_contract.py (24/24 OK)
     and opencode/antigravity close_out_notes() output. Outcome in dispatch-outcome-20270101-002201-give-non-devin-agent-sessions-.md.'
+- at: 2027-01-01 00:28
+  from: tony-macbook
+  text: 'finished (ok): exit=0 put_tokens":11051,"thinking_tokens":3933,"cache_read_tokens":568236,"total_tokens":135591}}}
+    | devin-task-2027010'
+- at: 2027-01-01 00:28
+  from: chaba
+  text: ran under executor=antigravity model=gemini-4-hydrogen-low
+- at: 2027-01-01 00:28
+  from: chaba
+  text: pushed dispatch/20270101-002201-give-non-devin-agent-sessions- to origin
+- at: 2027-01-01 00:28
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2027-01-01 00:28
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2027-01-01 00:28
+  from: chaba
+  text: auto-merged 859c9d15 (dispatch/20270101-002201-give-non-devin-agent-sessions-) → origin/master
+- at: 2027-01-01 00:28
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20270101-002201-give-non-devin-agent-sessions-,
+    branch dispatch/20270101-002201-give-non-devin-agent-sessions-'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798737659
   task_class: report_triage
   executor: antigravity
@@ -734,6 +737,10 @@ action:
     verify_deferred: 2026-12-31 16:01
   runner: tony-macbook
   task_id: 20270101-002201-give-non-devin-agent-sessions-
+  result: 'exit=0 put_tokens":11051,"thinking_tokens":3933,"cache_read_tokens":568236,"total_tokens":135591}}} |
+    devin-task-20270101-002201-give-non-devin-agent-sessions-.service: Consumed 35.051s CPU time over 1min 37.121s
+    wall clock time, 580M memory peak.'
+  verified: true
 claim:
   since: 2027-01-01 00:21
-  session: 20270101-002201-give-non-devin-agent-sessions-
+review_kind: verify
