@@ -188,7 +188,11 @@ def pair_stats(args):
             se_k = math.sqrt(max(covb[1, 1], 0.0))
         except np.linalg.LinAlgError:
             se_k = float("nan")
-        kappa_t = (float(coef[1]) / se_k) if se_k and np.isfinite(
+        # t-stat of kappa itself: kappa = -slope, se_kappa = se_slope
+        # -> t = -slope/se. POSITIVE = significant mean reversion.
+        # (2027-01-01 fix: was coef[1]/se_k which is negative for MR
+        # pairs and made the kappa_sig gate select divergent pairs.)
+        kappa_t = (float(-coef[1] / se_k)) if se_k and np.isfinite(
             se_k) and se_k > 0 else float("nan")
         # split-half beta stability
         h = n // 2

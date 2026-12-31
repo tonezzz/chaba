@@ -150,7 +150,9 @@ def _pair_diag(la, lb):
         se_k = math.sqrt(max(covb[1, 1], 0.0))
     except np.linalg.LinAlgError:
         se_k = float("nan")
-    kappa_t = float(oc[1] / se_k) if se_k and np.isfinite(se_k) \
+    # t-stat of kappa (positive = significant mean reversion);
+    # oc[1] is the ds~s_lag slope (negative for MR), kappa=-oc[1]
+    kappa_t = float(-oc[1] / se_k) if se_k and np.isfinite(se_k) \
         and se_k > 0 else float("nan")
     try:
         from statsmodels.tsa.stattools import adfuller
