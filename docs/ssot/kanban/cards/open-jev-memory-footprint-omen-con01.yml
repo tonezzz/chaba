@@ -1,7 +1,7 @@
 id: open-jev-memory-footprint-omen-con01
 title: open-jev memory footprint — 34% RAM on con01, named in omen swap-in thrash alerts
-column: review
-updated: 2026-12-31 21:23
+column: done
+updated: 2026-12-31 21:32
 brief: 'Found during OPS-3369 investigation (2026-12-31): open-jev venv python holds 34.1% of con01''s 24G RAM (~8.2G)
   plus text-embeddings-router rerankers at 16%+12%. On tony-omen the Netdata alarm literally named Sustained swap-in
   - open-jev reclaim thrash hit Critical 12.7GB/s-equivalent alert at 15:25 ICT today. open-jev may be legitimately
@@ -75,6 +75,7 @@ action:
   repo: chaba
   attempts: 1
   result: ' finished (unknown) — see `devin-dispatch logs `'
+  verified: true
 comms:
 - at: 2026-12-31 15:52
   from: chaba
@@ -247,3 +248,8 @@ ref: OPS-3857
 claim:
   since: 2026-12-31 21:22
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-31 21:32
+  note: verified — exit_code=0; profile-run artifact verified (sha256=9bbcd68add89…, artifact_landed + verifier
+    pass — gitignored deliverable, no merge delta required)
