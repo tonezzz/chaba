@@ -1,7 +1,7 @@
 id: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49
 title: weaviate ada-cms-pages coverage — dual-store decision (mddb canonical vs weaviate hybrid)
 column: backlog
-updated: 2026-12-31 04:59
+updated: 2026-12-31 07:52
 brief: 'Decide whether Weaviate should carry ada-cms-pages (~2.4k docs currently mddb-only). Recommend bench-first:
   after the corpus-expansion indexer lands, re-run retrieval bench with a cms-pages arm, then decide sync-job vs
   stay-mddb.'
@@ -29,8 +29,8 @@ spec: 'Follow-up from retrieval bench (docs/reports/bench-retrieval-mddb-vs-weav
   now.'
 action:
   type: dispatch
-  status: failed
-  queued_at: 1798652344
+  status: queued
+  queued_at: 1798678349
   touched_paths:
   - docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md
   - host:kk-dev
@@ -38,7 +38,7 @@ action:
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
+  attempts: 0
   last_failure: 'exit=1 evin-task-20261231-043017-follow-up-from-retrieval-bench.service: Failed with result ''exit-code''.
     | devin-task-20261231-043017-follow-up-from-retrieval-bench.service: Consumed 4.705s CPU time over 5.008s wall
     clock time, 290.4M memory peak.'
@@ -47,11 +47,6 @@ action:
     spec_cov_carded: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49-spec-gap
     stale_running: 2026-12-31 04:32
     verify_hold: 2026-12-31 04:32
-  result: 'exit=1 evin-task-20261231-043017-follow-up-from-retrieval-bench.service: Failed with result ''exit-code''.
-    | devin-task-20261231-043017-follow-up-from-retrieval-bench.service: Consumed 4.705s CPU time over 5.008s wall
-    clock time, 290.4M memory peak.'
-  runner: tony-omen
-  task_id: 20261231-043017-follow-up-from-retrieval-bench
 comms:
 - at: 2026-12-29 21:07
   from: chaba
@@ -579,6 +574,9 @@ comms:
 - at: 2026-12-31 04:59
   from: chaba
   text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-31 07:52
+  from: tony
+  text: retry requested
 ref: MEM-3665
 claim:
   since: 2026-12-31 04:28
@@ -599,4 +597,3 @@ requests:
   suggested: (c) confirm bench-first — MEM-3691 runs the cms-pages bench arm, a/b decided on numbers
   answer: (c) confirm bench-first — MEM-3691 runs the cms-pages bench arm, a/b decided on numbers
 review_kind: verify
-awaiting_action: true
