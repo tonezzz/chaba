@@ -14,7 +14,7 @@ help: 'Free space or slow the growth — check the top growers in reports/disk-t
   (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: 2026-12-31 14:52
+updated: 2026-12-31 15:36
 comms:
 - at: 2026-12-30 04:30
   from: tony
@@ -45,6 +45,13 @@ comms:
 - at: 2026-12-31 14:52
   from: devin
   text: 'Sweep 2026-12-31: /home at 91% (38G free of 418G) — still critical, needs cleanup or expansion.'
+- at: 2026-12-31 15:36
+  from: devin
+  text: 'Resolved 2026-12-31 ~15:35: /home 92%->69% (272G used, 128G free, was 35G free). Two mechanisms landed:
+    (1) devin-dispatch-prune first manual run on tony-omen — 392 merged dispatch branches deleted, 71 worktrees
+    removed, 159 kept, 4 branch -d refusals left safely (squash-merged/unmerged), dirty worktrees preserved; (2)
+    dispatch-wt-clean cadence weekly->daily (OPS-3763, commit 61d82a91a0d) + devin-dispatch-prune timer declared
+    Sun 06:30 so coverage is now permanent. Remaining headroom consumers: '
 ansible: ansible/playbooks/disk-remediate.yml
 action:
   status: done
