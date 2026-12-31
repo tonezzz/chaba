@@ -1,7 +1,7 @@
 id: agy-lane-idc02-pclmul-sigill
 title: idc02 agy lane blocked — copied CLI SIGILLs on missing pclmul CPU feature
 column: backlog
-updated: 2026-12-31 17:14
+updated: 2026-12-31 18:49
 brief: 'PR #616 declares idc02 AGY-enabled, but the controller agy binary cannot execute on idc02 (missing pclmul).
   Choose/build a compatible path or drop the declaration.'
 priority: medium
@@ -33,8 +33,8 @@ action:
   touched_paths:
   - ansible/playbooks/deploy-agy-cli.yml
   - host:idc02
-  status: idle
-  queued_at: 1798708653
+  status: queued
+  queued_at: 1798717761
   lane: devin
   lane_source: kw
 ref: OPS-3860
@@ -145,6 +145,17 @@ comms:
   from: devin
   text: 'put on hold — kanban-iteration-control consolidation (OPS-3866): Tony directive — all dispatch/ansible-iteration
     work consolidates into one session; do not re-queue until OPS-3866 releases it'
+- at: 2026-12-31 18:49
+  from: chaba
+  text: classified as devin (kw:feature* conf 1.00)
+- at: 2026-12-31 18:49
+  from: tony
+  text: queued for processing
+- at: 2026-12-31 18:49
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): bench-v2-recurring-event-qrel-staleness (host:idc02);
+    finance-dq-report-ssot-jobs-port (host:idc02); opencode-phone-termux-proxy-durable-spec-gap (host:idc02); tony-dell-chronic-memory-pressure-desktop-bloat
+    (host:idc02) — auto-extracted hints, verify before parallel dispatch'
 requests:
 - id: idc02-cannot-run-the-controller-s-unmodi-2c37e2
   ask: idc02 cannot run the controller's unmodified agy binary because the QEMU vCPU lacks pclmul (SIGILL verified;
