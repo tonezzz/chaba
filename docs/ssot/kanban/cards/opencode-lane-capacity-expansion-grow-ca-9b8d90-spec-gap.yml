@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90-spec-gap
 title: 'opencode-lane-capacity-expansion-grow-ca-9b8d90: spec-gap remainder (3 item(s))'
-column: doing
-updated: 2026-12-31 09:01
+column: backlog
+updated: 2026-12-31 14:04
 brief: 'Auto-carded by merge-sweep: dispatch 20261229-110824-phase-1-pool-expansion-no-code covered only part of
   opencode-lane-capacity-expansion-grow-ca-9b8d90''s spec — these items were declared not-done/partial in its outcome
   doc.'
@@ -72,15 +72,14 @@ action:
   - host:tony-omen
   - scripts/board/dispatch_repos.py
   - stacks/idc02/litellm/config.yaml
-  status: running
+  status: failed
   queued_at: 1798679141
   task_class: verify_only
   executor: claude
   executor_source: queue
   attempts: 2
-  last_failure: 'exit=1 evin-task-20261231-080325-remainder-of-opencode-lane-cap.service: Failed with result ''exit-code''.
-    | devin-task-20261231-080325-remainder-of-opencode-lane-cap.service: Consumed 4.979s CPU time over 6.659s wall
-    clock time, 221.2M memory peak.'
+  last_failure: 'reconciled stale claim: unit inactive/dead; Claude billing_error credit balance too low; no worktree/session;
+    no new work produced'
   sweep:
     stale_running: 2026-12-29 19:24
     zero_commit: 2026-12-29 19:24
@@ -88,9 +87,8 @@ action:
     spec_cov_carded: opencode-lane-capacity-expansion-grow-ca-9b8-spec-gap-5cc157
     verify_hold: 2026-12-31 08:46
     session_gone: 2026-12-31 09:01
-  result: 'exit=1 evin-task-20261231-080325-remainder-of-opencode-lane-cap.service: Failed with result ''exit-code''.
-    | devin-task-20261231-080325-remainder-of-opencode-lane-cap.service: Consumed 4.979s CPU time over 6.659s wall
-    clock time, 221.2M memory peak.'
+  result: 'reconciled stale claim: unit inactive/dead; Claude billing_error credit balance too low; no worktree/session;
+    no new work produced'
   runner: tony-omen
   task_id: 20261231-083719-remainder-of-opencode-lane-cap
 comms:
@@ -816,11 +814,22 @@ comms:
   from: chaba
   text: 'merge-sweep: no session/worktree found for devin-task-20261231-083719-remainder-of-opencode-lane-cap on
     tony-omen — if the work was never pushed it may be gone'
+- at: 2026-12-31 14:04
+  from: tony-omen
+  text: 'finished (failed): reconciled stale claim: unit inactive/dead; Claude billing_error credit balance too
+    low; no worktree/session; no new wor — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-31 14:04
+  from: devin
+  text: 'Reconciliation 2026-12-31: the 08:37 tony-omen claim was a dead Claude attempt — journal shows immediate
+    billing_error ''Credit balance is too low'', unit inactive/dead, and no worktree/session remains. I marked the
+    stale claim failed rather than treating it as active. The durable merged outcome remains dispatch-outcome-20261229-194312-remainder-of-opencode-lane-cap.md:
+    Phase 5 done, Phase 4 repo-side enablement done/partial, Phase 3 blocked then Tony chose fasttrack-clean-host
+    on mn01. Remaining '
 ref: OPS-3619
 ansible: 'na: repo config/SSOT lane-pool expansion; host unit changes deploy via existing converge playbooks'
 claim:
   since: 2026-12-31 08:35
-  session: 20261231-083719-remainder-of-opencode-lane-cap
 spec_verified: '2026-12-29'
 requests:
 - id: phase-3-s4-artifact-write-is-mechanicall-73ec2a
