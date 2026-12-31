@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: backlog
-updated: 2026-12-31 12:10
+updated: 2026-12-31 13:53
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -63,9 +63,6 @@ action:
     Consumed 37.319s CPU time over 8min 13.228s wall clock time, 649.6M memory peak.'
 ref: OPS-3725
 comms:
-- at: 2026-12-30 01:45
-  from: chaba
-  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-30 01:58
   from: mn01
   text: claimed
@@ -790,6 +787,9 @@ comms:
 - at: 2026-12-31 12:10
   from: chaba
   text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 13:53
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.96 > 0.7)'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'

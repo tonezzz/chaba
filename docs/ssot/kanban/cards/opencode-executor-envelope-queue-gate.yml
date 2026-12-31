@@ -1,7 +1,7 @@
 id: opencode-executor-envelope-queue-gate
 title: 'Queue door: refuse executor=opencode without lane_envelope'
-column: backlog
-updated: 2026-12-29 15:49
+column: review
+updated: 2026-12-31 13:53
 brief: Author-pinned executor=opencode with no action.lane_envelope passes every write door, queues fine, then every
   runner defers forever — silent starvation with no escalation. Validate at queue/card-set time instead.
 priority: medium
@@ -91,5 +91,16 @@ comms:
   from: devin
   text: 'card stamped: spec_verified=2026-12-29, ansible=na: board-api/queue validation code change by devin: triage:
     stamp obvious missing metadata'
+- at: 2026-12-31 13:53
+  from: devin
+  text: 'Implementation PR opened: https://github.com/tonezzz/chaba/pull/611 (branch devin/knb3541-envelope-gate,
+    commit 2c31cdcdf43). Scope implemented: /card create, on_exists=queue/requeue, /action queue|retry incl. executor
+    override, and /card-set effective-routing validation now fail closed with ''action.executor=opencode requires
+    action.lane_envelope — stage action.lane_envelope or drop the executor pin''. Verification after rebase onto
+    origin/master: board-api selftest ok; focused suites pass — new '
+- at: 2026-12-31 13:53
+  from: devin
+  text: moved backlog -> review
 spec_verified: '2026-12-29'
 ansible: 'na: board-api/queue validation code change'
+review_kind: verify
