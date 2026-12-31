@@ -1,7 +1,7 @@
 id: board-api-queue-time-executor-opencode-s-06a7d2
 title: 'board-api: queue-time executor=opencode skips lane_envelope staging — dead-letters cards'
-column: backlog
-updated: 2026-12-31 14:57
+column: done
+updated: 2026-12-31 15:04
 priority: high
 spec: 'Found 2026-12-31 during queued_blocked sweep. OPS-3765 was queued via /action do=queue executor=opencode
   (executor_source=queue). board-api.py ~line 2468 stages action.lane_envelope only when `not a.get("executor")`
@@ -18,7 +18,7 @@ spec: 'Found 2026-12-31 during queued_blocked sweep. OPS-3765 was queued via /ac
   do_action/do_queue ~L2468.'
 action:
   type: dispatch
-  status: queued
+  status: done
   queued_at: 1798703322
   touched_paths:
   - scripts/board/board-api.py
@@ -101,5 +101,15 @@ comms:
 - at: 2026-12-31 14:57
   from: chaba
   text: 'idc03 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 15:04
+  from: devin
+  text: 'ALREADY FIXED — verified on master before writing code (duplicated effort avoided: implemented the same
+    fix in parallel, found PR #611 / KNB-3541 merged 2026-12-31 14:02 while resolving). Masters approach is stricter
+    than the card spec: _unstaged_opencode_error() fails CLOSED at every write door — /action do=queue|retry with
+    executor=opencode raises ValueError naming the missing lane_envelope; /card create + re-spawn + /card-set routing
+    edits validate the effective executor/envelope pair the sam'
+- at: 2026-12-31 15:04
+  from: devin
+  text: closed by devin
 ref: KNB-3834
 spec_verified: '2026-12-31'
