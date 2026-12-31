@@ -1,7 +1,7 @@
 id: claude-api-access-turned-off-credit-bala-0fe27a
 title: Claude API access turned off + credit balance low
-column: doing
-updated: 2026-12-31 19:13
+column: review
+updated: 2026-12-31 19:14
 priority: medium
 tags:
 - ops
@@ -59,11 +59,26 @@ comms:
   from: chaba
   text: started devin-task-claude-api-access-turned-off-credit-bala-0fe27a-17987 on mn01 (dispatch executor=opencode
     profile=ops-bounded-report)
+- at: 2026-12-31 19:13
+  from: mn01
+  text: 'finished (ok): exit=0 2292492 PPID=5794 |   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP=''ubuntu:GNOME''
+    | devin-task-claude-api'
+- at: 2026-12-31 19:13
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/claude-api-access-turned-off-credit-bala-0fe27a-17987/artifact.out
+    sha256=df115e9180d5ecdd8c0e496ff26296a478b19497d470e200b166f33b67bd9363; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2026-12-31 19:14
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/claude-api-access-turned-off-credit-bala-0fe27a-17987/artifact.out
+    sha256=df115e9180d5ecdd8c0e496ff26296a478b19497d470e200b166f33b67bd9363; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-claude-api-access-turned-off-credit-bala-0fe27a-17987'',
+    ''commit'', ''-q'', ''-m'', ''artifact: claude-api-access-turned-off-credit-bala-0fe27a verified opencode pr'
 action:
   type: dispatch
   task_class: report_triage
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1798719165
   executor: opencode
   agent_profile: ops-bounded-report
@@ -112,10 +127,14 @@ action:
   repo: chaba
   attempts: 1
   task_id: claude-api-access-turned-off-credit-bala-0fe27a-17987
+  result: 'exit=0 2292492 PPID=5794 |   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP=''ubuntu:GNOME'' |
+    devin-task-claude-api-access-turned-off-credit-bala-0fe27a-17987.service: Consumed 8.748s CPU time over 12.837s
+    wall clock time, 642.5M memory peak.'
+  verified: true
 claim:
   since: 2026-12-31 19:13
-  session: claude-api-access-turned-off-credit-bala-0fe27a-17987
 auto_done_when:
 - lane-by-lane Anthropic API dependency audit recorded
 - which fleet lanes/routes/keys touch the Anthropic API (litellm claude routes, subagent models, secrets refs)
 - fund-vs-retire recommendation included
+review_kind: verify
