@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90-spec-gap
 title: 'opencode-lane-capacity-expansion-grow-ca-9b8d90: spec-gap remainder (3 item(s))'
 column: backlog
-updated: 2026-12-31 15:10
+updated: 2026-12-31 15:18
 brief: 'Auto-carded by merge-sweep: dispatch 20261229-110824-phase-1-pool-expansion-no-code covered only part of
   opencode-lane-capacity-expansion-grow-ca-9b8d90''s spec — these items were declared not-done/partial in its outcome
   doc.'
@@ -72,11 +72,9 @@ action:
   - host:tony-omen
   - scripts/board/dispatch_repos.py
   - stacks/idc02/litellm/config.yaml
-  status: queued
+  status: idle
   queued_at: 1798703981
   task_class: verify_only
-  executor: claude
-  executor_source: queue
   attempts: 0
   last_failure: 'reconciled stale claim: unit inactive/dead; Claude billing_error credit balance too low; no worktree/session;
     no new work produced'
@@ -88,14 +86,6 @@ action:
     verify_hold: 2026-12-31 08:46
     session_gone: 2026-12-31 09:01
 comms:
-- at: 2026-12-29 11:23
-  from: chaba
-  text: 'tony-macbook defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
-    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
-    — set ansible: <playbook path> or `na: <reason>`'
-- at: 2026-12-29 11:23
-  from: chaba
-  text: 'idc02 defers: host overloaded (5m load/core 1.60 > 1.5)'
 - at: 2026-12-29 11:23
   from: chaba
   text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
@@ -818,6 +808,12 @@ comms:
 - at: 2026-12-31 15:10
   from: chaba
   text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 15:18
+  from: devin
+  text: 'routing edited: executor cleared by devin: claude-limit: divert queued claude card while BillingHold active'
+- at: 2026-12-31 15:18
+  from: devin
+  text: 'put on hold — claude-limit: unqueue for fresh routing'
 ref: OPS-3619
 ansible: 'na: repo config/SSOT lane-pool expansion; host unit changes deploy via existing converge playbooks'
 claim:
@@ -854,4 +850,3 @@ requests:
     re-target the 5 evidence + 2 drill envelopes to mn01, run the S4 evidence ladder there; idc02 stays S3 pending
     its own rollback/requalify decision
 review_kind: verify
-awaiting_action: true
