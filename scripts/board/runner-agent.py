@@ -1539,6 +1539,52 @@ def _profile_admit_reject(tid: str) -> str:
             + "; ".join(str(r) for r in reasons))
 
 
+# Runtime lane-admission refusals whose causes are time/state-dependent
+# — a retry later can succeed, and the refusal is the lane's state, not
+# the card's fault (KNB: opencode-lane-runtime-admission-refusal-burns-
+# attempts; observed 2026-12-31 concurrency_cap:2>=2 burning the claim
+# + tripping the circular reverify loop). Everything NOT in this set
+# (wrong_stage, denied_tool, weak_verifier, missing_rollback,
+# quota_exceeded, ...) is a deterministic contract problem where a
+# burned attempt is the correct throttle.
+TRANSIENT_ADMIT_REASONS = ("concurrency_cap", "stale_heartbeat",
+                           "failed_provider")
+
+
+def _profile_admit_transient(tid: str) -> str:
+    """Defer reason when the task's profile run was refused at runtime
+    lane_gate.admit() for ONLY transient causes — "" otherwise (not a
+    refusal, not transient, or no evidence). The run never started, so
+    no attempt should be spent: the finish path reports deferred=true
+    and board-api refunds the claim."""
+    if not tid:
+        return ""
+    try:
+        res = json.loads(
+            (Path.home() / ".local/share/devin-dispatch/tasks" / tid
+             / "profile-result.json").read_text())
+    except (OSError, ValueError):
+        return ""
+    if not isinstance(res, dict):
+        return ""
+    admit = res.get("admit")
+    refused = admit is False or (isinstance(admit, dict)
+                                 and admit.get("admit") is False)
+    if not refused:
+        return ""
+    reasons = res.get("reasons")
+    if not isinstance(reasons, list) or not reasons:
+        reasons = (admit.get("reasons") if isinstance(admit, dict)
+                   else None) or []
+    if not reasons:
+        return ""
+    heads = {str(r).split(":")[0] for r in reasons}
+    if heads and heads <= set(TRANSIENT_ADMIT_REASONS):
+        return ("lane admission refused transiently ("
+                + "; ".join(str(r) for r in reasons) + ")")
+    return ""
+
+
 def _exit_capture(unit: str, workdir: str | None, cmd: list) -> str:
     """bash -lc body for runner-* units: run the cmd, then write its
     exit code to _exit_dir()/<unit>.code before exiting.
@@ -6275,6 +6321,14 @@ def reverify_pass(st: dict) -> bool:
         if attempts >= 3:
             continue
         att_p.write_text(str(attempts + 1))
+        if _profile_admit_reject(tdir.name):
+            # lane_gate.admit() refused this run — it never started, so
+            # no closeout can ever pass (KNB: runtime-admission refusals
+            # looped the reverify 3x on exit-code alone 2026-12-31).
+            # The finish path now reports these deferred; a taskdir
+            # that still reaches here belongs to a pre-fix failure and
+            # is left for the card's manual retry, not the hot loop.
+            continue
         try:
             v, notes = finish_profile_dispatch(cid, tdir, meta, card, ocp)
         except Exception as e:
@@ -6513,19 +6567,40 @@ def finish_pass(st: dict) -> bool:
         # (ent["result_extra"]). Prepend so it survives board-api's
         # result[:300] -> action.result cap where lane-savings reads it.
         extra = str(ent.pop("result_extra", "") or "")
+        # Transient runtime lane-admission refusal (KNB-3781 follow-up —
+        # opencode-lane-runtime-admission-refusal-burns-attempts): a
+        # staged-profile unit refused by lane_gate.admit() at RUNTIME
+        # for time/state-dependent causes only (concurrency_cap,
+        # stale_heartbeat, failed_provider) never started — the refusal
+        # is the lane's transient state, not the card's fault. Report
+        # deferred instead of failed: board-api refunds the claim
+        # attempt and requeues; deterministic refusals keep burning
+        # attempts as the correct throttle. Observed 2026-12-31:
+        # concurrency_cap:2>=2 burned a claim AND looped the closeout
+        # reverify 3x (exit!=0 can never pass closeout — circular).
+        lane_defer = ""
+        if not ok:
+            lane_defer = _profile_admit_transient(str(ent.get("tid") or ""))
         body = {"id": cid, "do": "finish", "host": HOST,
                 "ok": ok, "result": extra + result}
+        if lane_defer:
+            body["deferred"] = True
+            body["result"] = lane_defer[:280]
+            notes = notes + [lane_defer + " — claim refunded, card "
+                             "requeued without a failure record"]
         if verified is not None:
             body["verified"] = verified
         if merge_pending:
             body["merge_pending"] = True
         if independent_pending:
             body["independent_review_pending"] = True
-        if JOB_LIFECYCLE_ON and ent.get("type") == "dispatch":
+        if JOB_LIFECYCLE_ON and ent.get("type") == "dispatch" \
+                and not lane_defer:
             # Close the ledger too — otherwise the Report Dispatch layer
             # and Ada's devin_jobs show a stale 'running' doc forever.
             # verified=False (held merge) is a checked-and-failed job,
-            # never a 'done'.
+            # never a 'done'. A deferred claim never ran — no ledger
+            # verdict exists for it.
             job_ledger_write(cid,
                              "done" if (ok and verified is not False)
                              else "failed", detail=result[:400])
@@ -6541,16 +6616,19 @@ def finish_pass(st: dict) -> bool:
             changed = True
             if ok:
                 retry_record_success(cid)
-            else:
+            elif not lane_defer:
                 # fetch the card once for the re-arm baseline — the
                 # ledger records the comms marker count so a later
-                # manual retry is distinguishable from a re-spawn
+                # manual retry is distinguishable from a re-spawn. A
+                # deferred claim is not a failure: no backoff, no
+                # failure baseline, no fail-notification.
                 if cards is None:
                     cards = {c.get("id"): c for c in
                              (api("/cards") or {}).get("cards") or []}
                 retry_record_failure(cid, cards.get(cid))
-            _notify(cid, "finish" if ok else "fail",
-                    result[:160] if not ok else "")
+            if not lane_defer:
+                _notify(cid, "finish" if ok else "fail",
+                        result[:160] if not ok else "")
             print(f"{cid}: finish {'ok' if ok else 'failed'} — {err or 'reported'}")
     return changed
 

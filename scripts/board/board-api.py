@@ -3503,6 +3503,33 @@ def do_finish(card: dict, body: dict) -> str:
             if a.get("independent_review_pending") else ""
         comms_add(card, host, f"finished (ok){tail}{pend}")
         return "finished -> review"
+    # Deferred finish (opencode-lane-runtime-admission-refusal): the
+    # runner reports the claim died BEFORE any work ran on a transient
+    # lane-admission refusal (concurrency_cap/stale_heartbeat/
+    # failed_provider — lane state, not the card's fault). Refund the
+    # claim attempt and requeue without a failure record. Bounded:
+    # defer_count caps the ping-pong — past it the claim fails normally
+    # (a permanently un-admittable contract must not defer forever).
+    if body.get("deferred") and not ok:
+        dc = int(a.get("defer_count") or 0)
+        if dc < 30:
+            a["defer_count"] = dc + 1
+            a["attempts"] = max(0, int(a.get("attempts") or 0) - 1)
+            a["status"] = "queued"
+            dr.stamp_queued(a)
+            a.pop("runner", None)
+            a.pop("task_id", None)
+            a.pop("merge_pending", None)
+            a.pop("independent_review_pending", None)
+            _ensure_claim(card).pop("session", None)
+            if card.get("column") != "done":
+                card["column"] = "backlog"
+            comms_add(card, host,
+                      f"deferred{tail} — transient lane-admission "
+                      f"refusal; claim attempt refunded "
+                      f"(deferral {dc + 1}, no failure record) "
+                      "(column -> backlog)")
+            return "deferred — requeued, attempt refunded"
     # Failure (stalled-claim lifecycle): no live runner owns this card
     # anymore — parking it in doing overstates active work forever. Same
     # requeue-or-park rule the merge/verified-gate failures use:
