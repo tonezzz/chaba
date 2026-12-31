@@ -11,8 +11,12 @@ work; Thai-facing output stays on gemini (gemini_rest.py).
 
 Credentials resolve in order:
   1. LITELLM_URL + LITELLM_KEY env
-  2. ~/.config/secrets/mddb-gemini.env (same file news-digest embeds via)
-  3. LITELLM_ENV_FILE env -> path to a KEY=VALUE file
+  2. LITELLM_ENV_FILE env -> path to a KEY=VALUE file
+  3. default chain: ~/.config/secrets/litellm-chaba.env first, then
+     ~/.config/secrets/mddb-gemini.env (earlier file wins per key —
+     card litellm-chat-local-key-acl-gap: the mddb-gemini virtual key
+     is ACL'd off chat-local (403 key_model_access_denied); the chaba
+     key is the one fleet chat-local jobs declare via env_file)
 
 All functions return None on any failure — callers keep a non-LLM
 fallback path, matching the nest's "AI narrates, program ranks" posture.
@@ -29,7 +33,14 @@ import urllib.error
 import urllib.request
 
 DEFAULT_MODEL = "chat-local"
-DEFAULT_ENV_FILE = os.path.expanduser("~/.config/secrets/mddb-gemini.env")
+# SEC-3789: the mddb-gemini virtual key is ACL'd off chat-local (403
+# key_model_access_denied) — the chaba key must win when both files
+# exist, mddb-gemini stays as fallback. First file wins per key.
+DEFAULT_ENV_FILES = (
+    os.path.expanduser("~/.config/secrets/litellm-chaba.env"),
+    os.path.expanduser("~/.config/secrets/mddb-gemini.env"),
+)
+DEFAULT_ENV_FILE = DEFAULT_ENV_FILES[-1]
 
 
 def _load_env_file(path):
@@ -45,13 +56,21 @@ def _load_env_file(path):
 
 
 def gateway(env_file: str | None = None) -> tuple[str | None, str | None]:
-    """(base_url, key) for the gateway — env first, secrets file second."""
+    """(base_url, key) for the gateway — env first, secrets files second.
+
+    An explicit env_file (arg or LITELLM_ENV_FILE) stays single-file;
+    the default walks DEFAULT_ENV_FILES in order, first file wins per
+    key (chaba key before the chat-local-ACL'd mddb-gemini key)."""
     url = os.environ.get("LITELLM_URL")
     key = os.environ.get("LITELLM_KEY")
     if url and key:
         return url.rstrip("/"), key
-    env = _load_env_file(env_file or os.environ.get("LITELLM_ENV_FILE")
-                         or DEFAULT_ENV_FILE)
+    explicit = env_file or os.environ.get("LITELLM_ENV_FILE")
+    paths = [explicit] if explicit else list(DEFAULT_ENV_FILES)
+    env = {}
+    for path in paths:
+        for k, v in _load_env_file(path).items():
+            env.setdefault(k, v)
     return (url or env.get("LITELLM_URL", "")).rstrip("/") or None, \
         key or env.get("LITELLM_KEY")
 
