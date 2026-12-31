@@ -1,7 +1,7 @@
 id: checkout-untracked-artifact-hygiene
 title: Checkout untracked-artifact hygiene — audit-auto cards, collision litter, fleet lint wiring
 column: review
-updated: 2026-12-31 08:49
+updated: 2026-12-31 08:58
 brief: 'Follow-up to PRs #555/#560 (stranded docs/ssot artifacts in tony-dell mirror).'
 priority: medium
 spec: 'Three leftovers from the 2026-12-30 untracked-artifact dig:
@@ -376,6 +376,18 @@ comms:
 - at: 2026-12-31 08:49
   from: devin
   text: moved backlog -> review
+- at: 2026-12-31 08:58
+  from: devin
+  text: 'Producer-retarget + lint-schedule shipped in PR #597.
+
+
+    Root cause confirmed: chaba-system-report on tony-dell ran audit-hosts.py --all --cards + command-truth.py --cards
+    with cwd=readonly mirror — card writes could never commit (~12 audit-auto-*/cast-auto strays cleaned earlier).
+    Both scripts already honor CHABA_AUDIT_CARDS_DIR; the job exec now exports it -> chaba-kanban-sync worktree,
+    whose 15-min lane commits+pushes cards/ (same path as runner-fleet-health). Zero code changes.
+
+
+    Audited all ot'
 spec_verified: '2026-12-30'
 ansible: 'na: repo-code-work, no infra mutation'
 action:
