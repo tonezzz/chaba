@@ -1,7 +1,7 @@
 id: cms-auto-health-batch-staleness-cards-pe-ffbd50
 title: 'cms-auto-health: batch staleness cards per incident, not per automation'
-column: backlog
-updated: 2026-12-31 14:47
+column: doing
+updated: 2026-12-31 14:48
 brief: cms-auto-health files one review card per stale automation; a single MDDB/CMS outage produced 27 review cards
   on 2026-12-20. Batch per incident/root-cause.
 priority: low
@@ -21,9 +21,6 @@ spec: 'Follow-up from kanban-review-heap-auto-triage-spec-gap-spec-gap verificat
   recovery still auto-closes the batch card.'
 ref: KNB-2858
 comms:
-- at: 2026-12-30 04:47
-  from: chaba
-  text: 'tony-macbook defers: staggered release window (~248s left)'
 - at: 2026-12-30 04:47
   from: chaba
   text: 'tony-dell defers: staggered release window (~116s left)'
@@ -691,13 +688,16 @@ comms:
 - at: 2026-12-31 14:47
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.61 > 1.5)'
+- at: 2026-12-31 14:48
+  from: con01
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798703209
   task_class: report_triage
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'exit=1 code=exited, status=1/FAILURE | devin-task-cms-auto-health-batch-staleness-cards-pe-ffbd50-17987.service:
     Failed with result ''exit-code''. | devin-task-cms-auto-health-batch-staleness-cards-pe-ffbd50-17987.service:
     Consumed 16.164s CPU time.'
@@ -745,5 +745,6 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
+  runner: con01
 claim:
-  since: 2026-12-31 14:31
+  since: 2026-12-31 14:48
