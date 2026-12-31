@@ -1,0 +1,64 @@
+id: bench-quadlets-must-stop-after-eval
+title: Bench-class quadlets hoard swap — declare-inactive or auto-stop after eval
+column: backlog
+updated: 2026-12-31 15:23
+brief: Post-eval TEI bench units (tei-embed-bge-m3, tei-rerank-bge, tei-rerank-gte) sat idle with zero connections
+  and hoarded ~21G swap on tony-omen, filling swap 100% and driving netdata alert storms (OPS-3369).
+priority: medium
+tags:
+- ops
+- hygiene
+- tony-omen
+spec: 'Goal: bench/eval-only quadlets must not remain active indefinitely on fleet hosts. Options: (a) converge
+  rule that stops declared bench units when no eval is running (e.g. systemd timer or eval-completion hook), (b)
+  mark bench quadlets with a documented ''inactive by default'' state in ssot and have eval tooling start/stop them
+  explicitly, (c) MemoryMax/MemorySwapMax drop-ins on bench units so they cannot hoard swap. Context: units were
+  started ~09:15 by an eval run and never stopped; swap hit 39/39G. Related: OPS-3369 (netdata-alert-flood-host-pressure).'
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3848
+comms:
+- at: 2026-12-31 15:23
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): chaba-pytest-suite-tony-omen-44-failures (host:tony-omen);
+    conformance-lib-bench-ungated-staging (host:tony-omen); dispatch-wt-clean-tony-omen-daily-cadence (host:tony-omen);
+    nestcode-p0-followup-reps-ref-tests-spec-gap (host:tony-omen) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares declare, quadlet, related, systemd)'
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''netdata-alert-flood-host-pressure'' (backlog/queued shares flood,
+    netdata, pressure, swap)'
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares converge,
+    quadlet)'
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares 100, documented)'
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-sweep-worktree-leak'' (backlog/idle shares them, they)'
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (review/done shares swap, tooling)'
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''post-nvidia-driver-update-regenerate-roo-7241ee'' (backlog/idle
+    shares bge, tei)'
+- at: 2026-12-31 15:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-backfill-sweep'' (backlog/idle shares active, have)'
