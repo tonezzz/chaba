@@ -1,7 +1,7 @@
 id: job-mddb-follower-con01-bind-addr
 title: 'mddb-follower con01: bind cannot-assign-requested-address (restart x11)'
 column: backlog
-updated: 2026-12-31 08:52
+updated: 2026-12-31 09:39
 spec: 'Job mddb-follower.service on con01 dies with `listen tcp 100.72.146.39:11123: bind: cannot assign requested
   address` (restart counter 11, journalctl --user -u mddb-follower.service). Tailscale IP not present when unit
   starts, or stale after tailscale reconfig. Fix: add ExecStartPre wait-for-tailscale/address check, or bind to
@@ -512,6 +512,11 @@ comms:
   from: chaba
   text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
     the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-31 09:39
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 action:
   type: dispatch
   status: queued
