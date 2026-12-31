@@ -1,5 +1,13 @@
 #!/usr/bin/env python3
-"""Fetch a THB-news article corpus from the GDELT DOC 2.0 API (artlist
+"""DEPRECATED 2027-01-01 — GDELT DOC 2.0 artlist is dead for backfill:
+the "Please limit requests to one every 5 seconds" wall persisted
+fleet-wide on 2026-12-22 and again on 2027-01-01 (verified from
+tony-dell AND idc03 — even a single clean request is refused, a policy
+change not our throttle). Use fetch_thb_news_rss.py (Google News RSS
+after:/before: idiom, same feeds/gates as news_sentiment.py) for the
+thb-news-sentiment-llm-v2 corpus instead. Kept for reference.
+
+Fetch a THB-news article corpus from the GDELT DOC 2.0 API (artlist
 mode) for the thb-news-sentiment-llm Colab pack (card OPS-2742).
 
 The live lexicon scorer (news_sentiment.py) only sees ~30h of Google
