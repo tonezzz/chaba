@@ -1,0 +1,12 @@
+[Unit]
+Description=Weaviate CMSPage Sync (daily 03:30) (job:weaviate-cms-pages-sync, rendered from ssot.jobs.yml — do not edit)
+After=network.target
+
+[Service]
+Type=oneshot
+TimeoutStartSec=3600
+ExecStart=/home/tony/venv-embeddings/bin/python /home/tony/CascadeProjects/chaba/scripts/weaviate/index-cms-pages.py --refresh-export --resume-from-weaviate --local-embed --batch-size 256
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job weaviate-cms-pages-sync --host tony_omen --unit %n
+WorkingDirectory=/home/tony/CascadeProjects/chaba
+Environment="WEAVIATE_URL=http://100.123.163.11:8084"
+Environment="MDDB_CMS_URL=http://100.102.134.91:11027"
