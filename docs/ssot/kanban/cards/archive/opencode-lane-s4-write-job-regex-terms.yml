@@ -1,19 +1,21 @@
-id: opencode-lane-s4-write-job-program-note
-title: opencode lane s4 write job program note
+id: opencode-lane-s4-write-job-regex-terms
+title: opencode lane s4 write job regex terms
 column: backlog
 updated: 2026-12-31 15:00
 priority: medium
-spec: 'S4 write job 3 (of 5) — part of opencode-lane-promote-con01-s4-program.
+spec: 'S4 write job 5 (of 5) — part of opencode-lane-promote-con01-s4-program. This job exercises the reports/ write
+  root AND the verifier regex + min-terms arms.
 
 
-  Write exactly ONE file at evals/opencode-lane/out/s4-write-job-program-note.md — a repo-grounded markdown note
-  (>=300 bytes) summarizing the lane stage ladder. READ docs/kb/opencode-lane-program.md first and ground every
-  claim in it: what each stage S0-S5 admits, what artifact_write means at S4, and why rollback kind worktree-drop
-  covers these writes.
+  Write exactly ONE file at reports/s4-write-job-verifier-arms.md — a repo-grounded markdown note (>=300 bytes)
+  explaining how the held-out verifier (evals/opencode-lane/profiles/artifact-write/fixture/verify.py — READ it
+  first) enforces the card-declared contract: verify_contains sentinels, verify_regex patterns, verify_min_terms
+  coverage, and why the verifier is held out from the runner.
 
 
-  The document MUST contain the exact sentinel strings: "stage ladder verified" and "worktree-drop covers S4 writes".
-  Write ONLY the declared artifact file — no other writes, no bash.'
+  The document MUST contain the exact sentinel string "verifier arms exercised" AND a line matching the pattern
+  "S4 evidence job 5 of 5". It must use the terms sentinel, regex, coverage, and held-out. Write ONLY the declared
+  artifact file — no other writes, no bash.'
 action:
   type: dispatch
   model: litellm/gemini-3.5-flash-lite
@@ -23,8 +25,8 @@ action:
   task_class: artifact_write
   lane: free_lane
   lane_envelope:
-    id: opencode-lane-s4-write-job-program-note
-    card: opencode-lane-s4-write-job-program-note
+    id: opencode-lane-s4-write-job-regex-terms
+    card: opencode-lane-s4-write-job-regex-terms
     task_class: artifact_write
     stage: S4
     target_host: con01
@@ -35,9 +37,9 @@ action:
     unattended: true
     mcp_allowlist: []
     allowed_paths:
-    - evals/opencode-lane/out/
+    - reports/
     artifact:
-      path: evals/opencode-lane/out/s4-write-job-program-note.md
+      path: reports/s4-write-job-verifier-arms.md
       schema: 'evals/opencode-lane/profiles/artifact-write/fixture/task.yaml #contract.required_fields'
     verifier:
       type: held_out_py
@@ -54,16 +56,23 @@ action:
       stale_s: 300
     timeout_s: 420
   verify_contains:
-  - stage ladder verified
-  - worktree-drop covers S4 writes
+  - verifier arms exercised
+  verify_regex:
+  - S4 evidence job 5 of 5
+  verify_min_terms:
+    terms:
+    - sentinel
+    - regex
+    - coverage
+    - held-out
+    at_least: 3
   touched_paths:
-  - docs/kb/opencode-lane-program.md
-  - evals/opencode-lane/out/s4-write-job-program-note.md
+  - evals/opencode-lane/profiles/artifact-write/fixture/verify.py
   - host:con01
-  status: queued
-  queued_at: 1798702709
+  status: idle
+  queued_at: 1798702711
 ansible: 'na: uncategorized — triage on first touch'
-ref: OPS-3824
+ref: OPS-3826
 comms:
 - at: 2026-12-31 14:38
   from: tony
@@ -83,31 +92,32 @@ comms:
     (host:con01) — auto-extracted hints, verify before parallel dispatch'
 - at: 2026-12-31 14:38
   from: chaba
-  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares admit, promote)'
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares arm, document,
+    enforce)'
 - at: 2026-12-31 14:38
   from: chaba
-  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-reps-ref-tests'' (review/done shares mean,
-    stage)'
+  text: 'possible duplicate/overlap: live card ''staged-closeout-min-stage-envelope-mismatch'' (review/idle shares
+    min, profile)'
 - at: 2026-12-31 14:38
   from: chaba
-  text: 'possible duplicate/overlap: live card ''nestcode-qwen3-coder-8b-stage1'' (review/done shares mean, stage)'
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (review/done shares contract,
+    min)'
 - at: 2026-12-31 14:38
   from: chaba
   text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/done shares exact)'
-- at: 2026-12-31 14:38
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares ladder)'
-- at: 2026-12-31 14:38
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''opencode-lane-admit-mcp-profiles'' (backlog/idle shares admit)'
 - at: 2026-12-31 14:38
   from: chaba
   text: 'possible duplicate/overlap: live card ''opencode-lane-capacity-expansion-grow-ca-9b8d90'' (backlog/queued
     shares 300)'
 - at: 2026-12-31 14:38
   from: chaba
-  text: 'possible duplicate/overlap: live card ''opencode-lane-s4-drill-rollback-evidence-1'' (review/done shares
-    drop, rollback, worktree)'
+  text: 'possible duplicate/overlap: live card ''vi-turnover-target'' (backlog/queued shares min)'
+- at: 2026-12-31 14:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares line, promote)'
+- at: 2026-12-31 14:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares coverage, pattern)'
 - at: 2026-12-31 14:38
   from: devin
   text: queued for processing
@@ -130,4 +140,13 @@ comms:
   from: devin
   text: 'malformed at create: missing action.artifact (create-only field) — envelope/artifact mismatch holds every
     claim at the contract probe. Retired; superseded by -v2 recreate.'
+- at: 2026-12-31 15:00
+  from: devin
+  text: 'retired from backlog: malformed at create: missing action.artifact (create-only) — superseded by -v2'
 claim: {}
+retired:
+  at: 2026-12-31 15:00
+  by: devin
+  from_column: backlog
+  action_status: queued
+  reason: 'malformed at create: missing action.artifact (create-only) — superseded by -v2'
