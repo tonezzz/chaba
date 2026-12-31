@@ -589,6 +589,7 @@ def _load_patched_memory(patched_tree, tmp_path, monkeypatch):
             is_transcript_shaped=lambda content, **k:
                 "=== MESSAGE" in str(content or ""),
             _keyword_rank=lambda docs, q: docs,
+            log_search_ledger_bg=lambda *a, **k: None,
         )
         def _first(v, default=None):
             if isinstance(v, list):

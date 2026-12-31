@@ -247,11 +247,15 @@ class TestLaneSids(unittest.TestCase):
 class TestLaneInventory(unittest.TestCase):
     def test_dev_archive_scope_is_bounded(self):
         # ada-pi-pwa included per Tony's 2026-11-18 decision (lane=dev);
-        # anything beyond these confirmed dev units is still out of scope.
+        # ada-dev/ada-kk-dev migrated idc03 -> tony-omen 2026-11-18
+        # (OPS-1511); idc03 entries kept for retired units' residual
+        # journals/transcripts. Anything beyond these is out of scope.
         cfg = lr.LANES["dev"]
-        self.assertEqual(cfg["hosts"], ["idc03"])
+        self.assertEqual(cfg["hosts"], ["idc03", "tony-omen"])
         self.assertEqual(cfg["units"], {"idc03": ["ada-dev", "ada-kk-dev",
-                                                  "ada-pi-pwa"]})
+                                                  "ada-pi-pwa"],
+                                        "tony-omen": ["ada-dev",
+                                                      "ada-kk-dev"]})
 
     def test_michael_journal_uses_current_service_name(self):
         self.assertEqual(lr.LANES["michael"]["units"]["idc03"],
