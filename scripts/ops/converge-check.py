@@ -58,6 +58,12 @@ the binary (default: PATH then /usr/bin — the tony-dell system ansible
 is the canonical scheduled-job controller), CONVERGE_AUTO_APPLY=0
 disables phase-2 auto-apply, CONVERGE_CHECK_WORKERS sets the --check
 phase thread-pool size (default 4; 1 restores sequential checks).
+Census lane: CONVERGE_CENSUS=0 disables the rotating discovered-pair
+slice (converge_census.py static analysis — digest-tier pairs only,
+never auto-applied or consult-billed; per-pair error/unreachable
+backoff lives in state["census"]), CONVERGE_CENSUS_DAILY sets the slice
+size (default 25). A non-blocking flock on <state>.lock makes a second
+concurrent run exit cleanly — the next timer tick is the retry queue.
 Phase-3 consult env: CONVERGE_CONSULT=0
 kills the lane, CONVERGE_CONSULT_MODEL/_MODEL_MANUAL pick the LiteLLM
 aliases, CONVERGE_CONSULT_TIMEOUT/_MAX_CALLS bound cost,
@@ -71,6 +77,7 @@ fingerprint so persistent drift doesn't multiply cases; promote into
 fixtures/ deliberately).
 """
 import concurrent.futures
+import fcntl
 import hashlib
 import json
 import os
@@ -110,6 +117,24 @@ try:
         1, int(os.environ.get("CONVERGE_CHECK_WORKERS", "4")))
 except ValueError:
     CHECK_WORKERS = 4
+
+# Census lane (converge_census.py): a rotating daily slice of
+# playbook×host pairs discovered by static analysis — coverage grows
+# monotonically without hand-editing CONVERGES. Census pairs are
+# digest-only at runtime (drift is carded, never auto-applied, never
+# consult-billed) regardless of static tier; promotion to the apply
+# path is a separate gated step. Per-pair state lives under
+# st["census"]: errors/unreachable defer with exponential backoff
+# (1d -> 7d cap) instead of carding daily; unreachable portable hosts
+# retry every 2d. CONVERGE_CENSUS=0 disables; CONVERGE_CENSUS_DAILY
+# sets the slice size (default 25 — ~160 eligible pairs cycle in ~a
+# week, new playbooks enter ahead of rechecks via last_attempt sort).
+CENSUS_ENABLED = os.environ.get("CONVERGE_CENSUS", "1") != "0"
+try:
+    CENSUS_DAILY = max(
+        1, int(os.environ.get("CONVERGE_CENSUS_DAILY", "25")))
+except ValueError:
+    CENSUS_DAILY = 25
 
 # (playbook, host, apply_var) — the SAFE_CONVERGE set: playbooks whose
 # apply path is idempotent file/unit convergence. fleet-health has no
@@ -1516,13 +1541,133 @@ def digest_comment(host: str, items: list[dict], ts: str) -> str:
     return text[:3800]
 
 
+# ------------------------------------------------- census lane
+def _acquire_run_lock():
+    """Non-blocking flock on <state>.lock for the whole run — a second
+    converge-check (manual or timer overlap) exits instead of racing
+    applies/state writes; the next timer tick is the retry queue."""
+    try:
+        fd = open(STATE.with_name(STATE.name + ".lock"), "a")
+        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        return fd
+    except OSError:
+        return None
+
+
+def _census_select(st: dict):
+    """Today's census slice -> (items, meta, all_keys).
+
+    Eligible = non-manual census pairs not already curated in CONVERGES
+    and not inside their error/unreachable backoff window. Sorted by
+    last_attempt ascending so never-checked pairs run first and every
+    pair re-enters the rotation; capped at CENSUS_DAILY. State entries
+    for pairs that left the census (playbook removed/reclassified) are
+    pruned."""
+    try:
+        import converge_census as census
+        pairs = census.census_pairs()
+    except ImportError:
+        # script dir not on sys.path (e.g. unittest importlib load) —
+        # resolve the sibling module by file location.
+        try:
+            import importlib.util
+            spec = importlib.util.spec_from_file_location(
+                "converge_census",
+                Path(__file__).with_name("converge_census.py"))
+            census = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(census)
+            pairs = census.census_pairs()
+        except Exception as e:
+            sys.stderr.write(f"converge-check: census unavailable: {e}\n")
+            return [], {}, set()
+    except Exception as e:
+        sys.stderr.write(f"converge-check: census unavailable: {e}\n")
+        return [], {}, set()
+    curated = {(p, h) for p, h, _ in CONVERGES}
+    cst = st.setdefault("census", {})
+    now = time.time()
+    eligible = []
+    all_keys = set()
+    for pr in pairs:
+        key = f"{pr['playbook']}@{pr['host']}"
+        all_keys.add(key)
+        if (pr["playbook"], pr["host"]) in curated:
+            continue
+        if pr["tier"] == "manual":
+            continue
+        rec = cst.get(key) or {}
+        if (rec.get("next_retry") or 0) > now:
+            continue
+        eligible.append((float(rec.get("last_attempt") or 0.0), key, pr))
+    eligible.sort(key=lambda t: (t[0], t[1]))
+    sel = eligible[:CENSUS_DAILY]
+    items = [(pr["playbook"], pr["host"], pr["apply_var"])
+             for _, _, pr in sel]
+    meta = {f"{pr['playbook']}@{pr['host']}": pr for _, _, pr in sel}
+    for k in list(cst):
+        if k not in all_keys:
+            cst.pop(k, None)
+    return items, meta, all_keys
+
+
+def _census_record(st: dict, key: str, tier: str, status: str,
+                   detail: str = "") -> None:
+    """Per-pair census bookkeeping. clean/drift reset the error streak;
+    error defers with 1d->7d exponential backoff; unreachable retries in
+    2d (portable hosts flap — not an error signal)."""
+    rec = st.setdefault("census", {}).setdefault(key, {})
+    rec["tier"] = tier
+    rec["last_attempt"] = time.time()
+    if status in ("clean", "drift"):
+        rec["last_check"] = rec["last_attempt"]
+        rec["last_status"] = status
+        rec["fail_streak"] = 0
+        rec.pop("next_retry", None)
+    elif status == "error":
+        n = int(rec.get("fail_streak") or 0) + 1
+        rec["fail_streak"] = n
+        rec["last_status"] = "error"
+        rec["last_error"] = (detail or "")[:160]
+        rec["next_retry"] = rec["last_attempt"] + min(
+            86400 * (2 ** (n - 1)), 7 * 86400)
+    elif status == "unreachable":
+        rec["last_status"] = "unreachable"
+        rec["next_retry"] = rec["last_attempt"] + 2 * 86400
+
+
 def main() -> int:
+    lock_fd = _acquire_run_lock()
+    if lock_fd is None:
+        print("converge-check: another run holds the state lock — "
+              "exiting (next timer tick retries)")
+        return 0
     ts = datetime.now(ICT).strftime("%Y-%m-%d %H:%M")
-    runs = run_all_checks()
-    hosts: dict[str, list[dict]] = {}
+    st = load_state()
+    census_items, census_meta, _ = (
+        _census_select(st) if CENSUS_ENABLED else ([], {}, set()))
+    runs = run_all_checks(list(CONVERGES) + census_items)
+
+    # tag census verdicts + per-pair bookkeeping. Census errors become
+    # 'deferred' — they retry on backoff instead of joining the card.
     for pb, host, var, v in runs:
         v["apply_var"] = var
         v["pb_path"] = pb
+        meta = census_meta.get(f"{pb}@{host}")
+        if not meta:
+            continue
+        v["census"] = True
+        v["census_tier"] = meta["tier"]
+        _census_record(st, f"{pb}@{host}", meta["tier"],
+                       v["status"], v.get("detail", ""))
+        if v["status"] == "error":
+            v["status"] = "deferred"
+            v["detail"] += (" [census: error deferred — retries with "
+                            "backoff, not carded]")
+        else:
+            v["detail"] += f" [census:{meta['tier']}]"
+
+    hosts: dict[str, list[dict]] = {}
+    for pb, host, var, v in runs:
         hosts.setdefault(host, []).append(v)
 
     done = [v for _, _, _, v in runs
@@ -1531,10 +1676,14 @@ def main() -> int:
         sys.stderr.write("converge-check: no checks completed\n")
         return 1
 
-    st = load_state()
     hstate = st.setdefault("hosts", {})
 
-    print(f"converge-check {ts}: {len(runs)} checks")
+    cinfo = ""
+    if census_items:
+        tiers = sorted({m["tier"] for m in census_meta.values()})
+        cinfo = (f" ({len(census_items)} census"
+                 f"[{'+'.join(tiers)}])")
+    print(f"converge-check {ts}: {len(runs)} checks{cinfo}")
     for _, host, _, v in runs:
         nchg = len(v.get("changes", []))
         print(f"  {v['status']:>11}  {v['playbook']}@{host}"
@@ -1587,6 +1736,12 @@ def main() -> int:
             for v in list(actionable):
                 if v.get("status") != "drift":
                     continue
+                if v.get("census"):
+                    # census pairs are digest-only until a pair earns
+                    # promotion — static tier is not apply evidence.
+                    v["apply_skip_reason"] = (
+                        "census lane — digest-only (unvetted playbook)")
+                    continue
                 pair = f"{v['pb_path']}@{host}"
                 if pair in suspended:
                     v["apply_skip_reason"] = f"suspended: {suspended[pair]}"
@@ -1612,8 +1767,11 @@ def main() -> int:
         consult_lines: list = []
         consult_posts: list = []
         if CONSULT:
+            # census pairs never burn consult budget — unvetted
+            # playbooks stay on the deterministic digest path only.
+            consult_items = [v for v in actionable if not v.get("census")]
             consult_lines, consult_posts = run_consults(
-                host, actionable, ts, cst, cstats, consult_budget)
+                host, consult_items, ts, cst, cstats, consult_budget)
             for n in consult_lines:
                 print(f"  {host}: consult{n}")
 
