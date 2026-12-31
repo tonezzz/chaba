@@ -1,7 +1,7 @@
 id: network-cable-speed-bench-tool
 title: Fleet cable & bandwidth benchmark tool (net-cable-bench + Ansible playbook)
 column: review
-updated: 2026-12-31 09:55
+updated: 2026-12-31 14:29
 brief: Turn ad-hoc wired cable diagnostics into a reusable fleet benchmark tool catching PHY downshifts, CRC/align
   errors under load, wrong-subnet ports, and wired-vs-Wi-Fi route-metric traps, with before/after cable swap comparison
   and catalog registration.
@@ -290,6 +290,15 @@ comms:
     drift=no).
 
     - 575221b5b07: iface_addr4() prefers home-cidr '
+- at: 2026-12-31 14:29
+  from: devin
+  text: '[antigravity] Full fleet network benchmark baseline cataloged (commit 398ea28f208, docs/kb/fleet-network-benchmark-baseline-2026-12-31.md):
+
+    - Home LAN 6-pair Gigabit iperf3 mesh (5s each dir, TCP 5201 from 192.168.2.0/24): dell<->omen 938/924, dell<->macbook
+    938/946, dell<->mn01 937/945, omen<->macbook 905/903 (69 retr rev), omen<->mn01 945/942, macbook<->mn01 940/946
+    Mbps. ALL +0 NIC errors across ~7 GB transferred.
+
+    - Home LAN WAN DL/UL: mn01 757/402, macbook 747/418, dell 745/477, omen 736/446'
 spec_verified: '2026-12-29'
 ansible: ansible/playbooks/network-speed-bench.yml
 action:
