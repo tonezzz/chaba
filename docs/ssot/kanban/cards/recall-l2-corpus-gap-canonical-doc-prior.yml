@@ -1,7 +1,7 @@
 id: recall-l2-corpus-gap-canonical-doc-prior
 title: 'recall-ablation L2 corpus-gap: canonical SSOT docs lose to kanban cards'
-column: backlog
-updated: 2026-12-31 14:04
+column: done
+updated: 2026-12-31 14:07
 brief: 'memory-recall-miss-miner flagged 4 persistent corpus-gap misses (decision-request-options, lesson-sink,
   restic-backup, scheduled-job-check) + 1 ranking-gap (telemetry-retention). Root cause verified live: expect_ref
   files exist but rank 42-959 in L2 BM25 because kanban/cards + card-archive files are small, keyword-dense, and
@@ -52,3 +52,15 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''nestcode-qwen3-coder-8b-stage1'' (review/done shares question,
     small)'
+- at: 2026-12-31 14:07
+  from: devin
+  text: 'DONE inline (Devin session). Shipped e8430e0cb5e on master: _path_prior() in scripts/chaba/recall-ablation.py
+    — canonical ssot.*/infrastructure x4.0, jobs reports x0.5, kanban cards/card-archive/archive x0.10, multiplied
+    into file score. Verified on 26-case golden set: L2 R@1 0.154->0.269, R@5 0.308->0.423. Miss cases: lesson-sink
+    42->2 HIT, telemetry-retention 49->6, decision-request-options 248->28, restic-backup 98->15, scheduled-job-check
+    959->109. Residual misses are vocabulary-mismatch (qu'
+- at: 2026-12-31 14:07
+  from: devin
+  text: closed by devin
+action:
+  status: done
