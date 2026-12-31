@@ -12,24 +12,6 @@ spec: 'Playbook: ansible/playbooks/os-update.yml (added 2026-12-22, card OPS-297
   + render-jobs.py --install. Reboot stays a separate gated decision either way.'
 ref: OPS-2975
 comms:
-- at: 2026-12-29 20:04
-  from: chaba
-  text: 'mn01 defers: host overloaded (5m load/core 0.79 > 0.75)'
-- at: 2026-12-29 20:12
-  from: chaba
-  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
-    an unpinned source (runner-tooling.manifest.json), not a missing scp'
-- at: 2026-12-29 20:42
-  from: chaba
-  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
-    an unpinned source (runner-tooling.manifest.json), not a missing scp'
-- at: 2026-12-29 20:42
-  from: chaba
-  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
-    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 - at: 2026-12-29 20:42
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
@@ -698,17 +680,34 @@ comms:
 - at: 2026-12-31 14:30
   from: devin
   text: 'put on hold — lanes-restructure: unqueue for fresh routing'
+- at: 2026-12-31 14:30
+  from: chaba
+  text: classified as free_lane (kw:report* conf 1.00)
+- at: 2026-12-31 14:30
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-31 14:30
+  from: devin
+  text: queued for processing
+- at: 2026-12-31 14:30
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): conformance-sweep-20261230 (ansible/playbooks/os-update.yml);
+    dispatch-wt-clean-tony-omen-daily-cadence (docs/ssot/infrastructure/ssot.jobs.yml); opencode-lane-capacity-expansion-grow-ca-9b8-spec-gap-5cc157
+    (host:mn01); uv-python-tooling-migration (host:mn01) — auto-extracted hints, verify before parallel dispatch'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: idle
-  queued_at: 1798621949
+  status: queued
+  queued_at: 1798702246
   repo: chaba
   attempts: 0
   sweep:
     stale_running: 2026-12-30 02:31
     dirty: 1
+  lane: free_lane
+  lane_source: kw
+  executor: devin
 claim:
   since: 2026-12-30 02:12
 requests:
