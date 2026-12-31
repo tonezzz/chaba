@@ -1,7 +1,7 @@
 id: conformance-ollama-models-gated-apply-idc02-fold
 title: 'ollama-models.yml: gated-apply card traceability + idc02 litellm fold bug'
 column: doing
-updated: 2026-12-31 14:33
+updated: 2026-12-31 14:36
 brief: 'Conformance drift from sweep 20261229: model-pull apply lacks card_id/approval gate and the LiteLLM leg
   check is folded on the wrong host.'
 priority: medium
@@ -62,9 +62,6 @@ action:
   task_id: 25691231-143153-context-conformance-audit-of-a
 ref: AUD-3734
 comms:
-- at: 2026-12-30 10:22
-  from: devin
-  text: filed by devin from conformance-sweep-20261229 (ollama-models drift verdict)
 - at: 2026-12-30 10:22
   from: chaba
   text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
@@ -749,6 +746,13 @@ comms:
   text: 'Starting AUD-3734 conformance fix: inspected ollama-models.yml, tasks/ollama-models-converge.yml, ssot.ollama-models.yml,
     and ollama-catalog-check.py (finding 3 already fixed upstream in 4fcc251d035; fixing idc02 fold + check_mode:false
     + gated-apply card traceability + registry/tests).'
+- at: 2026-12-31 14:36
+  from: devin
+  text: 'Completed AUD-3734 conformance fix in dispatch worktree: fixed idc02 fold in tasks/ollama-models-converge.yml
+    + added check_mode:false on catalog probe in ollama-models.yml, added gated-apply card_id/card_ref assert (skipped
+    under --check), registered ollama-models.yml in ssot.ansible-change-procedure.yml and ansible/README.md, confirmed
+    litellm_endpoints already clean (4fcc251d035, 13 legs, 0 dangling), updated verdict to conformant, and added
+    tests/ops/test_ollama_models_playbook.py (59/59 tes'
 spec_verified: '2026-12-30'
 ansible: 'na: repo-only conformance fix; no live host mutation in this card'
 claim:
