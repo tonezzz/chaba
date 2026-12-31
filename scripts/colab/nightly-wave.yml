@@ -1,0 +1,19 @@
+# nightly-wave — packs staged to the Colab T4 lane every night.
+# Consumed by scripts/colab/nightly-pack-wave.py (timer on tony-dell).
+#
+# Entry fields:
+#   pack:     dir under scripts/colab/packs/ (must equal pack.yml name)
+#   enabled:  false parks the pack without deleting it
+#   repeat:   true  -> submit every night (data-refresh packs)
+#             false -> submit once; skipped while Drive out/verdict.json
+#                     shows a finished run (one-shot packs)
+#   prepare:  named input refresher run locally before submit
+#             (currently only "cards-refresh" for kanban-triage-score)
+packs:
+  - pack: kanban-triage-score
+    enabled: true
+    repeat: true
+    prepare: cards-refresh
+  # - pack: set-news-sentiment-llm
+  #   enabled: true
+  #   repeat: false        # flip on once corpus fetch lands (KNB-3724)

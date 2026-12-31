@@ -12724,6 +12724,43 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     script moves. Install after merge + repo-sync:
     scripts/render-jobs.py --host tony-dell --ids single-writer-audit
     --install.'
+- id: master-catalog-rebuild
+  name: Master capability catalog weekly rebuild — scan+commit
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 05:00:00 Asia/Bangkok'
+  persistent: true
+  timeout: 15m
+  cwd: '%h/CascadeProjects/chaba'
+  exec:
+  - /usr/bin/python3 %h/CascadeProjects/chaba/scripts/catalog/master-catalog-build.py
+  - /bin/bash %h/CascadeProjects/chaba/scripts/catalog/master-catalog-commit.sh
+  note: 'OPS-3808 — declares the job whose units de57440 hand-committed
+    under systemd/generated/tony_dell/ without an ssot.jobs.yml entry
+    (jobs-render-drift FAIL). Weekly scan of jobs/doors/scripts/skills
+    into docs/ssot/generated/master-catalog.yml; master-catalog-commit.sh
+    pathspec-commits + git-safe-pushes so staleness cannot accumulate.
+    chaba-find.py is the consumer CLI.'
+- id: colab-nightly-pack-wave
+  name: Nightly Colab pack wave — stage manifest packs to the T4 lane
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 22:30:00'
+  persistent: true
+  timeout: 15m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/colab/nightly-pack-wave.py
+  condition_path: '%h/CascadeProjects/chaba/scripts/colab/nightly-pack-wave.py'
+  note: 'card KNB-3881 (colab-pack-kanban-triage-scorer) — nightly producer
+    for the Colab pack queue. Reads scripts/colab/nightly-wave.yml, refreshes
+    each enabled pack''s inputs (cards-refresh rebuilds inputs/cards.jsonl
+    from board-api via idc03), then runs nest-pack-submit.py to rclone-push
+    gdrive:ada-nest/packs/<name>/. The colab-lane arbiter on tony-macbook
+    claims staged packs on its demand ticks — this job only produces.
+    repeat:false entries are skipped while Drive out/verdict.json shows a
+    finished run. 22:30 ICT = after Tony''s PC is idle; T4 spend stays
+    inside the ~200 CCU/mo envelope (triage pack est <2 CCU/night).'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

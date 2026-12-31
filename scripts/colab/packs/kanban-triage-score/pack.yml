@@ -1,0 +1,71 @@
+# kanban-triage-score — LLM-score the kanban backlog on Colab T4.
+# Card: KNB-3881 (colab-pack-kanban-triage-scorer), pilot for the
+# nightly pack wave (scripts/colab/nightly-wave.yml).
+#
+# Reuses the devnest-qwen3-8b-hf-prestage snapshot chain verbatim
+# (manifest pin + sha256 file verify + pinned bitsandbytes) — weights
+# are never downloaded on the runtime.
+#
+# Input arrives via inputs/cards.jsonl (board-api /cards dump filtered
+# to column backlog|review, refreshed nightly by nightly-pack-wave.py).
+# Colab is credential-free: scores land as artifacts only — applying
+# hints to cards is a separate fleet-side step.
+#
+# Output contract:
+#   out/card_scores.jsonl  one record per card
+#     {id, ref, column, title, readiness 0-3, executor, size, note}
+#   out/triage_report.md   counts by readiness/executor/size + top ready
+#   out/metrics.json       run stats
+#   out/verdict.json       pass/fail gate
+name: kanban-triage-score
+requires:
+  - devnest-qwen3-8b-hf-prestage
+needs:
+  gpu_gb: 10
+  ram_gb: 8
+  disk_gb: 45
+  egress_only_ok: true
+timeout_s: 3600
+artifacts:
+  - packs/kanban-triage-score/out/card_scores.jsonl
+  - packs/kanban-triage-score/out/triage_report.md
+  - packs/kanban-triage-score/out/metrics.json
+  - packs/kanban-triage-score/out/verdict.json
+prep: |
+  set -eu
+  test -d /content   # Colab T4 lane only
+  TAR="$NEST_ROOT/packs/devnest-qwen3-8b-hf-prestage/out/qwen3-8b-hf-cache.tar.zst"
+  MAN="$NEST_ROOT/packs/devnest-qwen3-8b-hf-prestage/out/model-manifest.json"
+  test -s "$TAR" && test -s "$MAN"
+  python3 - "$MAN" <<'PY'
+  import json, sys
+  m = json.load(open(sys.argv[1]))
+  want = {"repo_id": "Qwen/Qwen3-8B",
+          "revision": "b968826d9c46dd6066d109eabc6255188de91218"}
+  sys.exit(0 if all(m.get(k) == v for k, v in want.items()) else 1)
+  PY
+  command -v zstd >/dev/null || apt-get install -y -qq zstd
+  mkdir -p /tmp/qwen3-8b-hf
+  if [ ! -s /tmp/qwen3-8b-hf/config.json ]; then
+    tar -I zstd -xf "$TAR" -C /tmp/qwen3-8b-hf
+  fi
+  test -s /tmp/qwen3-8b-hf/config.json
+  python3 - <<'PY'
+  import importlib.util, subprocess, sys
+  mods = ("torch", "transformers", "accelerate")
+  if any(importlib.util.find_spec(m) is None for m in mods):
+      subprocess.check_call([sys.executable, "-m", "pip", "install", "-q",
+                             "transformers==4.51.3", "accelerate==1.6.0"])
+  subprocess.check_call([sys.executable, "-m", "pip", "install", "-q",
+                         "--force-reinstall", "--no-deps",
+                         "bitsandbytes==0.50.2"])
+  PY
+  python3 -c "import torch, transformers, bitsandbytes; assert torch.cuda.is_available()"
+run_sh: |
+  HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1 python3 \
+    "$PACK_DIR/run_triage.py" \
+    --model-dir /tmp/qwen3-8b-hf \
+    --manifest "$NEST_ROOT/packs/devnest-qwen3-8b-hf-prestage/out/model-manifest.json" \
+    --cards "$PACK_DIR/inputs/cards.jsonl" \
+    --out "$PACK_DIR/out" \
+    --max-seconds 3300
