@@ -2391,7 +2391,8 @@ def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
 
 def do_action(card: dict, verb: str, frm: str,
               host: str | None = None,
-              reason: str | None = None) -> str:
+              reason: str | None = None,
+              executor: str | None = None) -> str:
     a = _ensure_act(card)
     card.pop("awaiting_action", None)  # any deliberate action is triage
     st = a.get("status", "idle")
@@ -2399,6 +2400,9 @@ def do_action(card: dict, verb: str, frm: str,
         if host is not None and not dr.HOST_ID_RE.match(host):
             raise ValueError(
                 "host must be a host id ([a-z0-9][a-z0-9.-], max 63)")
+        if executor is not None and executor not in dr.EXECUTORS:
+            raise ValueError(
+                f"invalid action executor (one of {sorted(dr.EXECUTORS)})")
         if st == "queued":
             # a legacy queued manual card is reconciled here, not left
             # looking claimable; classifier-stamped lane=manual counts
@@ -2414,6 +2418,11 @@ def do_action(card: dict, verb: str, frm: str,
                 # settable at card create (/card-set doesn't admit it)
                 a["host"] = host
                 comms_add(card, frm, f"host pin -> {host}")
+            if executor and (str(a.get("executor") or "") != executor
+                             or a.get("executor_source")):
+                a["executor"] = executor
+                a.pop("executor_source", None)
+                comms_add(card, frm, f"executor pin -> {executor}")
             return "already queued"
         if st == "running":
             return "already running"
@@ -2456,6 +2465,10 @@ def do_action(card: dict, verb: str, frm: str,
         a.pop("verified", None)  # stale stamp must not survive a re-queue
         a.pop("merge_pending", None)  # nor the old attempt's merge state
         _ensure_claim(card).pop("session", None)
+        if executor:
+            a["executor"] = executor
+            a.pop("executor_source", None)
+            comms_add(card, frm, f"executor pin -> {executor}")
         msg = _apply_classify_at_queue(card, a)
         if msg:
             return msg
@@ -9126,12 +9139,45 @@ def do_ready(body: dict) -> str:
     active = []
     for a in (body.get("active") or [])[:50]:
         if isinstance(a, dict) and a.get("id"):
-            active.append({"id": str(a["id"])[:120],
-                           "unit": str(a.get("unit") or "")[:160],
-                           "at": int(a.get("at") or now_ts)})
+            ent = {"id": str(a["id"])[:120],
+                   "unit": str(a.get("unit") or "")[:160],
+                   "at": int(a.get("at") or now_ts)}
+            ex = str(a.get("ex") or "").strip()[:32]
+            if ex:
+                ent["ex"] = ex
+            active.append(ent)
+    meta = {}
+    meta_in = body.get("meta")
+    if isinstance(meta_in, dict):
+        for k in ("cap", "remote_cap"):
+            if k in meta_in:
+                try:
+                    meta[k] = max(0, min(int(meta_in[k]), 256))
+                except (TypeError, ValueError):
+                    pass
+        lanes_in = meta_in.get("lanes")
+        if isinstance(lanes_in, dict):
+            lanes_out = {}
+            for lname, linfo in list(lanes_in.items())[:20]:
+                if not isinstance(lname, str) or not isinstance(linfo, dict):
+                    continue
+                lkey = lname.strip()[:32]
+                if not lkey:
+                    continue
+                clean = {}
+                for bk in ("ok", "enabled", "hold"):
+                    if bk in linfo:
+                        clean[bk] = bool(linfo[bk])
+                for sk in ("auth", "model"):
+                    if linfo.get(sk) is not None:
+                        clean[sk] = str(linfo[sk])[:64]
+                lanes_out[lkey] = clean
+            if lanes_out:
+                meta["lanes"] = lanes_out
     state = _ready_load()
     hosts = state.setdefault("hosts", {})
-    hosts[host] = {"at": now_ts, "verdicts": verdicts, "active": active}
+    hosts[host] = {"at": now_ts, "verdicts": verdicts, "active": active,
+                   "meta": meta}
     # prune hosts silent > READY_HOST_TTL_S so a retired fleet member
     # doesn't keep voting on claimability forever
     for h in list(hosts):
@@ -10640,7 +10686,8 @@ def queue_view() -> dict:
         hosts[h] = {"at": (hb or {}).get("at"),
                     "age_s": int(age),
                     "stale": age > READY_STALE_S,
-                    "active": (hb or {}).get("active") or []}
+                    "active": (hb or {}).get("active") or [],
+                    "meta": (hb or {}).get("meta") or {}}
     # claim availability (KNB-3773): denied/suspended hosts keep their
     # heartbeat + active rows but stop voting in eligible/blocked/
     # unreported — their verdicts are not live claim capacity.
@@ -11552,8 +11599,10 @@ class H(BaseHTTPRequestHandler):
                         host = str(body.get("host") or "").strip() or None
                         reason = str(body.get("reason") or "").strip()[:200] \
                             or None
+                        executor = str(body.get("executor") or "").strip() \
+                            or None
                         msg = do_action(card, verb, frm, host=host,
-                                        reason=reason)
+                                        reason=reason, executor=executor)
                         card["updated"] = now()
                         save(p, card)
                         resp_extra["_verify"] = {

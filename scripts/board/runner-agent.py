@@ -7610,9 +7610,30 @@ def verdict_pass(st: dict) -> None:
             g = gpu_preflight(c)
             verdicts[cid] = {"ok": not g, "reason": g or ""}
         active = [{"id": cid, "unit": v.get("unit", ""),
-                   "at": v.get("at", 0)} for cid, v in st.items()]
+                   "at": v.get("at", 0),
+                   "ex": str(v.get("ex") or "")} for cid, v in st.items()]
+        meta = {
+            "cap": int(CAP),
+            "remote_cap": int(REMOTE_CAP),
+            "lanes": {
+                "devin": {"ok": Path(DISPATCH).exists()},
+                "opencode": {"ok": bool(OPENCODE_LANES and opencode_bin())},
+                "antigravity": {
+                    "ok": bool(agy_lane_ready()),
+                    "enabled": bool(AGY_LANES),
+                    "auth": (os.environ.get("AGY_AUTH_MODE") or "api_key").strip()[:24],
+                    "model": (os.environ.get("AGY_MODEL") or "gemini-4-hydrogen-high").strip()[:64],
+                },
+                "claude": {
+                    "ok": bool(claude_lane_ready()),
+                    "enabled": bool(CLAUDE_LANES),
+                    "hold": bool(claude_billing_hold()),
+                },
+                "nlm_batch": {"ok": bool(NLM_LANES and nlm_available())},
+            },
+        }
         h = hashlib.sha1(json.dumps(
-            {"v": verdicts, "a": sorted(x["id"] for x in active)},
+            {"v": verdicts, "a": sorted(x["id"] for x in active), "m": meta},
             sort_keys=True).encode()).hexdigest()
         last = {}
         try:
@@ -7623,7 +7644,8 @@ def verdict_pass(st: dict) -> None:
                 time.time() - (last.get("at") or 0) < READY_FORCE_S:
             return
         resp = api("/ready",
-                   {"host": HOST, "verdicts": verdicts, "active": active})
+                   {"host": HOST, "verdicts": verdicts, "active": active,
+                    "meta": meta})
         if resp.get("error"):
             print(f"warn: /ready report failed: {resp['error']}")
             return
