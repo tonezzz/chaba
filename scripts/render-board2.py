@@ -1557,6 +1557,9 @@ function detailHtml(c) {
     </div></div>`;
   if (ca) h += `<div class="text-[10px] text-teal-300/70 mt-1">assessment: close-candidate score ${ca.score}` +
     (ca.signals && ca.signals.length ? ` — ${esc(ca.signals.slice(0,3).join('; '))}` : '') + `</div>`;
+  const sg = SUGGEST[c.id];
+  if (sg) h += `<div class="text-[10px] text-amber-300/80 mt-1">suggested: <b>${esc(sg.label)}</b>` +
+    (sg.reason ? ` — ${esc(sg.reason)}` : '') + `</div>`;
   if (c.brief) h += `<div class="mt-3 border-l-4 border-sky-400 bg-sky-900/25 rounded-r px-3 py-2">` +
     `<div class="text-[10px] uppercase tracking-wide text-sky-300/80 mb-0.5">In plain terms</div>` +
     `<div class="text-[15px] leading-snug text-sky-50 whitespace-pre-wrap">${esc(c.brief)}</div></div>`;
@@ -1845,12 +1848,14 @@ async function fetchDeltaCards() {
 // its close button to 'safe-close' when the card is flagged. Fetched once
 // per load — the file only changes on re-render.
 let CLOSE_AS = {};
+let SUGGEST = {};
 async function refreshCloseAssess() {
   try {
     const r = await fetch('close-assessments.json?t=' + Date.now(), {cache: 'no-store'});
     const j = await r.json();
     CLOSE_AS = (j && j.assessments) || {};
-  } catch (e) { CLOSE_AS = {}; }
+    SUGGEST = (j && j.suggestions) || {};
+  } catch (e) { CLOSE_AS = {}; SUGGEST = {}; }
 }
 
 async function load() {
@@ -2396,16 +2401,56 @@ def main():
     # panel upgrades its close button for flagged ids. Emitted as a
     # static sibling of cards.json (the slim poll never carries it).
     close_assess = {}
+    # score_card needs a BoardIndex for spec-gap/parent lookups — the
+    # render's card set already covers every id on the board, so lazy
+    # board-cli fetches are disabled (max_lookups=0 keeps this path
+    # subprocess-free as the module comment promises).
+    _tcc_index = _tcc.BoardIndex(cards, max_lookups=0)
     for c in cards:
         try:
-            s, sigs, _ev = _tcc.score(c)
+            r = _tcc.score_card(c, _tcc_index)
         except Exception:
             continue
+        if r.get("excluded"):
+            continue
+        s = int(r.get("score") or 0)
         if s >= CLOSE_MIN_SCORE:
             close_assess[c.get("id")] = {"score": s,
-                                         "signals": sigs[:5]}
+                                         "signals": (r.get("signals")
+                                                     or [])[:5]}
+    # Suggested primary action per card — the detail panel shows it so
+    # triage is "read suggestion -> click the matching button" instead
+    # of guessing which of queue/close/retry applies. Advisory only:
+    # the buttons still go through /action's own gates.
+    suggestions = {}
+    for c in cards:
+        cid = c.get("id")
+        if not cid:
+            continue
+        a = c.get("action") or {}
+        st = str(a.get("status") or "idle")
+        col = str(c.get("column") or "")
+        ca = close_assess.get(cid)
+        if col == "review" and ca:
+            suggestions[cid] = {
+                "do": "close", "label": "safe-close",
+                "reason": f"close-candidate score {ca['score']}"}
+        elif st in ("failed", "error", "stalled") \
+                and not c.get("awaiting_action"):
+            lf = str(a.get("last_failure") or a.get("result") or "")[:80]
+            suggestions[cid] = {
+                "do": "retry", "label": "retry",
+                "reason": lf or "last run failed"}
+        elif col == "backlog" and st in ("", "idle") \
+                and a.get("type") != "manual" \
+                and not c.get("awaiting_action") \
+                and (c.get("spec") or c.get("brief")):
+            suggestions[cid] = {
+                "do": "queue", "label": "queue",
+                "reason": "spec present, never dispatched"}
     assess_json = json.dumps({"generated": ts,
-                              "assessments": close_assess},
+                              "assessments": close_assess,
+                              "suggestions": suggestions},
                              ensure_ascii=False)
 
     payload = {
