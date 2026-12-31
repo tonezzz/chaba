@@ -66,6 +66,8 @@ Usage:
   fleet-status.py              # collect + write ~/.local/share/chaba/fleet-status.md
   fleet-status.py --check      # print the snapshot, write nothing
   fleet-status.py --out PATH   # override output path
+  fleet-status.py --vitals-only  # probe vitals + append the jsonl only
+                               # (chaba-fleet-vitals freshness lane)
 """
 from __future__ import annotations
 
@@ -1665,12 +1667,37 @@ def render(jhs, drift, mcp, nest, vitals=None, forecast=None,
     return text
 
 
+def vitals_only() -> int:
+    """--vitals-only lane (card fleet-dock-vitals-fresher-than-daily):
+    probe host vitals + append the snapshot, nothing else. The fleet
+    dock's /fleet-vitals tails this jsonl and the daily render can't
+    keep it decision-grade, so chaba-fleet-vitals runs this every ~30min
+    on idc03. Deliberately NO heartbeat pulse — update_heartbeat's
+    per-writer stamp is the dead-renderer detector, and a fresh pulse
+    from a lane that skips the render would mask a dead daily run.
+    Exit 1 only when zero hosts answered (same blind-producer rule as
+    the full render)."""
+    vitals = collect_vitals()
+    mddb = collect_mddb()
+    record_vitals_snapshot(vitals, mddb=mddb)
+    ok = sum(1 for r in vitals if r.get("ok"))
+    print(f"fleet-status: vitals-only snapshot — {ok}/{len(vitals)} "
+          f"hosts reachable")
+    return 0 if ok else 1
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(OUT_DEFAULT))
     ap.add_argument("--check", action="store_true",
                     help="print snapshot, write nothing")
+    ap.add_argument("--vitals-only", action="store_true",
+                    help="probe host vitals + append fleet-vitals.jsonl "
+                         "only — no render, no heartbeat, no other "
+                         "collectors (chaba-fleet-vitals lane)")
     args = ap.parse_args()
+    if args.vitals_only:
+        return vitals_only()
 
     jhs = collect_jhs()
     drift = collect_drift()

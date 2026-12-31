@@ -11391,6 +11391,33 @@ def queue_view() -> dict:
             "claimed": claimed}
 
 
+def _vitals_cadence_s(lines: list[str]) -> float | None:
+    """Median seconds between the last snapshot timestamps — the
+    producer's observed cadence. None when fewer than two stamps
+    parse. Used to scale stale_after_s: a 30-min vitals producer that
+    dies must dim in ~1.5h, not coast as 'fresh' for the 26h daily
+    ceiling (card fleet-dock-vitals-fresher-than-daily)."""
+    stamps = []
+    for ln in lines[-40:]:
+        try:
+            at = json.loads(ln).get("at")
+        except Exception:
+            continue
+        try:
+            ts = datetime.fromisoformat(str(at))
+            if ts.tzinfo is None:
+                ts = ts.replace(tzinfo=timezone(timedelta(hours=7)))
+            stamps.append(ts.timestamp())
+        except (TypeError, ValueError):
+            continue
+    stamps.sort()
+    deltas = [b - a for a, b in zip(stamps, stamps[1:]) if b > a]
+    if not deltas:
+        return None
+    deltas.sort()
+    return deltas[len(deltas) // 2]
+
+
 def fleet_vitals_view() -> dict:
     """GET /fleet-vitals — latest host-vitals snapshot from the
     fleet-status producer (card board4-fleet-dock vitals column).
@@ -11400,7 +11427,13 @@ def fleet_vitals_view() -> dict:
     stays O(file tail) with no locks and no upstream calls. Producer
     keys are compact (d/m/l/f/u/o/rb/s); they are expanded here so
     consumers get self-describing fields. A missing/stale snapshot is
-    data, not an error — hosts render absent/dimmed, never a 5xx."""
+    data, not an error — hosts render absent/dimmed, never a 5xx.
+
+    stale_after_s self-tunes to the observed producer cadence (3x the
+    median snapshot interval, floored at 1h, capped at
+    FLEET_VITALS_STALE_S): daily producer -> 26h as before; the
+    chaba-fleet-vitals 30-min lane -> ~1.5h so a dead freshness lane
+    dims instead of silently falling back to daily-grade staleness."""
     out = {"ok": True, "at": "", "age_s": None,
            "stale_after_s": FLEET_VITALS_STALE_S, "stale": True,
            "hosts": {}}
@@ -11419,6 +11452,10 @@ def fleet_vitals_view() -> dict:
     if not lines:
         out["note"] = "fleet-vitals snapshot file is empty"
         return out
+    cad = _vitals_cadence_s(lines)
+    if cad:
+        out["stale_after_s"] = int(min(
+            FLEET_VITALS_STALE_S, max(3600, 3 * cad)))
     try:
         snap = json.loads(lines[-1])
     except Exception:
@@ -11431,7 +11468,7 @@ def fleet_vitals_view() -> dict:
             ts = ts.replace(tzinfo=timezone(timedelta(hours=7)))
         age = time.time() - ts.timestamp()
         out["age_s"] = max(0, int(age))
-        out["stale"] = age > FLEET_VITALS_STALE_S
+        out["stale"] = age > out["stale_after_s"]
     except (TypeError, ValueError):
         pass
     vit = snap.get("v")
