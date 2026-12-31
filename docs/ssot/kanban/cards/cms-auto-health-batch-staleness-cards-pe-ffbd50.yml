@@ -1,7 +1,7 @@
 id: cms-auto-health-batch-staleness-cards-pe-ffbd50
 title: 'cms-auto-health: batch staleness cards per incident, not per automation'
-column: doing
-updated: 2026-12-31 14:48
+column: review
+updated: 2026-12-31 14:52
 brief: cms-auto-health files one review card per stale automation; a single MDDB/CMS outage produced 27 review cards
   on 2026-12-20. Batch per incident/root-cause.
 priority: low
@@ -21,12 +21,6 @@ spec: 'Follow-up from kanban-review-heap-auto-triage-spec-gap-spec-gap verificat
   recovery still auto-closes the batch card.'
 ref: KNB-2858
 comms:
-- at: 2026-12-30 04:50
-  from: chaba
-  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-30 04:52
-  from: chaba
-  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-30 06:18
   from: chaba
   text: 'con01 defers: host overloaded (5m load/core 4.51 > 1.6)'
@@ -692,9 +686,18 @@ comms:
   from: chaba
   text: started devin-task-cms-auto-health-batch-staleness-cards-pe-ffbd50-17987 on con01 (dispatch executor=opencode
     profile=ops-bounded-report)
+- at: 2026-12-31 14:52
+  from: con01
+  text: 'finished (ok): exit=0 o-health-batch-staleness-cards-pe-ffbd50-17987.service - runner cms-auto-health-batch-staleness-cards-pe-ffbd50
+    s'
+- at: 2026-12-31 14:52
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/cms-auto-health-batch-staleness-cards-pe-ffbd50-17987/artifact.out
+    sha256=e5517307417e801fb7be0fa8ba36943fe278d13c3aba433c2e51396688e92ab1; no source changes or code merge claimed;
+    artifact committed to session branch'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798703209
   task_class: report_triage
   repo: chaba
@@ -748,6 +751,10 @@ action:
     timeout_s: 420
   runner: con01
   task_id: cms-auto-health-batch-staleness-cards-pe-ffbd50-17987
+  result: 'exit=0 o-health-batch-staleness-cards-pe-ffbd50-17987.service - runner cms-auto-health-batch-staleness-cards-pe-ffbd50
+    staged read-only profile. | devin-task-cms-auto-health-batch-staleness-cards-pe-ffbd50-17987.service: Consumed
+    37.061s CPU time.'
+  verified: true
 claim:
   since: 2026-12-31 14:48
-  session: cms-auto-health-batch-staleness-cards-pe-ffbd50-17987
+review_kind: verify
