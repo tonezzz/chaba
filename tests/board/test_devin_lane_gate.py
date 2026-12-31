@@ -54,6 +54,7 @@ class BoardApiDevinLaneTest(unittest.TestCase):
             "DEVIN_LANE_FILE", "BRAKE_FILE", "READY_STATE_DIR",
             "DEVIN_LANE_GATE", "DEVIN_LANE_CAP",
             "DEVIN_LANE_DAILY_COMPLETED_CAP",
+            "DEVIN_LANE_DAY_CAP", "DEVIN_LANE_CAP_RETRY_S",
             "DEVIN_LANE_STAGGER_MIN_S", "DEVIN_LANE_STAGGER_MAX_S",
             "DEVIN_LANE_LEASE_TTL_S", "DEVIN_LANE_LEASE_TTL_MAX_S",
             "DEVIN_LANE_STATS_DAYS", "FLEET_BRAKE_DEFAULT_TTL_S",
@@ -65,6 +66,8 @@ class BoardApiDevinLaneTest(unittest.TestCase):
         self.api.DEVIN_LANE_GATE = True
         self.api.DEVIN_LANE_CAP = 1
         self.api.DEVIN_LANE_DAILY_COMPLETED_CAP = 0
+        self.api.DEVIN_LANE_DAY_CAP = 0
+        self.api.DEVIN_LANE_CAP_RETRY_S = 60
         self.api.DEVIN_LANE_STAGGER_MIN_S = 60
         self.api.DEVIN_LANE_STAGGER_MAX_S = 300
         self.api.DEVIN_LANE_LEASE_TTL_S = 900
@@ -432,6 +435,74 @@ class BoardApiDevinLaneTest(unittest.TestCase):
         r3_ok = self._acquire(host="idc03", key="card-3")
         self.assertTrue(r3_ok["granted"], r3_ok)
 
+    def test_cap_denial_retry_hint_and_owner_counters(self):
+        self.api.DEVIN_LANE_CAP = 1
+        self.api.DEVIN_LANE_CAP_RETRY_S = 60
+        g = self._acquire(host="idc02", key="card-a", owner="runner-agent")
+        self.assertTrue(g["granted"], g)
+        self.assertIn("day_cap", g)
+        self.assertEqual(g["day_used"], 1)
+        d1 = self._acquire(host="idc03", key="card-b", owner="kanban-dispatch")
+        self.assertFalse(d1["granted"])
+        self.assertEqual(d1["reason"], "cap")
+        self.assertGreaterEqual(d1["retry_after_s"], 60)
+        self.assertLess(d1["retry_after_s"], 90)
+        # deterministic per host
+        d1_again = self._acquire(host="idc03", key="card-b", owner="kanban-dispatch")
+        self.assertEqual(d1["retry_after_s"], d1_again["retry_after_s"])
+        retries = {
+            self._acquire(host=h, key=f"card-{h}", owner="runner-agent")["retry_after_s"]
+            for h in ("idc02", "idc03", "mn01", "con01", "tony-dell")
+        }
+        self.assertTrue(all(60 <= r < 90 for r in retries))
+        self.assertGreater(len(retries), 1)
+        day = self._state()["stats"][self.api._ict_day()]
+        self.assertEqual(day["claims_by_owner"]["runner-agent"], 1)
+        self.assertEqual(day["claims_by_host"]["idc02"], 1)
+        self.assertEqual(day["denied_by_owner"]["idc03:kanban-dispatch"], 2)
+
+    def test_day_cap_blocks_claims_plus_adopted_and_exempts_refresh_presence(self):
+        self.api.DEVIN_LANE_CAP = 5
+        self.api.DEVIN_LANE_DAY_CAP = 2
+        g = self._acquire(host="idc02", key="card-1", owner="runner-agent")
+        self.assertTrue(g["granted"], g)
+        self.assertEqual(g["day_cap"], 2)
+        self.assertEqual(g["day_used"], 1)
+        pres = self.api.do_devin_lane({
+            "op": "presence", "host": "mn01", "owner": "kanban-dispatch",
+            "active": [{"key": "card-pre", "card": "card-pre", "unit": "u1"}],
+        })
+        self.assertEqual(pres["inflight"], 2)
+        d = self._acquire(host="idc03", key="card-2", owner="runner-agent")
+        self.assertFalse(d["granted"])
+        self.assertEqual(d["reason"], "day_cap")
+        self.assertGreater(d["retry_after_s"], 0)
+        self.assertEqual(d["day_cap"], 2)
+        self.assertEqual(d["day_used"], 2)
+        # refresh & presence stay ungated
+        ref = self._acquire(host="idc02", key="card-1", owner="runner-agent")
+        self.assertTrue(ref["granted"])
+        self.assertEqual(ref["reason"], "refresh")
+        pres2 = self.api.do_devin_lane({
+            "op": "presence", "host": "mn01", "owner": "kanban-dispatch",
+            "active": [{"key": "card-pre", "card": "card-pre", "unit": "u1"}],
+        })
+        self.assertEqual(pres2["inflight"], 2)
+        # status & check expose day_cap/day_used
+        st = self.api.do_devin_lane({"op": "status", "host": "idc03"})
+        self.assertEqual(st["day_cap"], 2)
+        self.assertEqual(st["day_used"], 2)
+        self.assertEqual(st["would_deny"], "day_cap")
+        chk = self.api.do_devin_lane({"op": "check", "host": "idc03", "key": "card-2"})
+        self.assertEqual(chk["day_cap"], 2)
+        self.assertEqual(chk["day_used"], 2)
+        self.assertEqual(chk["reason"], "day_cap")
+        day = self._state()["stats"][self.api._ict_day()]
+        self.assertEqual(day["denied_day_cap"], 1)
+        # 0 disables
+        self.api.DEVIN_LANE_DAY_CAP = 0
+        self.assertTrue(self._acquire(host="idc03", key="card-2")["granted"])
+
     def test_unknown_op_and_bad_host_rejected(self):
         with self.assertRaises(ValueError):
             self.api.do_devin_lane({"op": "explode", "host": "idc02"})
@@ -531,6 +602,27 @@ class RunnerAgentDevinLaneTest(unittest.TestCase):
         ok, why = m.devin_lane_acquire("c1")
         self.assertFalse(ok)
         self.assertIn("hold", why)
+
+    def test_acquire_caches_denial_and_release_clears_cap(self):
+        m = self.m
+        calls = []
+        def stub(op, body=None):
+            calls.append(op)
+            if op == "acquire":
+                return {"granted": False, "reason": "cap", "retry_after_s": 75}
+            return {"released": True}
+        m._devin_lane_post = stub
+        ok1, why1 = m.devin_lane_acquire("c1")
+        ok2, why2 = m.devin_lane_acquire("c2")
+        self.assertFalse(ok1)
+        self.assertFalse(ok2)
+        self.assertIn("cap", why1)
+        self.assertIn("cap", why2)
+        self.assertEqual(calls, ["acquire"])
+        # release clears cap cache -> next acquire calls server again
+        m.devin_lane_release("c1", ok=True)
+        m.devin_lane_acquire("c3")
+        self.assertEqual(calls, ["acquire", "release", "acquire"])
 
     def test_claim_uses_devin_predicate(self):
         m = self.m
@@ -733,6 +825,32 @@ class KanbanDispatchDevinLaneTest(unittest.TestCase):
             "would_deny": "stagger", "retry_after_s": 42}
         self.assertIn("stagger", m.devin_lane_gate_reason())
         self.assertEqual(m.devin_lane_slots(), 0)
+
+    def test_status_floor_debounce_and_acquire_deny_cache(self):
+        m = self.m
+        calls = []
+        def stub_status(op, body=None):
+            calls.append(op)
+            return {"gate": True, "cap": 1, "inflight": 0, "would_deny": "",
+                    "retry_after_s": 0}
+        m._devin_lane_post = stub_status
+        self.assertEqual(m.devin_lane_gate_reason(), "")
+        self.assertEqual(m.devin_lane_slots(), 1)
+        self.assertEqual(calls, ["status"])
+
+        calls_a = []
+        def stub_deny(op, body=None):
+            calls_a.append(op)
+            return {"granted": False, "reason": "daily_cap",
+                    "retry_after_s": 600}
+        m._devin_lane_post = stub_deny
+        ok1, why1 = m.devin_lane_acquire("card-1")
+        ok2, why2 = m.devin_lane_acquire("card-2")
+        self.assertFalse(ok1)
+        self.assertFalse(ok2)
+        self.assertIn("daily completed cap", why1)
+        self.assertIn("daily completed cap", why2)
+        self.assertEqual(calls_a, ["acquire"])
 
     def test_ratelimit_record_posts_fleet_brake(self):
         """kanban-dispatch only runs devin units — every local

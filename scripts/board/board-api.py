@@ -9761,6 +9761,9 @@ DEVIN_LANE_GATE = os.environ.get("BOARD_API_DEVIN_GATE", "1") != "0"
 DEVIN_LANE_CAP = int(os.environ.get("BOARD_API_DEVIN_CAP", "1"))
 DEVIN_LANE_DAILY_COMPLETED_CAP = int(os.environ.get(
     "BOARD_API_DEVIN_DAILY_COMPLETED_CAP", "0"))
+DEVIN_LANE_DAY_CAP = int(os.environ.get("BOARD_API_DEVIN_DAY_CAP", "0"))
+DEVIN_LANE_CAP_RETRY_S = int(os.environ.get(
+    "BOARD_API_DEVIN_CAP_RETRY_S", "60"))
 DEVIN_LANE_STAGGER_MIN_S = int(os.environ.get(
     "BOARD_API_DEVIN_STAGGER_MIN_S", "60"))
 DEVIN_LANE_STAGGER_MAX_S = int(os.environ.get(
@@ -9814,6 +9817,10 @@ def _seconds_until_ict_midnight(now_ts: float) -> int:
     return max(1, int((nxt - dt).total_seconds()))
 
 
+def _devin_lane_day_used(day: dict) -> int:
+    return int(day.get("claims") or 0) + int(day.get("adopted") or 0)
+
+
 def _devin_lane_day(state: dict, day: str | None = None) -> dict:
     stats = state.setdefault("stats", {})
     if not isinstance(stats, dict):
@@ -9823,10 +9830,13 @@ def _devin_lane_day(state: dict, day: str | None = None) -> dict:
     if not isinstance(d, dict):
         d = stats[day] = {}
     for k in ("claims", "adopted", "denied_hold", "denied_stagger",
-              "denied_cap", "denied_daily_cap", "completed", "failed",
-              "ended", "rate_limits"):
+              "denied_cap", "denied_daily_cap", "denied_day_cap",
+              "completed", "failed", "ended", "rate_limits"):
         d.setdefault(k, 0)
     d.setdefault("hold_s", 0)
+    for mk in ("claims_by_owner", "claims_by_host", "denied_by_owner"):
+        if not isinstance(d.get(mk), dict):
+            d[mk] = {}
     return d
 
 
@@ -9962,11 +9972,20 @@ def _devin_lane_cap_recover(state: dict, now_ts: float) -> None:
         state.pop("cap_recover_anchor", None)
 
 
+def _devin_lane_cap_retry_s(host: str) -> int:
+    """Deterministic jittered retry hint for global concurrency cap
+    denials: base + [0, 30)s per host so polled denials do not sync up."""
+    base = max(1, DEVIN_LANE_CAP_RETRY_S)
+    h = int(hashlib.sha1(str(host or "?").encode()).hexdigest()[:8], 16)
+    return base + (h % 30)
+
+
 def _devin_lane_gate(state: dict, host: str, now_ts: float,
                      live: int) -> tuple:
     """('', retry_after) when a NEW devin claim may be issued on `host`,
     else (reason, retry_after_s). Mirrors the acquire order: brake hold
-    -> staggered release -> daily completed cap -> global cap."""
+    -> staggered release -> daily completed cap -> daily claim cap ->
+    global cap."""
     brake = state.get("brake") if isinstance(state.get("brake"), dict) \
         else {}
     try:
@@ -9983,9 +10002,13 @@ def _devin_lane_gate(state: dict, host: str, now_ts: float,
         day = _devin_lane_day(state, _ict_day(now_ts))
         if int(day.get("completed") or 0) >= DEVIN_LANE_DAILY_COMPLETED_CAP:
             return ("daily_cap", _seconds_until_ict_midnight(now_ts))
+    if DEVIN_LANE_DAY_CAP > 0:
+        day = _devin_lane_day(state, _ict_day(now_ts))
+        if _devin_lane_day_used(day) >= DEVIN_LANE_DAY_CAP:
+            return ("day_cap", _seconds_until_ict_midnight(now_ts))
     cap = _devin_lane_cap(state)
     if cap > 0 and live >= cap:
-        return ("cap", 0)
+        return ("cap", _devin_lane_cap_retry_s(host))
     return ("", 0)
 
 
@@ -10107,6 +10130,7 @@ def do_devin_lane(body: dict) -> dict:
     state = _devin_lane_load()
     live = _devin_lane_reconcile(state, now_ts)
     day = _devin_lane_day(state)
+    day_used = _devin_lane_day_used(day)
 
     if op in ("status", "check", "acquire"):
         reason, retry = _devin_lane_gate(state, host, now_ts, live)
@@ -10120,6 +10144,8 @@ def do_devin_lane(body: dict) -> dict:
                 "effective_cap": _devin_lane_cap(state),
                 "daily_completed_cap": DEVIN_LANE_DAILY_COMPLETED_CAP,
                 "today_completed": int(day.get("completed") or 0),
+                "day_cap": DEVIN_LANE_DAY_CAP,
+                "day_used": day_used,
                 "cap_decay_until": state.get("cap_decay_until") or 0,
                 "inflight": live,
                 "would_deny": reason, "retry_after_s": retry,
@@ -10141,7 +10167,9 @@ def do_devin_lane(body: dict) -> dict:
                 "inflight": live, "cap": DEVIN_LANE_CAP,
                 "effective_cap": _devin_lane_cap(state),
                 "daily_completed_cap": DEVIN_LANE_DAILY_COMPLETED_CAP,
-                "today_completed": int(day.get("completed") or 0)}
+                "today_completed": int(day.get("completed") or 0),
+                "day_cap": DEVIN_LANE_DAY_CAP,
+                "day_used": day_used}
 
     if op == "acquire":
         key = str(body.get("key") or "").strip()[:160]
@@ -10167,18 +10195,26 @@ def do_devin_lane(body: dict) -> dict:
             return {"op": "acquire", "granted": True,
                     "reason": "refresh", "lease_until": ent["until"],
                     "inflight": live, "cap": DEVIN_LANE_CAP,
-                    "effective_cap": _devin_lane_cap(state)}
+                    "effective_cap": _devin_lane_cap(state),
+                    "day_cap": DEVIN_LANE_DAY_CAP,
+                    "day_used": day_used}
         if reason:
             stat = {"rate_limit_hold": "denied_hold",
                     "stagger": "denied_stagger",
                     "daily_cap": "denied_daily_cap",
+                    "day_cap": "denied_day_cap",
                     "cap": "denied_cap"}.get(reason, "denied_cap")
             day[stat] = int(day.get(stat) or 0) + 1
+            dbo = day.setdefault("denied_by_owner", {})
+            dkey = f"{host}:{owner}"
+            dbo[dkey] = int(dbo.get(dkey) or 0) + 1
             _devin_lane_save(state)
             return {"op": "acquire", "granted": False,
                     "reason": reason, "retry_after_s": retry,
                     "inflight": live, "cap": DEVIN_LANE_CAP,
-                    "effective_cap": _devin_lane_cap(state)}
+                    "effective_cap": _devin_lane_cap(state),
+                    "day_cap": DEVIN_LANE_DAY_CAP,
+                    "day_used": day_used}
         try:
             ttl = int(body.get("ttl_s") or DEVIN_LANE_LEASE_TTL_S)
         except (TypeError, ValueError):
@@ -10196,11 +10232,17 @@ def do_devin_lane(body: dict) -> dict:
                 leases.pop(old, None)
         state["last_grant_at"] = now_ts
         day["claims"] = int(day.get("claims") or 0) + 1
+        cbo = day.setdefault("claims_by_owner", {})
+        cbo[owner] = int(cbo.get(owner) or 0) + 1
+        cbh = day.setdefault("claims_by_host", {})
+        cbh[host] = int(cbh.get(host) or 0) + 1
         _devin_lane_save(state)
         return {"op": "acquire", "granted": True,
                 "lease_until": now_ts + ttl,
                 "inflight": live + 1, "cap": DEVIN_LANE_CAP,
-                "effective_cap": _devin_lane_cap(state)}
+                "effective_cap": _devin_lane_cap(state),
+                "day_cap": DEVIN_LANE_DAY_CAP,
+                "day_used": day_used + 1}
 
     if op == "release":
         key = str(body.get("key") or "").strip()[:160]

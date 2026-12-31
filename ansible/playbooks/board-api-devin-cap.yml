@@ -76,7 +76,7 @@
     - name: Report effective devin cap (read-only)
       ansible.builtin.shell: |
         systemctl --user show {{ board_api_unit }} -p Environment --value 2>/dev/null \
-          | tr ' ' '\n' | grep -E '^BOARD_API_DEVIN_(CAP|DAILY_COMPLETED_CAP)=' \
+          | tr ' ' '\n' | grep -E '^BOARD_API_DEVIN_(CAP|DAILY_COMPLETED_CAP|DAY_CAP)=' \
           || echo 'BOARD_API_DEVIN_CAP not set'
       environment:
         XDG_RUNTIME_DIR: /run/user/1000

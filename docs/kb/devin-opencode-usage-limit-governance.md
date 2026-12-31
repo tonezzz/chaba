@@ -3,7 +3,7 @@ title: Devin & OpenCode Usage-Limit Governance
 description: Verified root causes, shipped P0/P1/P2 pacing controls, rollback knobs, and open follow-ups preventing Devin quota exhaustion and OpenCode/LiteLLM billing lockouts.
 tags: [devin, opencode, litellm, quota, rate-limit, pacing, governance]
 created: 2026-12-28
-updated: 2026-12-30
+updated: 2026-12-31
 category: operations
 status: verified
 related: [board-api-write-door.md, wiki-panel-ui-standard.md, ansible-fleet-change-procedure.md]
@@ -91,6 +91,11 @@ pytest -q tests/ops/test_aihub_credit_usage_sweep.py tests/board/test_devin_lane
 - **Pacing live on `idc03`:** `daily_completed_cap=20`, `today_completed=69`, `would_deny="daily_cap"`, `denied_daily_cap=4476` observed live 2026-12-30.
 - **`devnest` key rotated & deployed to all 6 runner hosts:** Orphaned `$0` token removed; fresh `$20/30d` unrestricted `devnest` token deployed to `~/.config/secrets/litellm-devnest.env` (`0600`) across `idc02`, `idc03`, `tony-dell`, `con01`, `tony-omen`, `mn01`, declared in `host_vars/*/vars.yml`, and encrypted into each host's `vault.yml`.
 - **Unified OpenCode key resolution:** `_opencode_key_shell()` in `scripts/board/runner-agent.py` now serves both staged (`launch_profile_dispatch`) and non-staged OpenCode launchers — empty `llm_key_alias` defaults to `LITELLM_KEY_DEVNEST` with `ADA -> CHABA -> LITELLM_KEY` fallback; explicit aliases remain strict.
+
+### Dec 31 Cap-Denial Backoff & `day_cap` Reconciliation
+
+- **Server (`scripts/board/board-api.py`):** Added `BOARD_API_DEVIN_DAY_CAP` (`60` on `idc03` via `board_api_devin_day_cap` in `host_vars/idc03/vars.yml`, 3× safety ceiling over `daily_completed_cap=20`, enforced on `claims + adopted` for new acquires only; `refresh`/`presence` exempt), deterministic jittered `cap` retry hint (`BOARD_API_DEVIN_CAP_RETRY_S` default `60` + `[0, 30)s` per-host offset), `day_cap`/`day_used` fields on `status`/`check`/`acquire`, and per-actor counters (`claims_by_owner`, `claims_by_host`, `denied_by_owner`).
+- **Clients (`scripts/board/runner-agent.py`, `scripts/board/kanban-dispatch.py`):** Added local denial caching (`devin-lane-cache.json` / `/tmp/kanban-dispatch-devin-lane-*.json`, capped at `300s`) and a `60s` `status` debounce floor in `kanban-dispatch.py` to stop the `183k/day` denied-poll storm while `daily_cap` or `cap` is active. Grants and `cap` releases clear the cache immediately; `rate_limit_hold`/`stagger` cache entries clear early if the fleet brake disappears.
 
 ## 4. Open Follow-Ups
 

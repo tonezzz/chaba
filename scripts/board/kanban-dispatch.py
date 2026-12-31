@@ -306,17 +306,140 @@ def _devin_lane_post(op: str, body: dict | None = None) -> dict | None:
         return None
 
 
+DEVIN_LANE_CACHE_ENV = os.environ.get("KANBAN_DEVIN_LANE_CACHE", "")
+DEVIN_LANE_STATUS_FLOOR_S = int(os.environ.get(
+    "KANBAN_DEVIN_LANE_STATUS_FLOOR_S", "60"))
+DEVIN_LANE_DENY_CACHE_MAX_S = int(os.environ.get(
+    "KANBAN_DEVIN_LANE_DENY_CACHE_MAX_S", "300"))
+_DEVIN_LANE_LAST_POST_FN = None
+
+
+def _devin_lane_cache_path() -> Path:
+    if DEVIN_LANE_CACHE_ENV:
+        return Path(DEVIN_LANE_CACHE_ENV)
+    return LOCK.parent / f"kanban-dispatch-devin-lane-{os.getuid()}-{HOST}.json"
+
+
+def _devin_lane_cache_load() -> dict:
+    global _DEVIN_LANE_LAST_POST_FN
+    if _devin_lane_post is not _DEVIN_LANE_LAST_POST_FN:
+        _DEVIN_LANE_LAST_POST_FN = _devin_lane_post
+        try:
+            _devin_lane_cache_path().unlink()
+        except OSError:
+            pass
+        return {}
+    try:
+        d = json.loads(_devin_lane_cache_path().read_text())
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def _devin_lane_cache_save(cache: dict) -> None:
+    try:
+        p = _devin_lane_cache_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_text(json.dumps(cache))
+        tmp.replace(p)
+    except Exception:
+        pass
+
+
+def devin_lane_cache_clear(only_reason: str | None = None) -> None:
+    cache = _devin_lane_cache_load()
+    changed = False
+    if only_reason is None:
+        if HOST in cache:
+            cache.pop(HOST, None)
+            changed = True
+    else:
+        ent = cache.get(HOST)
+        if isinstance(ent, dict):
+            deny = ent.get("deny")
+            if isinstance(deny, dict) and deny.get("reason") == only_reason:
+                ent.pop("deny", None)
+                ent.pop("status", None)
+                changed = True
+    if changed:
+        _devin_lane_cache_save(cache)
+
+
+def _devin_lane_deny_msg(reason: str, retry: int) -> str:
+    return {"rate_limit_hold":
+            f"fleet devin rate-limit hold active "
+            f"(~{max(1, retry // 60)}m left)",
+            "stagger":
+            f"staggered release window (~{max(1, retry)}s left)",
+            "daily_cap":
+            f"fleet devin daily completed cap reached "
+            f"(~{max(1, retry // 60)}m until ICT reset)",
+            "day_cap":
+            f"fleet devin daily claim budget reached "
+            f"(~{max(1, retry // 60)}m until ICT reset)",
+            "cap": "fleet devin concurrency cap reached — "
+                   "another session holds the slot"}.get(
+                       reason, f"devin-lane gate: {reason}")
+
+
 def devin_lane_status() -> dict | None:
     """GET-side snapshot of the fleet semaphore for this host:
-    {gate, cap, inflight, would_deny, retry_after_s}. None on any
-    failure — callers fail open."""
-    return _devin_lane_post("status")
+    {gate, cap, inflight, would_deny, retry_after_s}. Cached for
+    at least KANBAN_DEVIN_LANE_STATUS_FLOOR_S to prevent poll storms.
+    None on any failure — callers fail open."""
+    now_ts = time.time()
+    cache = _devin_lane_cache_load()
+    hent = cache.get(HOST) if isinstance(cache.get(HOST), dict) else {}
+    sent = hent.get("status") if isinstance(hent.get("status"), dict) else None
+    if sent:
+        try:
+            not_before = float(sent.get("not_before") or 0)
+            raw_until = float(sent.get("raw_until") or 0)
+        except (TypeError, ValueError):
+            not_before = raw_until = 0.0
+        if not_before > now_ts and isinstance(sent.get("data"), dict):
+            data = dict(sent["data"])
+            if raw_until > 0:
+                data["retry_after_s"] = max(1, int(raw_until - now_ts))
+            return data
+    st = _devin_lane_post("status")
+    if st is None:
+        return None
+    why = str(st.get("would_deny") or "")
+    retry = int(st.get("retry_after_s") or 0)
+    hent = dict(hent)
+    if why:
+        ttl = min(max(DEVIN_LANE_STATUS_FLOOR_S, retry),
+                  DEVIN_LANE_DENY_CACHE_MAX_S)
+        hent["status"] = {
+            "not_before": now_ts + ttl,
+            "raw_until": (now_ts + retry) if retry > 0 else 0,
+            "data": st,
+        }
+        if retry > 0 and DEVIN_LANE_DENY_CACHE_MAX_S > 0:
+            hent["deny"] = {
+                "not_before": now_ts + min(retry, DEVIN_LANE_DENY_CACHE_MAX_S),
+                "raw_until": now_ts + retry,
+                "reason": why,
+                "at": now_ts,
+            }
+    else:
+        hent["status"] = {
+            "not_before": now_ts + max(0, DEVIN_LANE_STATUS_FLOOR_S),
+            "raw_until": 0,
+            "data": st,
+        }
+        hent.pop("deny", None)
+    cache[HOST] = hent
+    _devin_lane_cache_save(cache)
+    return st
 
 
 def devin_lane_gate_reason() -> str:
     """'' when the fleet semaphore would grant THIS host a new devin
     claim now, else the deny reason — the claim_pass_gate/verdict
-    projection of /devin-lane (hold -> stagger -> cap)."""
+    projection of /devin-lane (hold -> stagger -> daily -> cap)."""
     st = devin_lane_status()
     if not st:
         return ""
@@ -326,13 +449,7 @@ def devin_lane_gate_reason() -> str:
     if not why:
         return ""
     retry = int(st.get("retry_after_s") or 0)
-    return {"rate_limit_hold":
-            f"fleet devin rate-limit hold active "
-            f"(~{max(1, retry // 60)}m left)",
-            "stagger":
-            f"staggered release window (~{max(1, retry)}s left)",
-            "cap": "fleet devin concurrency cap reached"}.get(
-                why, f"devin-lane gate: {why}")
+    return _devin_lane_deny_msg(why, retry)
 
 
 def devin_lane_slots() -> int | None:
@@ -357,30 +474,49 @@ def devin_lane_acquire(cid: str) -> tuple[bool, str]:
     """Atomic grant for a NEW devin claim before devin-dispatch start.
     (True, '') = proceed — granted, refresh, gate disabled, or
     fail-open. (False, reason) = the fleet semaphore denied."""
+    now_ts = time.time()
+    cache = _devin_lane_cache_load()
+    hent = cache.get(HOST) if isinstance(cache.get(HOST), dict) else {}
+    dent = hent.get("deny") if isinstance(hent.get("deny"), dict) else None
+    if dent:
+        try:
+            not_before = float(dent.get("not_before") or 0)
+            raw_until = float(dent.get("raw_until") or not_before)
+        except (TypeError, ValueError):
+            not_before = raw_until = 0.0
+        if not_before > now_ts:
+            rem = max(1, int(raw_until - now_ts))
+            return False, _devin_lane_deny_msg(
+                str(dent.get("reason") or "cap"), rem)
     res = _devin_lane_post("acquire",
                            {"key": cid, "ttl_s": DEVIN_LANE_TTL_S,
                             "card": cid})
     if res is None:
+        devin_lane_cache_clear()
         return True, ""
     if res.get("granted"):
+        devin_lane_cache_clear()
         return True, ""
     reason = str(res.get("reason") or "cap")
     retry = int(res.get("retry_after_s") or 0)
-    msg = {"rate_limit_hold":
-           f"fleet devin rate-limit hold active "
-           f"(~{max(1, retry // 60)}m left)",
-           "stagger":
-           f"staggered release window (~{max(1, retry)}s left)",
-           "cap": "fleet devin concurrency cap reached — "
-                  "another session holds the slot"}.get(
-                      reason, f"devin-lane gate: {reason}")
-    return False, msg
+    if retry > 0 and DEVIN_LANE_DENY_CACHE_MAX_S > 0:
+        hent = dict(hent)
+        hent["deny"] = {
+            "not_before": now_ts + min(retry, DEVIN_LANE_DENY_CACHE_MAX_S),
+            "raw_until": now_ts + retry,
+            "reason": reason,
+            "at": now_ts,
+        }
+        cache[HOST] = hent
+        _devin_lane_cache_save(cache)
+    return False, _devin_lane_deny_msg(reason, retry)
 
 
 def devin_lane_release(cid: str, ok: bool | None = None) -> None:
     """Free the fleet lease for a finished/abandoned devin claim.
     ok feeds completed/failed counters; None = ended without a
     verdict. Idempotent server-side — safe on every terminal path."""
+    devin_lane_cache_clear(only_reason="cap")
     _devin_lane_post("release", {"key": cid, "ok": ok})
 
 

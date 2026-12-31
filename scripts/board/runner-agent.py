@@ -7000,6 +7000,70 @@ def ratelimit_blocked_merged() -> tuple[set, set, set]:
 
 # --- fleet devin-lane semaphore client (OPS-2527) --------------------
 
+DEVIN_LANE_DENY_CACHE_MAX_S = int(os.environ.get(
+    "RUNNER_DEVIN_LANE_DENY_CACHE_MAX_S", "300"))
+_DEVIN_LANE_LAST_POST_FN = None
+
+
+def _devin_lane_cache_path() -> Path:
+    return STATE_DIR / "devin-lane-cache.json"
+
+
+def _devin_lane_cache_load() -> dict:
+    global _DEVIN_LANE_LAST_POST_FN
+    if _devin_lane_post is not _DEVIN_LANE_LAST_POST_FN:
+        _DEVIN_LANE_LAST_POST_FN = _devin_lane_post
+        try:
+            _devin_lane_cache_path().unlink()
+        except OSError:
+            pass
+        return {}
+    try:
+        d = json.loads(_devin_lane_cache_path().read_text())
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def _devin_lane_cache_save(cache: dict) -> None:
+    try:
+        p = _devin_lane_cache_path()
+        p.parent.mkdir(parents=True, exist_ok=True)
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_text(json.dumps(cache))
+        tmp.replace(p)
+    except Exception:
+        pass
+
+
+def devin_lane_cache_clear(only_reason: str | None = None) -> None:
+    cache = _devin_lane_cache_load()
+    ent = cache.get(HOST)
+    if not isinstance(ent, dict):
+        return
+    if only_reason is not None and ent.get("reason") != only_reason:
+        return
+    cache.pop(HOST, None)
+    _devin_lane_cache_save(cache)
+
+
+def _devin_lane_deny_msg(reason: str, retry: int) -> str:
+    return {"rate_limit_hold":
+            f"fleet devin rate-limit hold active "
+            f"(~{max(1, retry // 60)}m left)",
+            "stagger":
+            f"staggered release window (~{max(1, retry)}s left)",
+            "daily_cap":
+            f"fleet devin daily completed cap reached "
+            f"(~{max(1, retry // 60)}m until ICT reset)",
+            "day_cap":
+            f"fleet devin daily claim budget reached "
+            f"(~{max(1, retry // 60)}m until ICT reset)",
+            "cap": "fleet devin concurrency cap reached — "
+                   "another host's session holds the slot"}.get(
+                       reason, f"devin-lane gate: {reason}")
+
+
 def _devin_lane_post(op: str, body: dict | None = None) -> dict | None:
     """Best-effort POST to board-api /devin-lane. Never raises, never
     blocks the lane: transport error, non-200, or a pre-endpoint
@@ -7036,30 +7100,55 @@ def devin_lane_acquire(cid: str) -> tuple[bool, str]:
     (True, '') = proceed — granted, idempotent refresh, gate disabled,
     or fail-open. (False, reason) = the fleet semaphore denied; the
     caller holds the card queued with the reason on the board."""
+    now_ts = time.time()
+    cache = _devin_lane_cache_load()
+    ent = cache.get(HOST)
+    if isinstance(ent, dict):
+        try:
+            not_before = float(ent.get("not_before") or 0)
+            raw_until = float(ent.get("raw_until") or not_before)
+        except (TypeError, ValueError):
+            not_before = raw_until = 0.0
+        cached_reason = str(ent.get("reason") or "cap")
+        if not_before > now_ts:
+            if (cached_reason in ("rate_limit_hold", "stagger")
+                    and FLEET_BRAKE_ENABLED):
+                try:
+                    if "devin" not in fleet_brake_blocked():
+                        devin_lane_cache_clear()
+                        ent = None
+                except Exception:
+                    pass
+            if isinstance(ent, dict):
+                rem = max(1, int(raw_until - now_ts))
+                return False, _devin_lane_deny_msg(cached_reason, rem)
     res = _devin_lane_post("acquire",
                            {"key": cid, "ttl_s": DEVIN_LANE_TTL_S,
                             "card": cid})
     if res is None:
+        devin_lane_cache_clear()
         return True, ""
     if res.get("granted"):
+        devin_lane_cache_clear()
         return True, ""
     reason = str(res.get("reason") or "cap")
     retry = int(res.get("retry_after_s") or 0)
-    msg = {"rate_limit_hold":
-           f"fleet devin rate-limit hold active "
-           f"(~{max(1, retry // 60)}m left)",
-           "stagger":
-           f"staggered release window (~{max(1, retry)}s left)",
-           "cap": "fleet devin concurrency cap reached — "
-                  "another host's session holds the slot"}.get(
-                      reason, f"devin-lane gate: {reason}")
-    return False, msg
+    if retry > 0 and DEVIN_LANE_DENY_CACHE_MAX_S > 0:
+        cache[HOST] = {
+            "not_before": now_ts + min(retry, DEVIN_LANE_DENY_CACHE_MAX_S),
+            "raw_until": now_ts + retry,
+            "reason": reason,
+            "at": now_ts,
+        }
+        _devin_lane_cache_save(cache)
+    return False, _devin_lane_deny_msg(reason, retry)
 
 
 def devin_lane_release(cid: str, ok: bool | None = None) -> None:
     """Free this host's lease for a finished/abandoned devin claim.
     ok feeds the server's completed/failed counters; None = ended
     without a verdict (claim moved on, parked awaiting input)."""
+    devin_lane_cache_clear(only_reason="cap")
     _devin_lane_post("release", {"key": cid, "ok": ok})
 
 

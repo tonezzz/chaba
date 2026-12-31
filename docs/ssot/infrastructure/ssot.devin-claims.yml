@@ -55,8 +55,12 @@ claims:
     are refused. Do not bypass.
   doing_limit: |
     Soft cap on concurrent running cards per session (board warns at 2).
-    Host-level cap: KANBAN_HOST_CAP on each dispatcher (dell default 3
-    devin-task-* units).
+    Fleet-wide Devin quota pacing lives in board-api /devin-lane:
+    BOARD_API_DEVIN_CAP (concurrency), BOARD_API_DEVIN_DAILY_COMPLETED_CAP
+    (completed sessions per ICT day), and BOARD_API_DEVIN_DAY_CAP (raw
+    claims + adopted launches per ICT day, superseding per-host
+    sessions_per_day budgets when set). KANBAN_HOST_CAP and RUNNER_CAP
+    remain local host RAM/disk ceilings (not quota).
 
 resource_courtesy:
   rule: |
