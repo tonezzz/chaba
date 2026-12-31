@@ -72,7 +72,8 @@ class DevinPathPrimerTest(unittest.TestCase):
                        ("OPENCODE_LANES", "DISPATCH", "HOST")}
         self._saved_fn = {k: getattr(m, k) for k in
                           ("sh", "classify_lane", "dr_module",
-                           "enforce_task_limits", "task_runtime")}
+                           "enforce_task_limits", "task_runtime",
+                           "devin_lane_acquire", "devin_lane_release")}
         m.DISPATCH = str(SCRIPT)      # exists -> dispatch executor present
         m.dr_module = lambda: None
         m.enforce_task_limits = lambda *a, **k: None
@@ -80,6 +81,8 @@ class DevinPathPrimerTest(unittest.TestCase):
         self.calls = []
         m.sh = lambda argv, **kw: self.calls.append(argv) or _proc(
             0, "fake-tid-123\n")
+        m.devin_lane_acquire = lambda cid: (True, "ok")
+        m.devin_lane_release = lambda *a, **k: None
 
     def tearDown(self):
         m = self.mod

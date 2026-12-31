@@ -66,10 +66,13 @@ class RepoDomainsTest(unittest.TestCase):
                 self.assertTrue(dr._kw_hit(kw, f"please fix the {kw} now"),
                                 f"{name}:{kw} does not self-hit")
         ada_kw = set(dr.REPO_META["ada-voice"]["keywords"])
-        self.assertNotIn("ada", ada_kw)
-        # a plain 'ada' mention must not route to ada-voice keywords
-        self.assertFalse(any(dr._kw_hit(k, "ada left a comment")
-                             for k in ada_kw))
+        # 'ada' IS a keyword (added 2026-12-06 salvage 0ff5498): in this
+        # fleet's vocabulary a standalone "ada" means the assistant, so
+        # word-boundary matching is correct — the guard now checks the
+        # keyword list has no substring-generic entries instead.
+        for kw in ada_kw:
+            self.assertGreaterEqual(len(kw), 3,
+                                    f"{kw!r} too short to be distinctive")
 
     def test_unclassified_fallback_for_unknown_repo(self):
         # A repos.conf name with no REPO_META entry still appears,
@@ -81,35 +84,31 @@ class RepoDomainsTest(unittest.TestCase):
                                 "future-repo": {"path": _P("/tmp/x"),
                                                 "default_branch": "main"}}
             d = dr.repo_domains()["future-repo"]
-            self.assertEqual(d["domain"], "unclassified")
+            # raw map carries "" for unknown repos — the "unclassified"
+            # label is applied at render time (repo_directory), the
+            # map itself never drops the repo.
+            self.assertEqual(d["domain"], "")
             self.assertEqual(d["default_branch"], "main")
+            rendered = bse.repo_directory()
+            self.assertIn("future-repo — unclassified", rendered)
         finally:
             dr.repos = orig
 
 
 class EnrichPickListTest(unittest.TestCase):
     def test_prompt_uses_domain_map(self):
-        self.assertIn("{repo_list}", bse.PROMPT)
-        out = bse.repo_pick_list()
+        # prompt placeholder is {repos}, filled by repo_directory() —
+        # the live path.
+        self.assertIn("{repos}", bse.PROMPT)
+        out = bse.repo_directory()
         for name in dr.BUILTIN_REPOS:
             self.assertIn(name, out)
-            self.assertIn(f"[{dr.REPO_META[name]['domain']}]", out)
+            self.assertIn(dr.REPO_META[name]["domain"].split(" ")[0], out)
         self.assertIn("keywords:", out)
 
     def test_prompt_forbids_repo_asks(self):
-        self.assertIn("never ask which repo", bse.PROMPT)
         self.assertIn("Repo choice is", bse.PROMPT)
-
-    def test_fallback_when_registry_missing(self):
-        orig = bse._dr
-        try:
-            bse._dr = None
-            out = bse.repo_pick_list()
-            self.assertIn("chaba", out)
-            self.assertIn("gods-eye-view", out)
-        finally:
-            bse._dr = orig
-
+        self.assertIn("NOT a valid ask", bse.PROMPT)
 
 class ReposConfSyncTest(unittest.TestCase):
     """The canonical whitelist file must cover every builtin repo —

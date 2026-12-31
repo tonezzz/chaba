@@ -76,7 +76,6 @@ PRIOR = {"high": 0, "medium": 1, "low": 2}
 HOSTS = ("tony-dell", "idc02", "idc03", "tony-omen", "tony-macbook",
          "mn01", "con01")
 
-
 def repo_directory() -> str:
     """Repo pick-list for the spec prompt — built from
     dispatch_repos.repo_domains() so the whitelist, domains, and
@@ -93,7 +92,6 @@ def repo_directory() -> str:
             line += f"  [keywords: {kws}]"
         lines.append(line)
     return "\n".join(lines) if lines else "  (none registered)"
-
 
 PROMPT = """You are writing a dispatch spec for a kanban card in a personal
 infra system (Chaba board). Cards dispatch to agents; a good spec lets a
@@ -132,32 +130,6 @@ Decide ONE:
 Reply JSON only: {{"decision":"spec|ask|skip","spec":"...",
 "ask":"...","options":["..."],"why":"..."}}"""
 
-
-def repo_pick_list() -> str:
-    """Prompt-ready repo domain map from dispatch_repos.repo_domains()
-    (card dispatch-repos-ownership-and-routing-ssot). Falls back to the
-    bare whitelisted names when the registry can't be imported."""
-    if _dr is None:
-        return ("  (repo registry unavailable — whitelisted repos: "
-                "chaba, ada-voice, sunsynk-card, mddb-fork, "
-                "gods-eye-view)")
-    try:
-        domains = _dr.repo_domains()
-    except Exception as e:
-        print(f"warn: repo_domains() failed ({e}) — name-only fallback")
-        return ("  (repo registry unavailable — whitelisted repos: "
-                "chaba, ada-voice, sunsynk-card, mddb-fork, "
-                "gods-eye-view)")
-    lines = []
-    for name in sorted(domains):
-        d = domains[name]
-        desc = d.get("description") or "unclassified repo"
-        kw = ", ".join(d.get("keywords") or [])
-        lines.append(f"  {name} [{d.get('domain') or '?'}] — {desc}"
-                     + (f"  keywords: {kw}" if kw else ""))
-    return "\n".join(lines) or "  (empty repo registry)"
-
-
 def _load_env(path: str) -> dict:
     env = {}
     try:
@@ -169,7 +141,6 @@ def _load_env(path: str) -> dict:
         pass
     return env
 
-
 def _gemini_key() -> str | None:
     if os.environ.get("GEMINI_API_KEY"):
         return os.environ["GEMINI_API_KEY"]
@@ -179,7 +150,6 @@ def _gemini_key() -> str | None:
             if env.get(k):
                 return env[k]
     return None
-
 
 def _load_cards() -> list[tuple[Path, dict]]:
     out = []
@@ -191,7 +161,6 @@ def _load_cards() -> list[tuple[Path, dict]]:
         if isinstance(c, dict):
             out.append((p, c))
     return out
-
 
 def _thin(p: Path, c: dict) -> bool:
     if c.get("column") != "backlog":
@@ -209,26 +178,21 @@ def _thin(p: Path, c: dict) -> bool:
             return False  # already processed by this job
     return True
 
-
 def _rank(item: tuple[Path, dict]) -> tuple:
     p, c = item
     return (PRIOR.get(str(c.get("priority") or "medium"), 1),
             str(c.get("updated") or ""))
 
-
 def _req_id(ask: str) -> str:
     slug = re.sub(r"[^a-z0-9]+", "-", ask.lower())[:30].strip("-")
     return f"{slug}-{hashlib.md5(ask.encode()).hexdigest()[:6]}"
-
 
 def _write(p: Path, c: dict) -> None:
     card_io.atomic_write_text(p, yaml.dump(c, allow_unicode=True,
                                            sort_keys=False, width=100))
 
-
 def _now() -> str:
     return time.strftime("%Y-%m-%d %H:%M")
-
 
 def _enrich_json(prompt: str, cid: str, key: str | None):
     """One spec-draft call -> dict | None (None = no usable reply).
@@ -260,7 +224,6 @@ def _enrich_json(prompt: str, cid: str, key: str | None):
     return gemini_rest.generate_json(
         prompt, MODEL, key=key, timeout=180, tags=tags,
         litellm_metadata=meta)
-
 
 def main() -> int:
     ap = argparse.ArgumentParser()
@@ -335,7 +298,6 @@ def main() -> int:
         done += 1
     print(f"done: {done} written, {len(batch) - done} skipped/failed")
     return 0
-
 
 if __name__ == "__main__":
     sys.exit(main())

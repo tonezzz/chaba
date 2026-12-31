@@ -51,7 +51,8 @@ class StartTaskLaneTest(unittest.TestCase):
         self._saved_fn = {k: getattr(m, k) for k in
                           ("sh", "classify_lane", "start_opencode_lane",
                            "dr_module", "dt_module", "enforce_task_limits",
-                           "api")}
+                           "api", "devin_lane_acquire",
+                           "devin_lane_release")}
         m.DISPATCH = str(SCRIPT)          # exists -> dispatch executor present
         m.dr_module = lambda: None        # no host checkout resolution
         m.enforce_task_limits = lambda *a, **k: None
@@ -66,6 +67,12 @@ class StartTaskLaneTest(unittest.TestCase):
         # and can hang past the urlopen timeout. Mock it to None so
         # start_task falls back to spec + RAILS without network I/O.
         m.dt_module = lambda: None
+        # Hermetic: the OPS-2527 fleet semaphore posts to the live
+        # /devin-lane door — during a daily_cap window every dispatch
+        # start would deny and these claim-path tests fail on fleet
+        # state, not code. Stub the lease pair.
+        m.devin_lane_acquire = lambda cid: (True, "ok")
+        m.devin_lane_release = lambda *a, **k: None
         signal.alarm(10)  # hard per-test timeout so a hang fails fast
 
     def tearDown(self):
