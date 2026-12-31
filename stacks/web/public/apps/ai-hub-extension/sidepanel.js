@@ -4,11 +4,6 @@ const responsesDiv = document.getElementById("responses");
 
 const bridgeUrlInput = document.getElementById("bridgeUrl");
 const bridgeTokenInput = document.getElementById("bridgeToken");
-const captureCookiesBtn = document.getElementById("captureCookies");
-const copyCookiesBtn = document.getElementById("copyCookies");
-const sendCookiesBtn = document.getElementById("sendCookies");
-const cookieStatus = document.getElementById("cookieStatus");
-let lastCookiesJson = "";
 
 const nbApiKeyInput = document.getElementById("nbApiKey");
 const nbBaseUrlInput = document.getElementById("nbBaseUrl");
@@ -121,19 +116,12 @@ const bridgeStatus = document.getElementById("bridgeStatus");
 
 async function checkBridge() {
   const url = (bridgeUrlInput.value.trim() || "http://127.0.0.1:9876").replace(/\/+$/, "");
-  const storage = await chrome.storage.local.get(["lastCookieSync", "lastCookieSyncResult"]);
-  let syncText = storage.lastCookieSync
-    ? `Last cookie sync: ${new Date(storage.lastCookieSync).toLocaleTimeString()}`
-    : "No cookie sync yet";
-  if (storage.lastCookieSyncResult && storage.lastCookieSyncResult !== "ok") {
-    syncText += ` (${storage.lastCookieSyncResult})`;
-  }
   try {
     const res = await fetch(`${url}/health`, { signal: AbortSignal.timeout(5000) });
-    if (res.ok) bridgeStatus.textContent = `Bridge online — ${syncText}`;
-    else bridgeStatus.textContent = `Bridge error ${res.status} — ${syncText}`;
+    if (res.ok) bridgeStatus.textContent = "Bridge online";
+    else bridgeStatus.textContent = `Bridge error ${res.status}`;
   } catch (err) {
-    bridgeStatus.textContent = `Bridge ${err.name === "TimeoutError" ? "timeout" : "offline"} — ${syncText}`;
+    bridgeStatus.textContent = `Bridge ${err.name === "TimeoutError" ? "timeout" : "offline"}`;
   }
 }
 
@@ -290,95 +278,6 @@ delPromptBtn.addEventListener("click", () => {
 chrome.runtime.onMessage.addListener((request) => {
   if (request.cmd === "RESPONSE") {
     appendResponse(request.site, request.text, undefined, false); // background persists
-  }
-});
-
-const NOTEBOOKLM_URLS = [
-  "https://notebooklm.google.com/",
-  "https://notebook.google.com/",
-  "https://accounts.google.com/",
-];
-
-function mapSameSite(value) {
-  if (value === "strict") return "Strict";
-  if (value === "lax") return "Lax";
-  if (value === "no_restriction") return "None";
-  return "Lax";
-}
-
-function formatCookie(c) {
-  return {
-    name: c.name,
-    value: c.value,
-    domain: c.domain,
-    path: c.path,
-    expires: c.expirationDate ? Math.floor(c.expirationDate) : -1,
-    httpOnly: !!c.httpOnly,
-    secure: !!c.secure,
-    sameSite: mapSameSite(c.sameSite),
-  };
-}
-
-function getCookiesForUrl(url) {
-  if (!chrome.cookies) {
-    throw new Error(
-      "chrome.cookies is not available. Please reload the AI Hub extension from chrome://extensions."
-    );
-  }
-  return new Promise((resolve, reject) => {
-    chrome.cookies.getAll({ url }, (cookies) => {
-      if (chrome.runtime.lastError) return reject(new Error(chrome.runtime.lastError.message));
-      resolve(cookies || []);
-    });
-  });
-}
-
-async function captureNotebooklmCookies() {
-  const sets = await Promise.all(NOTEBOOKLM_URLS.map((url) => getCookiesForUrl(url)));
-  const seen = new Set();
-  const cookies = [];
-  for (const set of sets) {
-    for (const c of set) {
-      const key = `${c.name}|${c.domain}|${c.path}`;
-      if (seen.has(key)) continue;
-      seen.add(key);
-      cookies.push(formatCookie(c));
-    }
-  }
-  lastCookiesJson = JSON.stringify({ cookies }, null, 2);
-  cookieStatus.textContent = `Captured ${cookies.length} cookies.`;
-}
-
-captureCookiesBtn.addEventListener("click", () => {
-  setBusy(captureCookiesBtn, "Capturing…");
-  captureNotebooklmCookies()
-    .catch((err) => (cookieStatus.textContent = `Error: ${err.message}`))
-    .finally(() => clearBusy(captureCookiesBtn));
-});
-
-copyCookiesBtn.addEventListener("click", () => {
-  if (!lastCookiesJson) return (cookieStatus.textContent = "Capture first.");
-  navigator.clipboard
-    .writeText(lastCookiesJson)
-    .then(() => (cookieStatus.textContent = "Copied to clipboard."));
-});
-
-sendCookiesBtn.addEventListener("click", async () => {
-  if (!lastCookiesJson) return (cookieStatus.textContent = "Capture first.");
-  const url = (bridgeUrlInput.value.trim() || "http://127.0.0.1:9876").replace(/\/+$/, "");
-  setBusy(sendCookiesBtn, "Sending…");
-  try {
-    const res = await fetch(`${url}/cookies`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: lastCookiesJson,
-    });
-    const text = await res.text();
-    cookieStatus.textContent = res.ok ? `Bridge: ${text}` : `Bridge error ${res.status}: ${text}`;
-  } catch (err) {
-    cookieStatus.textContent = `Bridge unreachable: ${err.message}`;
-  } finally {
-    clearBusy(sendCookiesBtn);
   }
 });
 

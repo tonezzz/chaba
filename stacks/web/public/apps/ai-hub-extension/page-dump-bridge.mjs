@@ -2,7 +2,7 @@
 // Endpoints: /health, /page-dump, /commands, /commands/ack, /config, /status
 // Backward-compatible: /commands/ack accepts {id} (legacy) or {id,status,...}.
 import { createServer } from "http";
-import { writeFileSync, mkdirSync, readFileSync, existsSync, statSync, readdirSync, renameSync } from "fs";
+import { writeFileSync, mkdirSync, readFileSync, existsSync, statSync, readdirSync, renameSync, rmSync } from "fs";
 import { execFileSync, spawn } from "child_process";
 import { homedir } from "os";
 import { createHash, timingSafeEqual } from "crypto";
@@ -13,6 +13,8 @@ const CMD_FILE = `${homedir()}/.local/ai-hub/commands.json`;
 const RESULTS_FILE = `${homedir()}/.local/ai-hub/command-results.json`;
 const CONFIG_FILE = `${homedir()}/.local/ai-hub/config.json`;
 const DEDUP_WINDOW_MS = Number(process.env.DEDUP_WINDOW_MS || 10 * 60 * 1000); // 10 min
+const MAX_DUMPS = Number(process.env.MAX_DUMPS || 300);
+const MAX_DUMP_AGE_MS = Number(process.env.MAX_DUMP_AGE_MS || 30 * 24 * 60 * 60 * 1000);
 // Queue hardening (card aihub-bridge-hardening): commands are transient —
 // a dead extension must not let commands.json grow without bound. Entries
 // older than COMMAND_TTL_MS are evicted; the queue is capped at MAX_COMMANDS.
@@ -175,6 +177,25 @@ function saveResult(result) {
   // keep last 200
   const trimmed = results.slice(-200);
   writeJson(RESULTS_FILE, { results: trimmed });
+}
+// Dump retention: filenames are `<iso-ts>_<slug>.json` so lexical sort is
+// chronological. Keep the newest MAX_DUMPS and nothing older than
+// MAX_DUMP_AGE_MS; runs after each write (dumps are infrequent).
+function pruneDumps() {
+  try {
+    const files = readdirSync(DIR).filter((f) => f.endsWith(".json")).sort();
+    const cutoff = Date.now() - MAX_DUMP_AGE_MS;
+    const doomed = new Set(files.slice(0, Math.max(0, files.length - MAX_DUMPS)));
+    for (const f of files) {
+      try {
+        if (statSync(`${DIR}/${f}`).mtimeMs < cutoff) doomed.add(f);
+      } catch {}
+    }
+    for (const f of doomed) {
+      try { rmSync(`${DIR}/${f}`); } catch {}
+    }
+    if (doomed.size) console.log(new Date().toISOString(), "dump prune:", doomed.size, "removed");
+  } catch {}
 }
 function listRecentDumps(limit = 20) {
   try {
@@ -375,6 +396,7 @@ createServer((req, res) => {
         const path = `${DIR}/${ts}_${slug}.json`;
         writeFileSync(path, JSON.stringify({ receivedAt, ...d }, null, 2));
         recentDumpsByUrl.set(url, { hash, path, receivedAt, ts: now });
+        pruneDumps();
         res.writeHead(200, { "Content-Type": "application/json" });
         res.end(JSON.stringify({ ok: true, deduped: false, path, receivedAt, url }));
       } catch (e) {
