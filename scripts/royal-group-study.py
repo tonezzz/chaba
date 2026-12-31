@@ -168,7 +168,7 @@ def _load(name: str, path: Path):
 
 
 def fetch_bars(sym: str):
-    vib = _load("vi_backtest", ROOT / "scripts" / "vi-backtest.py")
+    vib = _load("vi_backtest", ROOT / "scripts" / "trading" / "vi" / "vi-backtest.py")
     vib.BAR_START = BAR_START
     return vib.fetch_bars(sym, refresh=True)
 
@@ -189,7 +189,7 @@ def fetch_fundamentals(sym: str) -> dict:
     """Chained yearly windows around the ~5-point response cap:
     window ending Y returns the ~5 latest annual FYs before Y."""
     import urllib.request
-    vib = _load("vi_backtest", ROOT / "scripts" / "vi-backtest.py")
+    vib = _load("vi_backtest", ROOT / "scripts" / "trading" / "vi" / "vi-backtest.py")
     cache = TS_DIR / f"{sym.replace('.', '_')}.json"
     if cache.exists():
         try:
@@ -230,7 +230,7 @@ def fetch_set_monthly() -> dict:
     """^SET.BK monthly closes via Yahoo chart API interval=1mo
     (daily history only reaches ~18mo; monthly goes back to ~1990s)."""
     import urllib.request
-    vib = _load("vi_backtest", ROOT / "scripts" / "vi-backtest.py")
+    vib = _load("vi_backtest", ROOT / "scripts" / "trading" / "vi" / "vi-backtest.py")
     if SET_MONTHLY_CACHE.exists():
         try:
             return json.loads(SET_MONTHLY_CACHE.read_text())
@@ -599,7 +599,7 @@ def main() -> int:
                 except Exception as e:  # noqa: BLE001
                     print(f"warn: ts {s}: {e}", file=sys.stderr)
     else:
-        vib = _load("vi_backtest", ROOT / "scripts" / "vi-backtest.py")
+        vib = _load("vi_backtest", ROOT / "scripts" / "trading" / "vi" / "vi-backtest.py")
         vib.BAR_START = BAR_START
         for s in ALL_SYMS:
             p = vib._bar_cache(s)

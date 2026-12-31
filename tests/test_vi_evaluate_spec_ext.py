@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location(
-    "vi_evaluate", ROOT / "scripts" / "vi-evaluate.py")
+    "vi_evaluate", ROOT / "scripts" / "trading" / "vi" / "vi-evaluate.py")
 vie = importlib.util.module_from_spec(spec)
 sys.modules["vi_evaluate"] = vie
 spec.loader.exec_module(vie)

@@ -18,7 +18,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-SCRIPT = REPO / "scripts" / "vi-score.py"
+SCRIPT = REPO / "scripts" / "trading" / "vi" / "vi-score.py"
 
 spec = importlib.util.spec_from_file_location("vi_score", SCRIPT)
 vs = importlib.util.module_from_spec(spec)

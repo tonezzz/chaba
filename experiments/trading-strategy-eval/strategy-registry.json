@@ -812,7 +812,7 @@
     "survivorship_caveat": "RESOLVED-BEST-EFFORT 2026-12-15: PIT book rescore on true membership bounds the bias — v1abs excess +32.2pp (current80) -> +10.4pp (PIT); residual dark-cohort (12 unscorable delisted names, 3.6% of candidate-quarters) ~1-3pp. See pit-book + pit-universe-delisted evidence."
    },
    "exact_rules": {
-    "source": "scripts/vi-paper.py + scripts/vi-score.py (vi-score v1 absolute scorer)",
+    "source": "scripts/trading/vi/vi-paper.py + scripts/trading/vi/vi-score.py (vi-score v1 absolute scorer)",
     "universe": "TH only: top-80 SET common stocks by median daily turnover value (close*vol, current-year) from siamchart EOD zip; TH_EXCLUDE non-operating names removed; NO US names",
     "scoring": "vi-score.py Layer-1 business score 0-100 (valuation/balance-sheet/quality/dividend components) + intrinsic-value (IV) estimate; fundamentals via Yahoo quoteSummary + fundamentals-timeseries (annual, asOfDate period-end keying; live scorer has no PIT mode)",
     "selection": "each refresh: names with score>=60 AND price <= 0.77*IV are 'gated'; if >=5 gated names, select all gated ranked by score desc; else widen to top quintile k=max(3,ceil(0.2*n_tradable)) of scored TH names by score; equal-weight; only names with usable bars are tradable",
@@ -856,7 +856,7 @@
     "note": "Strongest cross-sectional prior in the wave-2 slate but thinnest live evidence: PIT book -0.2%/Sharpe 0.09 yet +10.4pp vs honest bench over only 18 quarterly rebalances; survivorship bound ~22pp. Satisfies all seven contract items (basket-Oracle documented N/A for the quarterly EW book). Verdict: continue forward paper — next quarterly read 2027-02-15; kill criteria + shadow-variant promotion bar already wired. Note: score_wave1.py has no vi evaluator, so roster promotion would need code, not a registry flip."
    },
    "live_surfaces": [
-    "scripts/vi-paper.py + vi-score.py refresh -> ~/set-eval/paper/vi-paper-ledger.json",
+    "scripts/trading/vi/vi-paper.py + vi-score.py refresh -> ~/set-eval/paper/vi-paper-ledger.json",
     "weekly vi-score run over radar candidates (OPS-3317) -> s-tags in daily brief"
    ]
   },

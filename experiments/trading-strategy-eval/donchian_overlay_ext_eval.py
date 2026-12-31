@@ -157,7 +157,7 @@ def x1_ret(df):
 
 def vi_module():
     return _load("vi_th_pit_book",
-                 ROOT / "scripts" / "vi-th-pit-book.py")
+                 ROOT / "scripts" / "trading" / "vi" / "vi-th-pit-book.py")
 
 
 def vi_panel_and_cal(vb, data_dir):
@@ -191,7 +191,7 @@ def vi_panel_and_cal(vb, data_dir):
 def vi_book_sim(sel_by_entry, P, cal, flat_entries=None):
     """vi-th-pit-book.simulate() accounting, selections injected.
 
-    Identical mechanics to scripts/vi-th-pit-book.py simulate():
+    Identical mechanics to scripts/trading/vi/vi-th-pit-book.py simulate():
     daily marks via P.pct_change().fillna(0) (delist freeze), EW
     drift between rebalances, at each rebalance entry date the book
     rebalances to equal cash targets; cost = COST_RT * max(sells,buys)

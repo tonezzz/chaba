@@ -7,7 +7,7 @@ trades or touches broker APIs.
 
 Coverage map (see data/etoro/instruments.csv):
   vi-us-edgar  -> SEC EDGAR fundamentals + Yahoo bars via
-                  scripts/vi-us-score.py score_one() (unmodified
+                  scripts/trading/vi/vi-us-score.py score_one() (unmodified
                   vi-score.py gate: score>=60 AND px <= 0.77*IV).
                   Scan set = eToro US-facing candidates INTERSECT
                   S&P500+Nasdaq-100 constituents (the liquid core).
@@ -78,7 +78,7 @@ def load_rows() -> list[dict]:
 
 def us_scan_symbols(rows: list[dict]) -> list[str]:
     """eToro US equity candidates ∩ S&P500+NDX100, deduped."""
-    viu = _load("vi_us_universe", ROOT / "scripts" / "vi-us-universe.py")
+    viu = _load("vi_us_universe", ROOT / "scripts" / "trading" / "vi" / "vi-us-universe.py")
     cons = viu.fetch_constituents()
     uni = set(viu.union_universe(cons))
     etoro = {r["yahoo_symbol"] for r in rows
@@ -89,7 +89,7 @@ def us_scan_symbols(rows: list[dict]) -> list[str]:
 def score_edgar(symbols: list[str], limit: int,
                 out_jsonl: Path) -> list[dict]:
     """Stream score_one() results to JSONL; returns parsed records."""
-    vis = _load("vi_us_score", ROOT / "scripts" / "vi-us-score.py")
+    vis = _load("vi_us_score", ROOT / "scripts" / "trading" / "vi" / "vi-us-score.py")
     ed, vi, cb = vis.load_modules()
     y = vi.Yahoo()
 

@@ -28,8 +28,8 @@ def _load(name, rel):
     return mod
 
 
-vs = _load("vi_us_score", "scripts/vi-us-score.py")
-ed = _load("vi_us_edgar", "scripts/vi-us-edgar.py")
+vs = _load("vi_us_score", "scripts/trading/vi/vi-us-score.py")
+ed = _load("vi_us_edgar", "scripts/trading/vi/vi-us-edgar.py")
 cb = _load("candle_backtest", "scripts/candle-backtest.py")
 
 

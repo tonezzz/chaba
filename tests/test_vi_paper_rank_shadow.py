@@ -14,7 +14,7 @@ import unittest
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-SCRIPT = REPO / "scripts" / "vi-paper.py"
+SCRIPT = REPO / "scripts" / "trading" / "vi" / "vi-paper.py"
 
 spec = importlib.util.spec_from_file_location("vi_paper", SCRIPT)
 vp = importlib.util.module_from_spec(spec)
