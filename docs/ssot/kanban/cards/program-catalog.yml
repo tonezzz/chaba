@@ -1,0 +1,122 @@
+id: program-catalog
+title: Program catalog — generated rollup answering 'what are we working on'
+column: backlog
+updated: 2026-12-31 14:43
+brief: 'Epic: extend the catalog pattern (manifest -> generated view -> drift gate) to kanban programs. ssot.programs.yml
+  stays the registry; a new renderer emits docs/ssot/generated/programs.yml; board-api serves it. Design agreed
+  with Tony 2026-12-31 in Devin session.'
+priority: medium
+program: chaba-ci
+tags:
+- catalog
+- ssot
+- kanban
+- epic
+spec: 'EPIC — program catalog.
+
+
+  GOAL: one generated artifact + one API endpoint that answer ''what are we working on'' per program, without adding
+  a second source of truth.
+
+
+  DESIGN (approved 2026-12-31):
+
+  - Canonical registry stays docs/ssot/ssot.programs.yml (hand-maintained, lint-enforced — unregistered program:
+  values are CI errors since the 2026-12-26 flip).
+
+  - Cards stay work items; card program: field is the membership link. Catalog is a read-only projection — no new
+  write path, field-ownership rule untouched.
+
+  - New scripts/render-programs-catalog.py -> docs/ssot/generated/programs.yml (DO-NOT-EDIT header, same pattern
+  as render-jobs-catalog.py -> jobs.<host>.yml and report-ledger.py -> report-ledger.yml).
+
+  - board-api GET /programs serves the rollup (same pattern as /report-ledger, /data-assets).
+
+  - Regeneration: ssot.jobs.yml entry on idc03 served checkout (post-kanban-commit or hourly) + on-demand CLI.
+
+
+  GENERATED SHAPE (per program): status/owner/epic from registry; cards{backlog,doing,review,done,lab}; open_requests;
+  last_activity (max card.updated + comms); repos inferred; health flags: no_cards, epic_done_program_active, stale(>30d),
+  request_aging(>7d). Top-level totals + untagged bucket with heuristic top_clusters (today ~569/709 live cards
+  have no program:).
+
+
+  DECISIONS TAKEN (recommendation accepted): generated file is canonical artifact; API reads the file; live cards
+  only (archive excluded v1); program: is THE grouping field — ssot.project-lifecycle.yml''s project: CMS-page+tag
+  path (zero live usage) is marked deprecated-alias, project pages may later be generated FROM this catalog.
+
+
+  KNOWN WRINKLE: /card-set does NOT admit program: — retagging existing cards needs a door extension or a served-checkout
+  codemod (see program-backfill-sweep spec).
+
+
+  PHASES:
+
+  - P1 program-catalog-renderer (this epic''s first child) — renderer + generated file + tests + freshness check.
+
+  - P2 program-catalog-surfaces — GET /programs (+?program= drilldown) + ssot.jobs.yml regen entry on idc03 + drift-gate
+  wiring.
+
+  - P4 program-backfill-sweep — register missing slugs (ada-voice, settrade, yt-dub, chaba-phone, mddb, nest...),
+  tag active cards.
+
+  - P5 job-run-index — generated catalog over docs/ssot/jobs/** (1749 records, ~40 domain folders, no index today);
+  domain folder doubles as program activity feed.
+
+  - P6 card-tag-catalog — generated tag/domain vocabulary counts over live cards (exposes drift like the 33% timer-alert
+  backlog noise).
+
+
+  DONE WHEN: GET /programs returns the rollup; generated file is fresh-checked in CI; every live program slug resolves;
+  untagged bucket is visible (not hidden).'
+verify: GET https://idc03.taila0626a.ts.net:10000/programs returns JSON/YAML rollup; docs/ssot/generated/programs.yml
+  exists with generated:true header; ssot-validate-all clean; freshness check fails on stale render.
+ansible: 'na: uncategorized — triage on first touch'
+ref: KNB-3827
+comms:
+- at: 2026-12-31 14:43
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 14:43
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 14:43
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 14:43
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); ada-voice-land-chaba-mode-summary-deploy-spec-gap
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-31 14:43
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-31 14:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares admit, approved,
+    door, edit, field, hand)'
+- at: 2026-12-31 14:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares design, door,
+    feed, lifecycle, registry, total)'
+- at: 2026-12-31 14:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-status-signals'' (backlog/queued shares emit, expose,
+    field)'
+- at: 2026-12-31 14:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (review/done shares like, max)'
+- at: 2026-12-31 14:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-termux-sshd-flap-recurrence'' (review/idle shares endpoint,
+    fresh, pattern, since)'
+- at: 2026-12-31 14:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-sync-now-trigger'' (backlog/idle shares demand, post, render)'
+- at: 2026-12-31 14:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares canonical, generated, pattern)'
