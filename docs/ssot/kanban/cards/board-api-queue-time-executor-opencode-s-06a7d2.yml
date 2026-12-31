@@ -1,0 +1,67 @@
+id: board-api-queue-time-executor-opencode-s-06a7d2
+title: 'board-api: queue-time executor=opencode skips lane_envelope staging — dead-letters cards'
+column: backlog
+updated: 2026-12-31 14:48
+priority: high
+spec: 'Found 2026-12-31 during queued_blocked sweep. OPS-3765 was queued via /action do=queue executor=opencode
+  (executor_source=queue). board-api.py ~line 2468 stages action.lane_envelope only when `not a.get("executor")`
+  — an executor declared at queue time bypasses staging entirely, so the runner claim gate holds the card forever:
+  every host verdict = "executor=opencode declared but no action.lane_envelope staged — admission holds at start".
+
+
+  Fix: when verb=queue sets executor=opencode (or any lane-gated executor), run the same lane_envelope_plan staging
+  path used for classified lanes — or refuse the queue with a clear error naming the missing envelope. Add a regression
+  test: queue an opencode card without envelope -> envelope staged or queue refused.
+
+
+  Evidence: /queue blocked verdicts on OPS-3765 (re-routed to devin manually 2026-12-31); code path scripts/board/board-api.py
+  do_action/do_queue ~L2468.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798703322
+  touched_paths:
+  - scripts/board/board-api.py
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2026-12-31 14:48
+  from: chaba
+  text: classified as devin (kw:compare conf 1.00)
+- at: 2026-12-31 14:48
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-31 14:48
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): devin-lane-fleet-wide-daily-budget-cap-d-55ecb0 (scripts/board/board-api.py)
+    — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-31 14:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cf-access-origin-enforcement'' (backlog/idle shares bypass)'
+- at: 2026-12-31 14:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-lib-bench-ungated-staging'' (backlog/queued shares
+    staging)'
+- at: 2026-12-31 14:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/idle shares blocked)'
+- at: 2026-12-31 14:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-promote-con01-s4-program'' (backlog/queued shares
+    admission)'
+- at: 2026-12-31 14:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''staged-closeout-min-stage-envelope-mismatch'' (review/idle shares
+    envelope, stage, staged)'
+- at: 2026-12-31 14:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-wave-backlog-gpu-llm-cards'' (backlog/idle shares during,
+    plan)'
+- at: 2026-12-31 14:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-sweep-worktree-leak'' (backlog/idle shares forever, skip)'
+- at: 2026-12-31 14:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares during,
+    hold)'
+ref: KNB-3834
