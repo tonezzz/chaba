@@ -36,6 +36,20 @@ config:
         - embed-pool-capacity-kk-mac
         - ada-nest-heartbeat-idc03
         - chaba-repo-sync
+        # backup family exempt (OPS-3861, 2026-12-31): saturation-shed ate
+        # the whole 03:00-04:30 backup window — 4 jobs condition-skipped
+        # (silently, Result=success) and backup-auto-freshness flagged
+        # ~33h-stale heartbeats. Backups ARE the recovery path; shedding
+        # them converts a load spike into a durability gap. The watch
+        # jobs stay exempt too so alerting survives a shed.
+        - yomi-backup
+        - secrets-backup
+        - obsidian-vault-backup
+        - mddb-backup
+        - mddb-backup-offload
+        - fleet-restic-backup
+        - backup-freshness-watch
+        - backup-heartbeat-watchdog
   repo:
     tony_dell: '%h/CascadeProjects/chaba'
     tony_omen: '%h/CascadeProjects/chaba'
