@@ -179,8 +179,14 @@ PAGE = r"""<!doctype html>
       0%{box-shadow:0 0 0 0 rgba(56,189,248,.6);}
       70%{box-shadow:0 0 0 6px rgba(56,189,248,0);}
       100%{box-shadow:0 0 0 0 rgba(56,189,248,0);} }
+    /* fleet host dot — green pulse = actively claiming (board4 table) */
+    .fdot-live { animation:fdotpulse 1.6s infinite; }
+    @keyframes fdotpulse {
+      0%{box-shadow:0 0 0 0 rgba(110,231,183,.55);}
+      70%{box-shadow:0 0 0 5px rgba(110,231,183,0);}
+      100%{box-shadow:0 0 0 0 rgba(110,231,183,0);} }
     @media (prefers-reduced-motion: reduce) {
-      .card.has-live.inview .act-dot { animation:none; } }
+      .card.has-live.inview .act-dot, .fdot-live { animation:none; } }
 
     /* generic label/value rows — used by the card-detail Activity table */
     .cp-rows { display:grid; grid-template-columns:auto 1fr; gap:2px 10px; font-size:12px; color:#cbd5e1; }
@@ -2218,7 +2224,7 @@ function renderFleet() {
     };
     body += '<div class="mt-1.5 overflow-x-auto"><table class="w-full text-[11px] leading-4">' +
       '<thead><tr class="text-slate-500 text-left whitespace-nowrap">' +
-      '<th class="pr-2 font-normal">host</th><th class="pr-2 font-normal">hb</th>' +
+      '<th class="pr-2 font-normal" title="dot: green=pulse claiming · green=idle available · amber=self-gated (overload/disk/cap) · red=stale heartbeat · grey+⊘=policy-blocked">host</th><th class="pr-2 font-normal">hb</th>' +
       '<th class="pr-2 font-normal" title="machine vitals from the fleet-status snapshot (~daily): load1 · mem avail% · disk used%">vitals</th>' +
       '<th class="pr-2 font-normal text-right" title="live runner claims">▶</th>' +
       '<th class="pr-2 font-normal text-right" title="queued cards this host can claim">+elig</th>' +
@@ -2228,22 +2234,43 @@ function renderFleet() {
       '<th class="pr-2 font-normal text-right" title="lowest queue pos this host can claim">next</th>' +
       '<th class="font-normal" title="most common block reason">block reason</th>' +
       '</tr></thead><tbody>';
+    // self-gate reasons — the host is alive and eligible but throttling
+    // itself (load/disk/local cap/kill switch/budget cap), as opposed to
+    // card-side mismatches (executor/target/column/pin). Majority of a
+    // host's block reasons matching -> amber 'gated' dot.
+    const GATE_WHY = /overloaded|disk headroom|local cap|executor cap|concurrency cap|kill switch|daily cap/i;
+    const gated = (h) => {
+      const w = blkWhy[h];
+      if (!w) return false;
+      let tot = 0, g = 0;
+      for (const [r, n] of Object.entries(w)) {
+        tot += n;
+        if (GATE_WHY.test(r)) g += n;
+      }
+      return tot > 0 && g / tot >= 0.5;
+    };
     for (const h of names) {
       const hb = hosts[h] || {};
       const act = (hb.active || []).length;
       const stale = !!hb.stale;
       const unavail = hb.avail && hb.avail !== 'ok' ? hb.avail : '';
-      const dotc = stale ? 'text-red-400' : (act ? 'text-emerald-300' : 'text-slate-500');
+      // dot language: red=stale, green pulse=claiming, grey=policy-blocked
+      // (⊘), amber=self-gated, green=available idle
+      const dotc = stale ? 'text-red-400'
+        : act ? 'text-emerald-300 fdot-live'
+        : unavail ? 'text-slate-600'
+        : gated(h) ? 'text-amber-300'
+        : 'text-emerald-300';
       const elig = (eligCards[h] || []).slice(0, 6);
       const tip = [
         `${h}: ${unavail ? unavail.toUpperCase() + (hb.avail_reason ? ' — ' + hb.avail_reason : '') : stale ? 'heartbeat STALE' : 'hb ' + agoS(hb.age_s)}`,
-        act ? `${act} active: ` + hb.active.map(a => a.id || a.unit || '?').join(', ') : 'idle',
+        act ? `${act} active: ` + hb.active.map(a => a.id || a.unit || '?').join(', ') : (unavail ? 'policy-blocked' : gated(h) ? 'self-gated (overload/disk/cap)' : 'idle'),
         `${canClaim[h] || 0} queued eligible` + (elig.length ? ': ' + elig.join(', ') + ((eligCards[h] || []).length > 6 ? ', …' : '') : ''),
         `${blk[h] || 0} blocked verdicts`,
         unr[h] ? `${unr[h]} queued with no verdict from this host` : '',
       ].filter(Boolean).join('\n');
       body += `<tr class="border-t border-slate-800/60" title="${esc(tip)}">` +
-        `<td class="pr-2 py-px whitespace-nowrap"><span class="${dotc}">●</span> <b class="${unavail ? 'text-slate-500 line-through' : 'text-slate-200'} font-normal">${esc(hostShort(h))}</b>${unavail ? ` <span class="text-orange-300">⊘${esc(unavail)}</span>` : ''}</td>` +
+        `<td class="pr-2 py-px whitespace-nowrap"><span class="${dotc}">●</span> <b class="${unavail ? 'text-slate-500 line-through' : 'text-slate-200'} font-normal">${esc(hostShort(h))}</b>${unavail ? ' <span class="text-orange-300" title="' + esc(unavail + (hb.avail_reason ? ' — ' + hb.avail_reason : '')) + '">⊘</span>' : ''}</td>` +
         `<td class="pr-2 py-px ${stale ? 'text-red-400' : 'text-slate-600'}">${stale ? 'STALE' : agoS(hb.age_s)}</td>` +
         vitCell(h) +
         `<td class="pr-2 py-px text-right text-sky-300">${act || ''}</td>` +
