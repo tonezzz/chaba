@@ -1,7 +1,7 @@
 id: opencode-phone-termux-proxy-durable
 title: Make OpenCode phone proxy durable on chaba-phone
-column: doing
-updated: 2026-12-31 14:58
+column: review
+updated: 2026-12-31 15:11
 brief: 'OpenCode Android pairing proof 2026-12-21: Termux socat listens on 127.0.0.1:4096 and proxies through ssh
   con01 -> ssh idc02 -> nc 100.123.163.11 4096; /global/health returned 200. Helper $HOME/opencode-proxy.sh exists
   but must currently be rerun after Termux/reboot/process loss. No phone key remains authorized on idc02. Password
@@ -18,28 +18,6 @@ spec: 'Integrate proxy start/restart into the existing Termux boot/start-all/nes
   unless Tony explicitly approves that separate access grant.'
 ref: OPS-2935
 comms:
-- at: 2026-12-30 04:39
-  from: chaba
-  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
-- at: 2026-12-30 04:47
-  from: chaba
-  text: 'tony-macbook defers: staggered release window (~252s left)'
-- at: 2026-12-30 04:47
-  from: chaba
-  text: 'tony-dell defers: staggered release window (~123s left)'
-- at: 2026-12-30 04:50
-  from: chaba
-  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-30 04:51
-  from: chaba
-  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-30 04:52
-  from: chaba
-  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-30 06:18
-  from: chaba
-  text: 'con01 defers: host overloaded (5m load/core 4.51 > 1.6)'
 - at: 2026-12-30 06:23
   from: chaba
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -700,18 +678,39 @@ comms:
     require-path expansion + 8>&- 9>&- lock FD isolation on spawn so nest-agent flock probe actually detects svc.sh
     death); updated phone-node.yml deploy-stack + proxy-status + docs/kb/opencode-phone-proxy.md + ssot.apps.android-node.yml.
     Ran deploy-stack (ok=20, sha256 verified all 8'
+- at: 2026-12-31 15:11
+  from: tony-dell
+  text: 'finished (ok): exit=0 :40983,"cache_read_tokens":9409151,"total_tokens":367726}}} | devin-task-25691231-144212-integrate-proxy-start-re'
+- at: 2026-12-31 15:11
+  from: chaba
+  text: ran under executor=antigravity model=gemini-4-hydrogen-high
+- at: 2026-12-31 15:11
+  from: chaba
+  text: pushed dispatch/25691231-144212-integrate-proxy-start-restart- to origin
+- at: 2026-12-31 15:11
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-31 15:11
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-31 15:11
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-31 15:11
+  from: chaba
+  text: auto-merged c3904d0f (dispatch/25691231-144212-integrate-proxy-start-restart-) → origin/master
 ansible: 'na: Termux/phone bootstrap/watchdog config; no fleet ansible host provisioning'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798702205
   task_class: report_triage
   repo: chaba
   attempts: 2
-  result: 'exit=1 evin-task-20261230-111135-integrate-proxy-start-restart-.service: Failed with result ''exit-code''.
-    | devin-task-20261230-111135-integrate-proxy-start-restart-.service: Consumed 3.378s CPU time over 4.012s wall
-    clock time, 193.2M memory peak.'
+  result: 'exit=0 :40983,"cache_read_tokens":9409151,"total_tokens":367726}}} | devin-task-25691231-144212-integrate-proxy-start-restart-.service:
+    Consumed 7min 41.517s CPU time over 22min 23.997s wall clock time, 758.2M memory peak, 221.8M memory swap peak.'
   last_failure: 'exit=1 evin-task-20261230-111135-integrate-proxy-start-restart-.service: Failed with result ''exit-code''.
     | devin-task-20261230-111135-integrate-proxy-start-restart-.service: Consumed 3.378s CPU time over 4.012s wall
     clock time, 193.2M memory peak.'
@@ -724,9 +723,9 @@ action:
   executor_source: queue
   runner: tony-dell
   task_id: 25691231-144212-integrate-proxy-start-restart-
+  verified: true
 claim:
   since: 2026-12-31 14:41
-  session: 25691231-144212-integrate-proxy-start-restart-
 requests:
 - id: direct-phone-idc02-4096-path-keep-the-ss-552ad9
   ask: 'Direct phone->idc02:4096 path: keep the ssh-chain proxy or change the tailnet ACL? Verified 2026-12-30:
