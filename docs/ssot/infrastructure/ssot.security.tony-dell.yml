@@ -84,6 +84,7 @@ firewall:
     - "allow 8125/tcp 8126/tcp (caddy/socat LAN edge)"
     - "allow 1880/tcp (node-red) 8300 8301 (weaviate)"
     - "allow 9584 9585 (HA instances — RETIRED 2026-10-26, moved to tony-omen/idc03) 8791 8789 9005 11435 19584 (identified APIs + GatewayPorts forward — 19584 retired)"
+    - "allow 5201/tcp from 192.168.2.0/24 (iperf3-lan-bench — on-demand LAN cable throughput test, no persistent daemon; SYS-3649)"
   note: "Enabled 2026-10-06. Verified: redis+php-fpm LAN-blocked,
         tailnet-open; node-red still serving on LAN. Unidentified new
         listeners are now denied by default — declare in expected_exposure
