@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: backlog
-updated: 2026-12-31 10:29
+updated: 2026-12-31 10:52
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -63,9 +63,6 @@ action:
     Consumed 37.319s CPU time over 8min 13.228s wall clock time, 649.6M memory peak.'
 ref: OPS-3725
 comms:
-- at: 2026-12-29 20:12
-  from: mn01
-  text: claimed
 - at: 2026-12-29 20:13
   from: chaba
   text: started devin-task-20261229-201318-phase-1-pool-expansion-no-code on mn01 (dispatch executor=devin)
@@ -803,6 +800,10 @@ comms:
     ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
     manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261229-030158-phase-1-pool-expansion-no-code
     transcript if the work matters.'
+- at: 2026-12-31 10:52
+  from: chaba
+  text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc03 apply=True check=False rc=0 dur=6s git=b0a7d22b3bf
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
