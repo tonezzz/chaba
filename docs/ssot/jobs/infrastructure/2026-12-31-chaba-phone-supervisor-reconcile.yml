@@ -110,6 +110,32 @@ pending_live_verification: |
   firing ~30min cadence. Run deploy-stack + the kill-matrix when ssh
   returns; expected adoption path means deploy itself restarts nothing.
 
+  UPDATE 2027-01-01 (spec-gap dispatch): freeze now >4h (since
+  2026-12-31 ~21:52); native DebugServer :8001 alive (vc134, batt 89%,
+  wifi up) but /cmd revive + /cmd wake did NOT break the Termux cgroup
+  freeze — matches the documented CachedFreezerManager behaviour.
+  adb endpoint still dead (ep=none on idc03 phone-watchdog). Sibling
+  dispatch 20270101-004518 hit the same wall and raised a Tony request
+  (unlock phone) on card phone-screen-to-tv-hls-cast ~00:59.
+
+  Kill-matrix is now a SCRIPT, not hand steps:
+  scripts/host/chaba-phone/verify-supervisor.sh — deployed to
+  ~/verify-supervisor.sh by deploy-stack. Run detached (it kills sshd
+  mid-run):
+    ssh -i ~/.ssh/id_ed25519_phone -p 8022 tony@100.92.65.6 \
+      'nohup bash ~/verify-supervisor.sh > ~/verify-supervisor.out 2>&1 &'
+  then poll `tail ~/verify-supervisor.out` for VERIFY-DONE rc=N.
+  Phases: (1) kill each conf leaf -> exactly one svc.sh respawn
+  (spawn-lines counted in svc.log); sshd last via tcp:8022 banner;
+  (2) kill svc.sh -> nest-agent ensure_supervisor -> start-all.sh
+  revive detected by PID CHANGE (fast revives beat liveness polls),
+  adoption proven by ZERO 'dead — spawning' lines in the dead window;
+  (3) kill nest-agent -> svc.sh leaf respawn; (4) 120s soak dup check.
+  Leaves whose require-path is missing (cast-hls.on etc.) SKIP, same
+  as svc.sh. Local dry-run on mn01 vs real svc.sh+start-all.sh with a
+  3-leaf fake conf: all phases PASS (found+fixed a revive-detection
+  false-fail — pid-change, not liveness, is the signal).
+
 terminal_case: |
   Both supervisors dead -> only Termux reopen / device boot revives
   (00-start.sh -> start-all.sh). The native foreground Chaba app's
