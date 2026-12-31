@@ -38,10 +38,19 @@ naming the probe and the values seen. Anything unparsable or without a
 clear probe -> skipped, counted. spec-gap/dispatch/feature cards are
 never touched — they belong to merge-sweep/verify-closeout.
 
-State: ~/.local/state/review-sweep.json  {card_id: {verdict, sig, at, ...}}
+Auto-stop TTL: a card that stays 'bad' longer than its TTL stops being
+re-verified — one expiry comm is posted, the card stays in review for
+humans, and the sweep goes quiet until the failure signature (sig)
+changes, which resets the TTL. bad_since survives 'unreachable' runs so
+probe flapping can't extend the fuse. TTL = card field `auto_ttl_days`
+(int, per-card override) else REVIEW_SWEEP_BAD_TTL_DAYS (default 7).
+
+State: ~/.local/state/review-sweep.json  {card_id: {verdict, sig, at,
+       bad_since, expired, ...}}
 Env:   BOARD_API (default http://127.0.0.1:8787), REVIEW_SWEEP_DRY_RUN=1,
        REVIEW_SWEEP_CLEAR_PCT, REVIEW_SWEEP_MIN_FREE_GIB,
        REVIEW_SWEEP_JHS_MAX_AGE_H (default 3),
+       REVIEW_SWEEP_BAD_TTL_DAYS (default 7),
        REVIEW_SWEEP_CARD_GLOB (override; default = the class globs below)
 
 Runs from the exec checkout on idc03 (review-sweep.timer, daily 12:00) so
@@ -74,6 +83,7 @@ DRY = os.environ.get("REVIEW_SWEEP_DRY_RUN") == "1"
 CLEAR_PCT = float(os.environ.get("REVIEW_SWEEP_CLEAR_PCT", "85"))
 MIN_FREE_GIB = float(os.environ.get("REVIEW_SWEEP_MIN_FREE_GIB", "15"))
 JHS_MAX_AGE_H = float(os.environ.get("REVIEW_SWEEP_JHS_MAX_AGE_H", "3"))
+BAD_TTL_DAYS = float(os.environ.get("REVIEW_SWEEP_BAD_TTL_DAYS", "7"))
 SSH_TIMEOUT = "5"
 CARDS_DIR = REPO / "docs/ssot/kanban/cards"
 DEFAULT_GLOBS = [
@@ -408,6 +418,24 @@ def close_card(card_id: str) -> bool:
         return False
 
 
+def card_ttl_days(card: dict) -> float:
+    """Per-card override `auto_ttl_days:` (int/float days); else env
+    default. Non-positive/missing -> default."""
+    try:
+        v = float(card.get("auto_ttl_days"))
+        return v if v > 0 else BAD_TTL_DAYS
+    except (TypeError, ValueError):
+        return BAD_TTL_DAYS
+
+
+def _age_days(iso: str):
+    try:
+        return (datetime.now(timezone.utc)
+                - datetime.fromisoformat(str(iso))).total_seconds() / 86400
+    except Exception:
+        return None
+
+
 def evaluate_card(cid: str, card: dict):
     """-> (klass, verdict, detail, sig) or (None, ...) when no probe."""
     if cid.startswith("disk-auto-"):
@@ -450,7 +478,7 @@ def evaluate_card(cid: str, card: dict):
 def main() -> int:
     state = load_state()
     results = {"scanned": 0, "clear_closed": 0, "annotated": 0,
-               "bad": 0, "unreachable": 0, "skipped": 0,
+               "bad": 0, "unreachable": 0, "skipped": 0, "expired": 0,
                "by_class": {}}
     changed = False
 
@@ -471,10 +499,29 @@ def main() -> int:
             continue
         bc = results["by_class"].setdefault(
             klass, {"clear_closed": 0, "annotated": 0, "bad": 0,
-                    "unreachable": 0, "skipped": 0})
+                    "unreachable": 0, "skipped": 0, "expired": 0})
 
         prev = state.get(cid, {})
-        entry = {"verdict": v, "sig": sig, "klass": klass, "at": _now()}
+        now_iso = _now()
+        entry = {"verdict": v, "sig": sig, "klass": klass, "at": now_iso}
+        # TTL bookkeeping: bad_since = first continuous 'bad' (survives
+        # 'unreachable' so probe flapping can't extend the fuse);
+        # expired latches silently until the failure sig changes.
+        for k in ("bad_since", "expired"):
+            if prev.get(k):
+                entry[k] = prev[k]
+        if v == "unreachable" and prev.get("sig"):
+            entry["sig"] = prev["sig"]  # keep last-known failure sig
+        if v == "bad":
+            if entry.get("expired") and prev.get("sig") != sig:
+                # new failure signature -> fresh fuse
+                entry.pop("expired", None)
+                entry["bad_since"] = now_iso
+            if not entry.get("bad_since"):
+                entry["bad_since"] = now_iso
+        elif v == "clear":
+            entry.pop("bad_since", None)
+            entry.pop("expired", None)
         state[cid] = entry
         changed = True
 
@@ -492,11 +539,29 @@ def main() -> int:
         elif v == "bad":
             results["bad"] += 1
             bc["bad"] += 1
-            if prev.get("verdict") != "bad" or prev.get("sig") != sig:
-                comment(cid, f"review-sweep({klass}): still failing — "
-                             f"{detail}. Card stays in review.")
-                results["annotated"] += 1
-                bc["annotated"] += 1
+            if entry.get("expired"):
+                results["expired"] += 1
+                bc["expired"] += 1
+            else:
+                ttl = card_ttl_days(card)
+                age = _age_days(entry.get("bad_since") or now_iso)
+                if age is not None and age >= ttl:
+                    comment(cid, f"review-sweep({klass}): still failing — "
+                                 f"{detail}. Auto-stop TTL {ttl:g}d reached "
+                                 f"(bad since "
+                                 f"{str(entry.get('bad_since'))[:10]}) — "
+                                 "sweep stops re-verifying; card stays in "
+                                 "review for humans. Fresh TTL if the "
+                                 "failure signature changes.")
+                    entry["expired"] = True
+                    results["expired"] += 1
+                    bc["expired"] += 1
+                elif prev.get("verdict") != "bad" \
+                        or prev.get("sig") != sig:
+                    comment(cid, f"review-sweep({klass}): still failing — "
+                                 f"{detail}. Card stays in review.")
+                    results["annotated"] += 1
+                    bc["annotated"] += 1
         else:  # unreachable
             results["unreachable"] += 1
             bc["unreachable"] += 1
