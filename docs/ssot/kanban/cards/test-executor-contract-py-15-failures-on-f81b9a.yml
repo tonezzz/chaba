@@ -1,13 +1,12 @@
 id: test-executor-contract-py-15-failures-on-f81b9a
 title: 'test_executor_contract.py: 15 failures on master — KNB-3781 _lane_contract_defer mocks lack load_profile'
-column: backlog
-updated: 2026-12-31 12:35
+column: done
+updated: 2026-12-31 15:30
 brief: 'Found 2026-12-31 while working board-api-ref-allocator-collision-guard. tests/board/test_executor_contract.py
-  fails 15 tests on clean origin/master: _lane_contract_defer (runner-agent.py, added fcbf4bb8c5c / KNB-3781)
-  calls ocp.load_profile(prof_id) but the suite mocks oc_profiles_module with SimpleNamespace lacking
-  load_profile -> AttributeError inside claimable(). Affected: UnstagedOpencodeHoldTest (6) + LaneCircuitBreakerTest
-  (8) + test_opencode_executor_claimable_when_capable. Fix: extend the fake module in the test setUp with
-  load_profile (return a minimal profile dict or the real loader '
+  fails 15 tests on clean origin/master: _lane_contract_defer (runner-agent.py, added fcbf4bb8c5c / KNB-3781) calls
+  ocp.load_profile(prof_id) but the suite mocks oc_profiles_module with SimpleNamespace lacking load_profile ->
+  AttributeError inside claimable(). Affected: UnstagedOpencodeHoldTest (6) + LaneCircuitBreakerTest (8) + test_opencode_executor_claimable_when_capable.
+  Fix: extend the fake module in the test setUp with load_profile (return a minimal profile dict or the real loader '
 tags:
 - tests
 - runner-agent
@@ -19,12 +18,12 @@ comms:
   text: card captured via board-api
 - at: 2026-12-31 12:35
   from: chaba
-  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision-guard'' (backlog/queued
-    shares allocator, collision, guard)'
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision-guard'' (backlog/queued shares
+    allocator, collision, guard)'
 - at: 2026-12-31 12:35
   from: chaba
-  text: 'possible duplicate/overlap: live card ''bench-v2-recurring-event-qrel-staleness'' (backlog/queued
-    shares knb)'
+  text: 'possible duplicate/overlap: live card ''bench-v2-recurring-event-qrel-staleness'' (backlog/queued shares
+    knb)'
 - at: 2026-12-31 12:35
   from: chaba
   text: 'possible duplicate/overlap: live card ''cf-agents-platform-pilot'' (review/idle shares minimal)'
@@ -34,24 +33,35 @@ comms:
     shares lack)'
 - at: 2026-12-31 12:35
   from: chaba
-  text: 'possible duplicate/overlap: live card ''weaviate-search-recency-dedup-recurring-titles-spec-gap''
-    (backlog/queued shares knb)'
+  text: 'possible duplicate/overlap: live card ''weaviate-search-recency-dedup-recurring-titles-spec-gap'' (backlog/queued
+    shares knb)'
 - at: 2026-12-31 12:35
   from: chaba
-  text: 'possible duplicate/overlap: live card ''cf-access-origin-enforcement'' (backlog/idle shares defer,
-    guard, origin)'
+  text: 'possible duplicate/overlap: live card ''cf-access-origin-enforcement'' (backlog/idle shares defer, guard,
+    origin)'
 - at: 2026-12-31 12:35
   from: chaba
-  text: 'possible duplicate/overlap: live card ''finance-dq-report-ssot-jobs-port'' (backlog/idle shares
-    master, origin)'
+  text: 'possible duplicate/overlap: live card ''finance-dq-report-ssot-jobs-port'' (backlog/idle shares master,
+    origin)'
 - at: 2026-12-31 12:35
   from: chaba
-  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares
-    defer, inside)'
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares defer, inside)'
 - at: 2026-12-31 13:22
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: 'Goal: Fix the 15 test failures in test_executor_contract.py on master related to KNB-3781 where
-  _lane_contract_defer mocks lack load_profile. Host/Repo: idc02 / chaba. Constraints: Verify against
-  the existing test suite and codebase patterns without introducing unsupported mocks. Done-condition:
-  pytest test_executor_contract.py runs and passes with zero failures on master.'
+- at: 2026-12-31 15:30
+  from: devin
+  text: 'Fixed via PR #621 (merged ec284a9036b). Root cause: KNB-3781 _lane_contract_defer calls ocp.load_profile
+    at claim time; the test file''s SimpleNamespace fakes predated it. Stubbed load_profile to raise SystemExit
+    (the loud-at-start path) in all 6 oc_profiles_module fakes + patched 5 tests that hit the real module. Verified
+    on latest master: 40/40 previously-failing classes pass; full file 174 green. Contract-probe coverage stays
+    in test_lane_contract_defer.py.'
+- at: 2026-12-31 15:30
+  from: devin
+  text: closed by devin
+spec: 'Goal: Fix the 15 test failures in test_executor_contract.py on master related to KNB-3781 where _lane_contract_defer
+  mocks lack load_profile. Host/Repo: idc02 / chaba. Constraints: Verify against the existing test suite and codebase
+  patterns without introducing unsupported mocks. Done-condition: pytest test_executor_contract.py runs and passes
+  with zero failures on master.'
+action:
+  status: done
