@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-31 15:23
+updated: 2026-12-31 15:57
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,11 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-27 12:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: tmp-reaper (/tmp job-scratch reaper — pattern 24h / generic
-    7d, pressure-escalated, live-proc gated) — timer-no-next-elapse — journal: 8 attempt(s), 8 success(es), consec-fail=0'
-  req: jhs-tony_dell-tmp-reaper-new-e2
 - at: 2026-12-27 13:24
   from: chaba
   text: '[job-health-sweep] NEW failure on tony_dell: devin-watchdog (Devin desktop watchdog) — timer-no-next-elapse
@@ -1092,6 +1087,13 @@ comms:
   text: '[job-health-sweep] RECOVERED on tony_dell: checkout-writer-audit — was failing (units-missing:checkout-writer-audit.service,checkout-writer-audit.timer),
     now green.'
   req: jhs-tony_dell-checkout-writer-audit-rec-e1
+- at: 2026-12-31 15:57
+  from: devin
+  text: 'Spot-check 2026-12-31 ~16:00 +07 on the 07:25 sweep flags — all FALSE POSITIVES: settrade-depth-monitor,
+    settrade-intraday-accumulate, chaba-handoff-refs units+timers exist and enabled (calendars valid, last runs
+    Result=success, two currently executing); devin-vacuum-idle.timer enabled OnCalendar 00,06,12,18:10 ran 12:11
+    Result=success next 18:10. The units-missing/timer-no-next-elapse detector appears to misfire on this host —
+    worth checking what unit name/pattern it probes.'
 action:
   status: done
 spec_verified: '2026-12-29'
