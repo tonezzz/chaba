@@ -12539,6 +12539,26 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     SETINTRADAY_SYMBOLS, SETINTRADAY_OUT_DIR. Install after merge +
     repo-sync: ansible jobs-units-converge (rendered manifest
     systemd/generated/tony_dell/).'
+- id: single-writer-audit
+  name: Single-writer checkout audit -> deduped inbox on drift
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 06:50:00'
+  persistent: true
+  timeout: 5m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/single-writer-audit.py
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/single-writer-audit.py'
+  note: 'card checkout-untracked-artifact-hygiene part 3 — check-single-
+    writer.sh linted checkout drift (focus-inbox writes outside served,
+    >10-commit divergence, unarmed hooks, untracked docs/ssot artifacts)
+    since PR #560 but nothing ran it on a schedule. Daily run audits all
+    ~/CascadeProjects/chaba* checkouts on tony-dell and files one deduped
+    (24h) board-api /inbox entry when findings exist; clean runs post
+    nothing. Runs from the exec checkout — CHABA_REPO override if the
+    script moves. Install after merge + repo-sync:
+    scripts/render-jobs.py --host tony-dell --ids single-writer-audit
+    --install.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
