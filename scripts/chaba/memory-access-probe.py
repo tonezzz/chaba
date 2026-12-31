@@ -34,6 +34,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import urllib.request
 from pathlib import Path
 
 import yaml
@@ -202,6 +203,92 @@ def canary_misses(canary: dict) -> list[str]:
 
 # ------------------------------------------------------------------ report
 
+# ------------------------------------------------------------- inbox emit
+
+def emit_inbox_signals(board_api: str, res: dict) -> int:
+    """Probe -> iteration-loop bridge (card memory-access-probe-emit-inbox,
+    MEM-3888; same contract as bench-kanban-triage --emit-inbox, OPS-3866).
+
+    Silent on healthy runs (no-heartbeat noise policy). POSTs a
+    focus-inbox entry via board-api /inbox only on anomalies, so the
+    production-line COLLECT phase picks them up as work items:
+
+      - any regression (hit->miss / canary pass->miss)  -> high
+      - structural failures (context missing/oversize/stale,
+        memory-report errors, render timer/service down) -> medium
+      - ablation or canary probe error                  -> medium
+
+    Never raises — a bridge failure must not fail the probe."""
+    signals = []
+    regs = res.get("regressions") or []
+    if regs:
+        signals.append(("high", "memory-probe-regression",
+            f"memory-access-probe {res.get('tier')} {res.get('date')}: "
+            f"{len(regs)} regression(s) vs state.json baseline — "
+            + "; ".join(regs[:8])
+            + ". Report: ~/.local/share/chaba/memory-access/"
+              f"memory-access-{res.get('date')}.md on tony_dell."))
+    st = res.get("structural") or {}
+    ctx = st.get("context") or {}
+    rep = st.get("report") or {}
+    tmr = st.get("timer") or {}
+    svc = st.get("render_service") or {}
+    problems = []
+    if not ctx.get("exists", True):
+        problems.append("context.md missing")
+    elif ctx.get("over_hard"):
+        problems.append(f"context.md {ctx.get('chars')} chars > hard "
+                        f"{st.get('hard_limit')}")
+    elif ctx.get("stale"):
+        problems.append("context.md pipeline stale (render timer "
+                        "inactive/service failed/no run >45min)")
+    if rep.get("exists") and not rep.get("clean"):
+        problems.append("memory-report errors: "
+                        + ",".join(map(str, (rep.get("errors") or [])[:3])))
+    elif rep.get("exists") is False:
+        problems.append("memory-report.json missing")
+    if rep.get("parse_error"):
+        problems.append(f"memory-report parse error: {rep['parse_error']}")
+    if tmr and not tmr.get("active"):
+        problems.append(f"chaba-render-memory.timer {tmr.get('state')}")
+    elif svc and svc.get("Result") not in (None, "success"):
+        problems.append(f"render-memory.service Result={svc.get('Result')}")
+    if problems:
+        signals.append(("medium", "memory-probe-structural",
+            "memory-access-probe structural: " + "; ".join(problems)
+            + f" ({res.get('date')})."))
+    ab = res.get("ablation") or {}
+    ca = res.get("canary") or {}
+    errs = []
+    if ab.get("error"):
+        errs.append(f"ablation: {str(ab['error'])[:160]}")
+    if ca.get("error"):
+        errs.append(f"canary: {str(ca['error'])[:160]}")
+    if errs:
+        signals.append(("medium", "memory-probe-error",
+            "memory-access-probe probe errors: " + " | ".join(errs)
+            + f" ({res.get('date')})."))
+    if not signals:
+        return 0
+    url = board_api.rstrip("/") + "/inbox"
+    sent = 0
+    for pri, label, text in signals:
+        body = json.dumps({"label": label, "text": text, "priority": pri,
+                           "tags": ["memory", "memory-access-probe"],
+                           "session": "memory-access-probe",
+                           "owner": "tony"}).encode()
+        req = urllib.request.Request(
+            url, data=body, headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                r.read()
+            sent += 1
+            print(f"inbox signal filed: {label} ({pri})")
+        except Exception as e:
+            print(f"inbox signal FAILED ({label}): {e}")
+    return sent
+
+
 def render_md(res: dict) -> str:
     s = res["structural"]
     ab = res.get("ablation") or {}
@@ -245,6 +332,13 @@ def main() -> int:
     ap.add_argument("--full", action="store_true",
                     help="whole golden set + canary top-5")
     ap.add_argument("--no-canary", action="store_true")
+    ap.add_argument("--emit-inbox", action="store_true",
+                    help="MEM-3888: POST anomaly signals to board-api "
+                         "/inbox (regressions, structural failures, "
+                         "probe errors). Silent on healthy runs.")
+    ap.add_argument("--board-api", default=os.environ.get(
+        "BOARD_API", "http://127.0.0.1:8787"),
+        help="board-api base URL for --emit-inbox")
     args = ap.parse_args()
 
     today = dt.date.today().isoformat()
@@ -294,6 +388,9 @@ def main() -> int:
                   "canary_pass": sorted(cur_pass),
                   "last_run": res["ran_at"]})
     STATE.write_text(json.dumps(state, indent=1, ensure_ascii=False))
+
+    if args.emit_inbox:
+        emit_inbox_signals(args.board_api, res)
 
     # console summary
     arms = ((res["ablation"].get("summary") or {}).get("arms") or {})
