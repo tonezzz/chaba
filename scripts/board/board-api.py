@@ -4511,14 +4511,34 @@ def do_create(body: dict, frm: str) -> dict:
                 and isinstance(envelope.get("mcp_allowlist"), list)
                 and "mcp_debug" in envelope["mcp_allowlist"]
             )
+            # S4 write door (KNB-3805): an artifact_write task_class is
+            # admitted only with a fully matching rollback-carrying
+            # artifact-write envelope at stage S4/S5, pool-pinned — the
+            # runner re-checks every field against the profile and the
+            # host's lane stage at claim + start, this door keeps
+            # malformed write contracts off the board.
+            s4_write = (
+                tc == "artifact_write"
+                and profile == "artifact-write"
+                and isinstance(envelope, dict)
+                and envelope.get("task_class") == tc
+                and envelope.get("profile") == profile
+                and str(envelope.get("stage") or "") in ("S4", "S5")
+                and dr.canon_host(envelope.get("target_host"))
+                    in dr.staged_lane_hosts()
+                and str((envelope.get("rollback") or {})
+                        .get("kind") or "") not in ("", "none")
+                and envelope.get("unattended") is True
+            )
             if (not isinstance(envelope, dict)
                     or envelope.get("task_class") != tc
                     or (tc not in ("read_only", "report")
-                        and not remote_diagnosis)):
+                        and not remote_diagnosis and not s4_write)):
                 raise ValueError(
                     "executor=opencode requires a read_only/report task_class "
-                    "matching lane_envelope or an S3 ops-remote-read "
-                    "diagnosis envelope")
+                    "matching lane_envelope, an S3 ops-remote-read "
+                    "diagnosis envelope, or an S4 artifact-write "
+                    "rollback-carrying envelope")
         elif tc and ex != "kk_mac_local":
             # A bare task_class (no executor pin) is the auto-route
             # hint (kk-mac-auto-lane-classifier + the claude

@@ -4896,10 +4896,28 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp,
                    and act_subj in ("", _host_key()))
                   if not remote_read else
                   bool(env_subj) and env_subj == act_subj)
+    # S4 widening (KNB-3805): when THIS host's lane has reached S4 the
+    # reversible-write window opens — the artifact-write profile and
+    # the artifact_write class join the admitted set. lane_gate.admit()
+    # re-decides stage/quota/rollback at claim-probe and run time; this
+    # gate only mirrors the class/profile window so a write envelope
+    # staged for an S4 host isn't refused by a compiled-for-S3 check.
+    # Hosts below S4 keep the read-only window verbatim — their
+    # claim-probe defers wrong_stage transiently, so a pool card
+    # pinned to an S4 host waits for it instead of failing here.
+    lane_stage = ""
+    try:
+        lane_stage = str((ocp.lane_gate.load_stage() or {})
+                         .get("current_stage") or "")
+    except Exception:
+        lane_stage = ""
+    s4_open = lane_stage in ("S4", "S5")
     classes = (("read_only", "report", "diagnosis") if remote_read
-               else ("read_only", "report"))
-    admitted = (S3_STAGED_PROFILES if not remote_read
-                else S3_REMOTE_READ_PROFILES)
+               else (("read_only", "report")
+                     + (("artifact_write",) if s4_open else ())))
+    admitted = ((S3_STAGED_PROFILES | ({"artifact-write"} if s4_open
+                                       else set()))
+                if not remote_read else S3_REMOTE_READ_PROFILES)
     prof_stages = prof.get("stages") or ["S3"]
     if (_host_key() not in _staged_lane_hosts()
             or env.get("stage") not in prof_stages
@@ -4917,7 +4935,10 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp,
                          + "/".join(sorted(_staged_lane_hosts()))
                          + " read-only reports "
                          "(" + "/".join(sorted(S3_STAGED_PROFILES)) + ")"
-                         " and ops-remote-read remote diagnoses with a "
+                         + (" plus S4 artifact-write reversible writes "
+                            "(this host's lane is " + lane_stage + ")"
+                            if s4_open else "")
+                         + " and ops-remote-read remote diagnoses with a "
                          "declared matching subject_host + mcp_debug "
                          "allowlist; non-remote mcp_allowlist entries "
                          "must stay within the profile's mcp.allowed")
