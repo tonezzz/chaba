@@ -22,12 +22,6 @@ ref: OPS-2641
 comms:
 - at: 2026-12-30 02:54
   from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 3.69 > 0.7)'
-- at: 2026-12-30 02:54
-  from: chaba
-  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-30 02:54
-  from: chaba
   text: 'tony-dell defers: host overloaded (5m load/core 0.78 > 0.7)'
 - at: 2026-12-30 02:55
   from: chaba
@@ -688,12 +682,18 @@ comms:
 - at: 2026-12-31 14:30
   from: devin
   text: 'put on hold — lanes-restructure: unqueue for fresh routing'
+- at: 2026-12-31 14:30
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=antigravity
+- at: 2026-12-31 14:30
+  from: devin
+  text: queued for processing
 spec_verified: '2026-12-29'
 ansible: 'na: script/query fix in repo'
 action:
   type: dispatch
-  status: idle
-  queued_at: 1798621539
+  status: queued
+  queued_at: 1798702217
   task_class: report_triage
   repo: chaba
   attempts: 1
@@ -703,6 +703,7 @@ action:
   last_failure: 'exit=1 evin-task-20261230-104203-found-during-dispatch-hygiene-.service: Failed with result ''exit-code''.
     | devin-task-20261230-104203-found-during-dispatch-hygiene-.service: Consumed 4.529s CPU time over 6.547s wall
     clock time, 249.1M memory peak.'
-  lane: free_lane
+  executor: antigravity
+  executor_source: queue
 claim:
   since: 2026-12-30 10:40
