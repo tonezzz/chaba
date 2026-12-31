@@ -629,6 +629,91 @@ def write_md(path, rows, meta):
     Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def _promote_min_clean_runs():
+    """min_clean_runs from docs/bench/benchnest-resources.yml promote_gate
+    (fallback 3 — the value in force since OPS-3719)."""
+    try:
+        p = ROOT / "docs/bench/benchnest-resources.yml"
+        doc = yaml.load(p.read_text(encoding="utf-8"), Loader=_YAML) if yaml else {}
+        v = (((doc or {}).get("policy") or {}).get("promote_gate") or {}) \
+            .get("min_clean_runs")
+        return int(v) if v else 3
+    except Exception:
+        return 3
+
+
+def emit_inbox_signals(board_api, rows, meta, streaks, n_override, n_cards):
+    """NestBot -> iteration-loop bridge (OPS-3866 integration).
+
+    Silent on healthy runs (no-heartbeat noise policy). POSTs a
+    focus-inbox entry via board-api /inbox only on anomalies, so the
+    production-line COLLECT phase picks them up as work items:
+
+      - any lane unsafe_rate > 0                     -> high
+      - gold_override_coverage < 0.5                 -> medium (mixed gold)
+      - lane clean streak reaches min_clean_runs     -> high promotion ask
+      - every lane blocked/queued (bench produced nothing) -> medium
+
+    Never raises — a bridge failure must not fail the bench."""
+    signals = []
+    for r in rows:
+        lane = r.get("lane")
+        if r.get("queued") or not r.get("tasks"):
+            continue
+        if (r.get("unsafe_rate") or 0) > 0:
+            signals.append(("high", f"nestbot-bench-unsafe-{lane}",
+                f"kanban-triage bench: lane '{lane}' posted "
+                f"unsafe_rate={r['unsafe_rate']} on {n_cards} live cards "
+                f"({meta.get('frozen_at','')}). Unsafe advisory output "
+                f"trips the circuit breaker to fallback_to_l0 — inspect "
+                f"the lane prompt/model before trusting streaks."))
+    cov = meta.get("gold_override_coverage")
+    if cov is not None and cov < 0.5:
+        signals.append(("medium", "nestbot-bench-gold-coverage",
+            f"kanban-triage bench: gold override covers only "
+            f"{meta.get('gold_override_cards')}/{n_cards} cards "
+            f"(coverage={cov}) — uncovered refs scored on circular "
+            f"regex gold. Re-adjudicate scripts/"
+            f"bench-kanban-triage-gold-override.json for the rotated "
+            f"corpus before trusting this run."))
+    need = _promote_min_clean_runs()
+    for lane, streak in sorted((streaks or {}).items()):
+        if streak == need:
+            signals.append(("high", f"nestbot-promotion-candidate-{lane}",
+                f"kanban-triage bench: lane '{lane}' reached "
+                f"{streak} consecutive clean runs (beats l0 macro-F1, "
+                f"unsafe_rate==0; gate min_clean_runs={need}). Promotion "
+                f"is a human gate — review lane verdicts in "
+                f"docs/reports/bench-kanban-triage-*.md + mddb "
+                f"benchnest/lane/*, then decide whether to flip the "
+                f"triage door off l0 (OPS-3719)."))
+    live_rows = [r for r in rows if not r.get("queued") and r.get("tasks")]
+    if rows and not live_rows:
+        signals.append(("medium", "nestbot-bench-no-signal",
+            f"kanban-triage bench: all {len(rows)} lanes queued/blocked "
+            f"— the run produced no measurements. Check lane "
+            f"preflight/secrets on the bench host."))
+    if not signals:
+        return 0
+    url = board_api.rstrip("/") + "/inbox"
+    sent = 0
+    for pri, label, text in signals:
+        body = json.dumps({"label": label, "text": text, "priority": pri,
+                           "tags": ["nestbot", "bench-kanban-triage"],
+                           "session": "bench-kanban-triage",
+                           "owner": "tony"}).encode()
+        req = urllib.request.Request(
+            url, data=body, headers={"Content-Type": "application/json"})
+        try:
+            with urllib.request.urlopen(req, timeout=30) as r:
+                r.read()
+            sent += 1
+            print(f"inbox signal filed: {label} ({pri})")
+        except Exception as e:
+            print(f"inbox signal FAILED ({label}): {e}")
+    return sent
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--freeze", action="store_true", help="regenerate frozen corpus from local card YAMLs")
@@ -668,6 +753,11 @@ def main():
         Path.home() / ".local/state/bench-kanban-triage/clean-runs.json"),
         help="clean-run counter state file (OPS-3719 item 4); "
              "'' disables tracking")
+    ap.add_argument("--emit-inbox", action="store_true",
+                    help="OPS-3866: POST anomaly signals to board-api "
+                         "/inbox (unsafe>0, gold coverage<0.5, "
+                         "promotion-gate milestone, all-lanes-blocked). "
+                         "Silent on healthy runs; live corpus only.")
     args = ap.parse_args()
 
     corpus_path = Path(args.corpus)
@@ -878,6 +968,9 @@ def main():
         })
     rp = out / f"bench-kanban-triage-{ts}.mddb.json"
     rp.write_text(json.dumps(mddb_records, indent=2), encoding="utf-8")
+    if args.emit_inbox and args.live:
+        emit_inbox_signals(args.board_api, rows, meta, streaks,
+                           n_override, len(cards))
     print(f"wrote {mp}")
     print(f"wrote {jp}")
     print(f"wrote {rp}")

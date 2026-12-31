@@ -55,6 +55,12 @@ lines:
       - kk_mac_local         # bounded read-only ollama on KKs-Mac-Studio
       - nlm_batch            # NotebookLM Pro quota
       - hermes               # bounded lesson-polish runner, shadow-only
+      - nestbot-eval         # kanban-triage bench lanes + taxonomy/gold
+                            #   iteration (OPS-3719/OPS-3866): l0
+                            #   deterministic baseline, flash-lite via
+                            #   LiteLLM, ollama/colab packs; emits
+                            #   focus-inbox anomalies via --emit-inbox,
+                            #   promotion stays a human gate
       - manual               # Tony's hands — never auto-claimed
     resources:
       host_capacity: docs/ssot/infrastructure/ssot.host-capacity.yml + live probes (load/mem/gpu/failed-units)
@@ -63,7 +69,10 @@ lines:
       rate_limits: "devin-lane-rate-limit-governance holds + provider cooldowns"
     cost_classes:
       zero: [deterministic, codemod, free-opencode, kk_mac_local, nlm_batch]
-      metered: [paid_frontier, devin, claude, antigravity]
+      metered: [paid_frontier, devin, claude, antigravity, nestbot-eval]
+      # nestbot-eval is mixed-cost: l0/deterministic legs are $0, LLM
+      # lanes (flash-lite LiteLLM, ollama, colab) are metered-light —
+      # classed metered so DECIDE budgets it with spend, not free pool
     gates: "declared executor pins fail closed; lane envelopes stage at queue; claim-time lane_gate.admit probe per host"
 
   infra-actuation:
