@@ -1,0 +1,198 @@
+title: Production Line Complex — kanban iteration control model
+subtitle: >-
+  Control-plane taxonomy for the kanban iteration loop (card
+  kanban-iteration-control, OPS-3866; Tony directive 2026-12-31).
+  Inputs (ideas, queries, info, requests, jobs) enter the complex;
+  each production line — and each nested sub-line — activates to
+  process work according to resource availability and input urgency.
+  This file declares the complex's structure, the iteration contract,
+  and where every signal/state lives. It REFERENCES the detail
+  registries (devnest-lanes, host-capacity, ansible catalog, jobs)
+  rather than duplicating them.
+icon: "\ud83c\udfde\ufe0f"
+version: 1
+updated: 2026-12-31
+
+# ---------------------------------------------------------------- intake
+# Raw material entrances — everything that can become work. The
+# iteration's COLLECT phase reads all of these each cycle.
+intake:
+  - id: card-create
+    surface: "board-api POST /card (idc03:10000) — structured cards with spec/action"
+  - id: focus-inbox
+    surface: "board-api POST /inbox + docs/ssot/focus-inbox/*.yml — loose asks, job-fail alerts, report-watch"
+  - id: card-asks
+    surface: "card requests:/ask: blocks + POST /respond answers — decisions waiting on Tony or agents"
+  - id: voice-triage
+    surface: "Ada voice/card triage -> board-api cards (ada-triage-flow)"
+  - id: report-requests
+    surface: "report-request tagged cards + report-ledger (docs/ssot/generated/report-ledger.yml)"
+  - id: scheduled-producers
+    surface: >-
+      timers that emit work: ansible audit playbooks (drift/finding
+      cards), job-auto-health-* (job failures -> cards), timer-alert-*,
+      report-watch, bench/monitor producers, merge-sweep outcomes
+
+# ------------------------------------------------------------- the complex
+# Top-level lines. Each line declares its sub-line registry, the
+# resources it consumes, its cost class, and its gates. Sub-lines are
+# the unit the DECIDE phase matches work items against.
+lines:
+
+  agent-work:
+    label: Agent work plane — model/script lanes that produce card work
+    registry: docs/ssot/infrastructure/ssot.devnest-lanes.yml#lanes
+    plane: work
+    sub_lines:
+      - deterministic        # $0 scripts, no LLM — host assessment/reports
+      - codemod              # $0 pattern-lib transforms
+      - jev-routing          # decision plane (classify/gates) — never emits work
+      - free-opencode        # S3 staged pool, ~$0 flash-lite/Zen-free
+      - paid_frontier        # metered frontier models via devin/opencode executor
+      - devin                # default heavy lane — multi-step, remote, ambiguous
+      - claude               # claude-dispatch, billing-held until credits
+      - antigravity          # agy-dispatch headless gemini
+      - kk_mac_local         # bounded read-only ollama on KKs-Mac-Studio
+      - nlm_batch            # NotebookLM Pro quota
+      - hermes               # bounded lesson-polish runner, shadow-only
+      - manual               # Tony's hands — never auto-claimed
+    resources:
+      host_capacity: docs/ssot/infrastructure/ssot.host-capacity.yml + live probes (load/mem/gpu/failed-units)
+      lane_gates: "env gates per lane — OPENCODE_LANES/CLAUDE_LANES/AGY_LANES/HERMES_LANES/KK_MAC_LANES/NLM_LANES/JEV_LANE (ssot.devnest-lanes.yml routing.env_gates)"
+      lane_caps: "per-host runner local caps + devin-lane semaphore (cap/effective_cap/inflight) + fleet daily budget (OPS-3336)"
+      rate_limits: "devin-lane-rate-limit-governance holds + provider cooldowns"
+    cost_classes:
+      zero: [deterministic, codemod, free-opencode, kk_mac_local, nlm_batch]
+      metered: [paid_frontier, devin, claude, antigravity]
+    gates: "declared executor pins fail closed; lane envelopes stage at queue; claim-time lane_gate.admit probe per host"
+
+  infra-actuation:
+    label: Ansible line — playbooks are the machines; the loop decides what runs where
+    registry: "live scan — GET /ansible/catalog on board-api (170+ playbooks, no SSOT duplication)"
+    plane: work
+    sub_lines:
+      - "audit playbooks: audit-fleet-services, audit-edge-upstreams, board-invariants, config-drift, timer-health-converge, deploy-map-audit — COLLECT producers (emit finding cards)"
+      - "converge/fix playbooks: fleet-converge, repo-sync-recover, runner-lane, memory-prepare — ACTIVATE targets for drift/finding cards"
+      - "job playbooks: ssot.jobs.yml dispatch=ansible entries (mddb-ops-maintenance etc.) — scheduled machines"
+    resources:
+      controller: "tony-dell is canonical ansible controller (system ansible-core + vaulted become + ssh); idc03 has no ansible"
+      runner: "scripts/ansible-run.sh — CHECK default read-only, APPLY gated by -e apply + card_id (ansible ledger)"
+    cost_classes: {zero: all}   # fleet electricity only
+    gates: "gated-apply contract + card_id traceability + --check/--limit/--diff discipline (ansible-first skill)"
+
+  decision:
+    label: Decision plane — routes and gates, never produces work product
+    registry: docs/ssot/infrastructure/ssot.devnest-lanes.yml#jev-routing
+    plane: decision
+    sub_lines: [classify_lane, jevos /v1/systemone, jev-student Noul, noul-gate]
+    resources: {host: "jevos idc03:8017 primary / idc02:8777 standby; jev-student omen:8778"}
+    cost_classes: {near_zero: all}
+    gates: "conf < JEV_LANE_MIN_CONF -> safe fallback; never a work producer"
+
+  intake-services:
+    label: Intake services — the loading dock machinery (sweeps, watchers, digest producers)
+    registry: docs/ssot/infrastructure/ssot.jobs.yml + scripts/board/*-sweep.py
+    plane: support
+    sub_lines:
+      - "sweeps: answer-sweep, request-sweep, focus-inbox-sweep, lane-reclass-sweep, lab-review-sweep"
+      - "hygiene: board-janitor, merge-sweep, dispatch-wt-sweep, card-column-guard, board-invariants"
+      - "monitors: job-auto-health-*, timer-alert-*, report-watch, fleet-status, close-assessments"
+    resources: {host: "mostly idc03 served checkout + per-host timers"}
+    cost_classes: {zero: all}
+    gates: "field-ownership rule — producers may not write column/action/requests/comms on cards they don't own"
+
+  manual:
+    label: Tony's hands — terminal lane for spend/accounts/hardware/physical
+    registry: docs/ssot/infrastructure/ssot.devnest-lanes.yml#manual
+    plane: work
+    sub_lines: [operator]
+    resources: {host: tony}
+    cost_classes: {n/a: all}
+    gates: "never auto-claimed; card requests with options are the ask surface"
+
+# ------------------------------------------------------------- iteration
+# The control cycle. Each ACTIVATE output becomes next cycle's COLLECT
+# input — that closure is what makes it a line complex rather than
+# independent timers.
+iteration:
+  cycle: [collect, catalog, decide, activate, ledger]
+  phases:
+    collect:
+      reads:
+        - "board state — GET /cards (columns, action.status, attempts, lane_envelope, comms tails)"
+        - "fleet vitals — fleet-status.json / host-loads sampler (load/mem/disk/gpu/failed units per host)"
+        - "lane gates — devin-lane semaphore, rate-limit holds, lane stage per host"
+        - "job ledgers — docs/ssot/jobs/** outcomes, job-auto-health findings, emit_run results"
+        - "error streams — focus-inbox job-fail/crash entries, card comms failures, journal units"
+        - "pending asks — card requests/ask blocks, unanswered options"
+      note: "all sources read in ONE pass — today each timer sees only its slice"
+    catalog:
+      produces: "normalized work-item catalog — deduped across sources"
+      item_kinds: [dispatchable-card, finding-card, error-signal, unanswered-ask, stale-claim, merge-pending]
+      dedup: "by card id + finding fingerprint; cross-source duplicates collapse to one item"
+    decide:
+      scoring: "urgency x resource-fit x cost — see urgency: below"
+      output: "ordered activation plan: {item, line, sub_line, host, executor, reason}"
+    activate:
+      verbs:
+        - "board-api /action queue|hold|retry|close with host/executor pins"
+        - "lane_envelope staging via dispatch_repos.lane_envelope_plan"
+        - "ansible-run.sh playbook triggers (CHECK first, APPLY only with card_id)"
+        - "/respond answers for asks the catalog can resolve"
+        - "follow-up card filing for uncatalogued errors"
+      invariant: "every activation is ledgered BEFORE it runs — no silent dispatch"
+    ledger:
+      writes: "iteration record — decisions, activations, outcomes-pending"
+      feeds: "next cycle's collect (results land as verified/failed/review + comms)"
+      proposed_home: "~/.local/state/dispatch-iteration/ + docs/ssot/generated/iteration-log.yml"
+
+urgency:
+  inputs:
+    - "card priority (high/medium/low)"
+    - "age in queue/backlog + column SLA"
+    - "blocking: spec-gap parents, dependency notes, 'queue after X' comms"
+    - "failure count: attempts, consecutive job failures, retry storms"
+    - "external deadlines: time-gated cards (e.g. bank-momfit fwd21)"
+  resource_fit:
+    - "task_class -> admitted lines (lane_envelope_plan classes, profile task_classes)"
+    - "host capacity: load/core, mem%, failed units, GPU presence"
+    - "lane availability: env gates on, stage ceiling, semaphore slots, rate-limit holds"
+    - "cost budget: metered lanes need quota headroom (OR cap, devin daily cap)"
+
+# ------------------------------------------------- existing machinery map
+# What already plays each phase today — the unified loop wraps or
+# replaces these, it does not start from zero.
+existing_iteration_machinery:
+  collect:
+    - "fleet-status.py + host-loads sampler (fleet-status.json)"
+    - "job ledgers via ssot.jobs.yml emit_run + job-auto-health cards"
+    - "gate-history.jsonl (ansible-gate A1/A2 per board-invariants run)"
+    - "close-assessments.json (review-column scoring)"
+  catalog:
+    - "board-api /cards + /card projected reads"
+    - "program-catalog / job-run-index cards (OPS-3830/3832 — in flight)"
+    - "report-ledger.yml generated index"
+  decide:
+    - "dispatch_repos.classify_lane (keyword + jevos) at queue/claim"
+    - "lane_envelope_plan staging gates (task_class, mutating-intent, class_map)"
+    - "auto_dispatch_batch.py — 15min gated top-up (idc03), the closest existing iteration"
+    - "devin-lane semaphore + rate-limit governance"
+  activate:
+    - "kanban-dispatch.py + runner-agent.py claim loops (per-host)"
+    - "ansible-run.sh playbook actuator"
+    - "answer-sweep/request-sweep for asks"
+  ledger:
+    - "card comms (the audit trail every verb writes)"
+    - "merge-sweep + verify-closeout outcomes"
+    - "auto-dispatch ledger.json + waves.log"
+    - "ansible-ledger board_notify on gated applies"
+
+# ------------------------------------------------------------- known gaps
+# What the unified iteration adds over today's fragmented timers.
+gaps:
+  - "single-pass visibility: each timer sees only its slice; errors discovered by job X are invisible to dispatcher Y until next card cycle"
+  - "urgency-aware ordering: today is FIFO + binary gates; no priority/age/blocking/cost trade-off"
+  - "cross-source dedup: same finding can arrive as audit card + job-fail inbox + timer-alert — three items, one problem"
+  - "decision->outcome linkage: activations are ledgered per-tool but no iteration record ties a dispatch decision to its verified result"
+  - "ansible line integration: playbooks are triggered ad-hoc/by schedule, not chosen by the same decide pass that routes card work"
+  - "auto_dispatch_batch.py is the seed: it already does gated top-up + durable ledger — the iteration loop generalizes it to all work kinds"
