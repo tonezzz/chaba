@@ -1,0 +1,276 @@
+id: fleet-status-data-quality
+title: 'Fleet status data quality: mcp-health stale checks + Postgres false-FAIL + backup freshness + idc01 inventory
+  drift'
+column: done
+updated: 2027-01-01 04:24
+brief: '2026-12-18 assessment findings: get_health_status served checks stamped 2026-11-15 as current; Postgres
+  check FAILs while chaba-postgres-16 container is healthy (config drift after podman move); chaba-backup failed
+  02:14 and surfaced ~6h later; idc01 retired in SSOT but still counted unreachable in audits.'
+priority: low
+tags:
+- infra
+- monitoring
+- data-quality
+spec: 'Four small fixes from the 2026-12-18 status assessment:
+
+
+  D. mcp-health freshness: get_health_status/check_health must stamp last_checked and mark results stale >24h as
+  ''unknown'' rather than pass/fail; live check_health already re-probes, get_health_status should not imply freshness
+  it doesn''t have.
+
+
+  E. Postgres check config: ssot.health.yml Postgres entry FAILs (2141ms) while podman container chaba-postgres-16
+  is healthy on 127.0.0.1:5432 — repoint the check at the container/podman path or correct DSN.
+
+
+  F. Backup freshness in fleet-status digest: ''last success Xh ago'' per backup job (chaba-backup on omen, mddb-backups,
+  restic-offsite); >26h = finding. chaba-backup.service + chaba-backup-monitor.service on tony-omen are failed units
+  needing repair/reset.
+
+
+  G. idc01 inventory: SSOT says retired (node 2026-10-07, ada stack 2026-11-14) but audits/monitors still count
+  it ''unreachable'' alongside sleeping portables, and chaba memory host-inventory still describes it as warm-DR.
+  Stamp status:retired in ssot.idc01.yml consumers or drop from audit host lists; refresh memory render.
+
+
+  Done when: health status cannot present month-old results as current, Postgres check reflects reality, digest
+  shows backup freshness, and idc01 stops generating unreachable-audit noise.'
+ref: SYS-0004
+comms:
+- at: 2026-12-18 08:40
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-19 20:01
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
+    tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
+    (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-24 22:15
+  from: devin
+  text: 'card stamped: ansible=na: predates OPS-3150 gate — triaged on next touch by devin: OPS-3150 ansible-first
+    backfill (strict-flip)'
+- at: 2026-12-29 09:29
+  from: devin
+  text: 'Triage (2026-12-29): needs-spec/triage — 4 issues from 2026-12-18 (mcp-health stale stamps, Postgres false-FAIL
+    config drift, backup freshness, idc01 inventory drift). spec_verified 2026-12-19 but idc01 is retired; some
+    items may be stale/fixed. Next: re-verify each sub-issue against current state and split into actionable cards.'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-29 20:53
+  from: chaba
+  text: queued for processing
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): chaba-phone-in-app-diagnostics-screen-ws-1b2-spec-gap-f7c265
+    (host:tony-omen); chaba-phone-in-app-diagnostics-screen-ws-1b2266-spec-gap (host:tony-omen); conformance-lib-bench-ungated-staging
+    (host:tony-omen); fleet-chronic-job-failures-triage (host:tony-omen) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.32 > 0.7)'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.90 > 0.7)'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:56
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 21:02
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.74 > 1.6)'
+- at: 2026-12-29 21:26
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-29 21:40
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-29 21:42
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.07 > 0.8)'
+- at: 2026-12-29 22:12
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 22:13
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 23:22
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-29 23:43
+  from: con01
+  text: claimed
+- at: 2026-12-29 23:43
+  from: chaba
+  text: claude auto-route not servable on this host — falling back to devin
+- at: 2026-12-29 23:45
+  from: chaba
+  text: started devin-task-20261229-234443-four-small-fixes-from-the-2026 on con01 (dispatch executor=claude)
+- at: 2026-12-29 23:45
+  from: chaba
+  text: 'primer injected 8 lesson(s): [config-drift-audit] [config-drift-audit] drift reappeared — card reopened.
+    con0; [config-drift-audit] [config-drift-audit 2026-12-04 06:47] drift signature chang; [fleet-chronic-job-failures-triage]
+    Tier 2 pass 2026-12-23: live failed units ar; "render-jobs-catalog.py must be re-run after ANY ssot.jobs.yml
+    edit — jobs-rende; ssot.jobs.yml has manifest/generated drift on idc02/idc03/tony_omen (memory-reca; [config-drift-audit]
+    [config-drift-audit] drift reappeared — '
+- at: 2026-12-29 23:46
+  from: devin
+  text: dispatch picked up 4 small fixes (mcp-health freshness, Postgres check config, backup freshness digest,
+    idc01 retired status). exploring code paths now.
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'merge-sweep: devin-task-20261229-234443-four-small-fixes-from-the-2026 no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: unit ExecMainStatus=0 Result=success; retry hint: land a deliverable, or post ''no-op:
+    <reason>'' to card comms when the session le (column -> backlog)'
+- at: 2026-12-29 23:48
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
+- at: 2026-12-29 23:50
+  from: con01
+  text: claimed
+- at: 2026-12-29 23:50
+  from: chaba
+  text: claude auto-route not servable on this host — falling back to devin
+- at: 2026-12-29 23:52
+  from: chaba
+  text: started devin-task-20261229-235222-four-small-fixes-from-the-2026 on con01 (dispatch executor=claude)
+- at: 2026-12-29 23:52
+  from: chaba
+  text: 'primer injected 8 lesson(s): [config-drift-audit] [config-drift-audit] drift reappeared — card reopened.
+    con0; [config-drift-audit] [config-drift-audit 2026-12-04 06:47] drift signature chang; [fleet-chronic-job-failures-triage]
+    Tier 2 pass 2026-12-23: live failed units ar; "render-jobs-catalog.py must be re-run after ANY ssot.jobs.yml
+    edit — jobs-rende; ssot.jobs.yml has manifest/generated drift on idc02/idc03/tony_omen (memory-reca; [config-drift-audit]
+    [config-drift-audit] drift reappeared — '
+- at: 2026-12-30 00:18
+  from: devin
+  text: 'progress: D+E+F code changes in. mcp-health server.js now stamps last_checked on check_health results,
+    flips stored rows >24h to unknown/stale in get_health_status/analyze_dependencies/get_troubleshooting_info,
+    honors disabled in quick_health/batch_check. Postgres health entry repointed container->systemd chaba-postgres.service@idc03
+    in both health ymls. fleet-status.py gained a backups section (board-api /backup-heartbeat via backup-freshness-watch
+    evaluator + chaba-backup state on omen). Worki'
+- at: 2026-12-30 00:28
+  from: devin
+  text: 'DONE — all four fixes landed on dispatch branch (commits 488c19be7c4 + ff1dd7b223f, worktree only, not
+    pushed). D: mcp-health stored rows >24h now report unknown/stale in get_health_status/analyze_dependencies/get_troubleshooting_info;
+    check_health stamps last_checked; disabled honored everywhere. E: postgres health repointed to systemd chaba-postgres.service@idc03
+    — verified active/running live. F: fleet-status digest has a backups section (board-api heartbeat via shared
+    backup-freshness-watch '
+- at: 2026-12-30 00:40
+  from: devin
+  text: 'DONE (attempt 2, commits fc9a094 + dff92f4 on dispatch branch). D: mcp-health read paths now mark >24h
+    stored verdicts unknown (last_status/stale/age_hours preserved) across get_health_status/summary/analyze_dependencies/troubleshooting.
+    E: postgres repointed idc03->tony_dell (app-facing primary) + re-enabled — remote container checks proven (iCloud
+    MCP@mn01); new postgres-idc03 entry covers the health_checks DB instance; both containers verified Up(healthy).
+    F: fleet-status.py backups section l'
+- at: 2026-12-30 00:46
+  from: chaba
+  text: 'merge-sweep: merged 4bf00649 (dispatch/20261229-235222-four-small-fixes-from-the-2026 from con01) -> origin/master
+    but verified withheld — work present (outcome doc dispatch-outcome-20261229-235222-four-small-fixes-from-the-2026.md)
+    but the unit exit is unverifiable (no exit record)'
+- at: 2026-12-30 00:46
+  from: local
+  text: 'pub alert: card unverified: fleet-status-data-quality on idc03 — verified withheld — work present (outcome
+    doc dispatch-outcome-20261229-235222-four-small-fixes-from-the-2026.md) but th — verified withheld — work present
+    (outcome doc dispatch-outcome-20261229-235222-four-small-fixes-from-the-2026.md) but the unit exit is unverifiable
+    (no exit rec [evt-b1d36ed2a3940729]'
+- at: 2026-12-30 00:57
+  from: con01
+  text: 'finished (ok): exit=0 /.local/share/devin-dispatch/tasks/20261229-235222-four-small-fixes-from-the-2026/transcript.json
+    | devin-task-20'
+- at: 2026-12-30 00:57
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-30 00:57
+  from: chaba
+  text: 'branch push failed: ssh: Could not resolve hostname github.com: Temporary failure in name resolution
+
+    fatal: Could not read from remote repository.
+
+
+    Please make sure you have the correct access rights
+
+    and the repository e'
+- at: 2026-12-30 00:57
+  from: chaba
+  text: 'push failed AND patch-relay failed: URLError: <urlopen error [Errno -3] Temporary failure in name resolution>
+    — rescue the branch by hand'
+- at: 2026-12-30 00:57
+  from: chaba
+  text: dispatch/20261229-235222-four-small-fixes-from-the-2026 already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-30 00:57
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-235222-four-small-fixes-from-the-2026,
+    branch dispatch/20261229-235222-four-small-fixes-from-the-2026'
+- at: 2026-12-30 01:00
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-30 22:26
+  from: chaba
+  text: 'dispatch-outcome-landing (OPS-2755): dispatch-wt-20261229-234443-four-small-fixes-from-the-2026 ended 22h
+    ago — committed 0 uncommitted outcome doc(s); pushed head carrying unpushed outcome commits; head ff1dd7b2 →
+    origin refs/heads/wip/dispatch/20261229-234443-four-small-fixes-from-the-2026. Outcome doc reachable on an origin
+    ref — merge-sweep/close-out can find it.'
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (2d in done, verified)
+spec_verified: '2026-12-19'
+ansible: 'na: predates OPS-3150 gate — triaged on next touch'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798562850
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-29 23:47
+    zero_commit: 2026-12-29 23:47
+    zero_commit_streak: 1
+    verify_hold: 2026-12-30 00:46
+  verified: true
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: unit ExecMainStatus=0 Result=success;
+    retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced
+    nothing'
+  runner: con01
+  task_id: 20261229-235222-four-small-fixes-from-the-2026
+  result: 'exit=0 /.local/share/devin-dispatch/tasks/20261229-235222-four-small-fixes-from-the-2026/transcript.json
+    | devin-task-20261229-235222-four-small-fixes-from-the-2026.service: Consumed 10min 53.055s CPU time, 877.4M
+    memory peak, 0B memory swap peak.'
+claim:
+  since: 2026-12-29 23:50
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-30 01:00
+  note: verified — evidence checks green, closing itself

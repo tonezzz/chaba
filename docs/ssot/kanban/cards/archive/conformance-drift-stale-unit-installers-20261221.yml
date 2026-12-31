@@ -1,0 +1,326 @@
+id: conformance-drift-stale-unit-installers-20261221
+title: 'Conformance drift: stale ansible unit installers vs ssot.jobs.yml rendered manifests'
+column: done
+updated: 2027-01-01 04:24
+tags:
+- conformance
+- ansible
+- drift
+spec: 'Conformance sweep 2026-12-21 (card conformance-sweep-20261221) found 3 ansible playbooks that diverge from
+  the ssot.jobs.yml render path or skip declare-verify symmetry. Verdicts: docs/reports/conformance/verdicts/ansible-playbooks-{idc03-publish-outbox-drain,immich-converge,install-runner-tools-converge}-yml.json
+
+
+  1. ansible/playbooks/idc03-publish-outbox-drain.yml — writes inline chaba-pub-outbox-drain.{timer,service} that
+  diverge from systemd/generated/idc03 rendered manifest (OnBootSec 2min vs 1min; missing ExecStopPost job-emit).
+  Re-running regresses the rendered unit. Fix: retire unit-file tasks (keep script install) or delete playbook —
+  ssot.jobs.yml + jobs-units-converge own the unit.
+
+  2. ansible/playbooks/install-runner-tools-converge.yml — installs ansible/systemd/runner-tools-converge.{service,timer}
+  which are stale vs all 7 rendered manifests (missing RandomizedDelaySec, job-emit ExecStopPost, TimeoutStartSec=900).
+  ssot.jobs.yml note says unit ownership moved to render path. Fix: reduce playbook to script-copy-only or retire;
+  sync/remove stale ansible/systemd copies; drop ignore_errors:true on enable; add apply gate.
+
+  3. ansible/playbooks/immich-converge.yml — immich-library.service, immich-import.service + immich-server.service.d
+  drop-in are installed but declared nowhere (not in ssot.jobs.yml, not in ssot.audit.hosts.yml expected_services)
+  — invisible to drift audits. Fix: add expected_services entries for con01 (or ssot.jobs.yml jobs), fix enable
+  task changed_when:true (always reports changed), consider *_approved + card_id gate.
+
+
+  Note: ssot.host-roles.yml does not declare con01/idc02/idc03/mn01 at all — separate rubric coverage gap worth
+  a look.'
+ref: OPS-2948
+comms:
+- at: 2026-12-21 21:36
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 21:36
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 21:36
+  from: chaba
+  text: 'spec-refs: 7 refs — 7 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''jobs-render-freshness-gate'' (review/idle shares generated, installed,
+    manifest, render, rendered, systemd)'
+- at: 2026-12-21 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''declare-emergency-watchdog-user-units-in-a3363d'' (backlog/idle
+    shares declare, expected, symmetry, systemd)'
+- at: 2026-12-21 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-jobs-stale-dupe-render'' (backlog/idle shares copy, manifest,
+    render)'
+- at: 2026-12-21 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares copy,
+    moved)'
+- at: 2026-12-21 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-task-reset-experiment'' (review/done shares remove,
+    task)'
+- at: 2026-12-21 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-find-a-non-foreground-keepal-8426bb'' (backlog/idle
+    shares ignore)'
+- at: 2026-12-21 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''efficient-queue-planning-standard'' (backlog/queued shares inline)'
+- at: 2026-12-21 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-sdb'' (review/done shares moved)'
+- at: 2026-12-22 12:32
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 7 refs, 7 ok, 0 stale, 0 missing
+
+    card conformance-drift-stale-unit-installers-20261221 (backlog, OPS-2948) — judge, then stamp spec_verified
+    via /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 7 refs, 7 ok, 0 stale, 0 missing
+
+    card conformance-drift-stale-unit-installers-20261221 (backlog, OPS-2948) — judge, then stamp spec_verified
+    via /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-24 22:15
+  from: devin
+  text: 'card stamped: ansible=na: predates OPS-3150 gate — triaged on next touch by devin: OPS-3150 ansible-first
+    backfill (strict-flip)'
+- at: 2026-12-24 22:15
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-28 06:33
+  from: chaba
+  text: 'spec-refs-verify 2026-12-28: 7 refs, 7 ok, 0 stale, 0 missing
+
+    card conformance-drift-stale-unit-installers-20261221 (backlog, OPS-2948) — judge, then stamp spec_verified
+    via /card-set {set:{spec_verified:"2026-12-28"}}'
+- at: 2026-12-29 09:32
+  from: devin
+  text: 'Triage (2026-12-29): ready/needs-fix — 3 stale ansible unit installers diverge from ssot.jobs.yml/declare-verify
+    (idc03-publish-outbox-drain, immich-converge, install-runner-tools-converge). spec refs ok 2026-12-28 but spec_verified
+    missing. Next: align/remove stale installers per SSOT render path; verify with --check/diff.'
+- at: 2026-12-29 10:00
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-29 by devin: triage: stamp spec_verified (refs ok 2026-12-28)'
+- at: 2026-12-29 20:52
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-12-29 20:52
+  from: chaba
+  text: queued for processing
+- at: 2026-12-29 20:52
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers (host:idc03); ada-phantom-tool-failure-narration (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap
+    (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.32 > 0.7)'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.90 > 0.7)'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:55
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 21:02
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.74 > 1.6)'
+- at: 2026-12-29 21:26
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-29 21:40
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-29 21:42
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.07 > 0.8)'
+- at: 2026-12-29 22:12
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 22:13
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 22:14
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-29 23:21
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-29 23:48
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
+- at: 2026-12-30 02:07
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-30 02:12
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 02:53
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.39 > 0.7)'
+- at: 2026-12-30 02:53
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 02:53
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.82 > 0.7)'
+- at: 2026-12-30 02:54
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 02:56
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 03:05
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 03:40
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.51 > 1.5)'
+- at: 2026-12-30 03:43
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 13.16 > 0.8)'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:19
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:19
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:47
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~250s left)'
+- at: 2026-12-30 04:47
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~120s left)'
+- at: 2026-12-30 04:50
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 04:52
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 05:43
+  from: con01
+  text: claimed
+- at: 2026-12-30 05:44
+  from: devin
+  text: dispatch started on con01 worktree — reading verdicts + 3 playbooks, aligning installers to ssot.jobs.yml
+    render path
+- at: 2026-12-30 05:44
+  from: chaba
+  text: started devin-task-20261230-054355-conformance-sweep-2026-12-21-c on con01 (dispatch)
+- at: 2026-12-30 05:44
+  from: chaba
+  text: 'primer injected 8 lesson(s): ssot.jobs.yml has manifest/generated drift on idc02/idc03/tony_omen (memory-reca;
+    jobs-units-converge.yml (landed same day) auto-installs committed systemd/genera; "Job-card done-when needs
+    install evidence: ssot.jobs.yml/rendered-unit commits ; "On idc03 the ansible converge path is unavailable (controller=tony-dell,
+    no ans; "idc03/mn01/tony-omen have no ansible — their converge timer exits 0 SKIP and th; Declaring a job in
+    ssot.jobs.yml without running render-jobs.'
+- at: 2026-12-30 05:54
+  from: devin
+  text: 'done: all 3 drift verdicts fixed + re-recorded conformant (conformance-frontier, remote cv| posted). idc03-publish-outbox-drain
+    now script-copy-only (unit tasks deleted); install-runner-tools-converge script-copy-only + runner_tools_converge_apply/card_id
+    gate, stale ansible/systemd copies deleted; immich-converge COPY/ACTIVATE split (immich_converge_apply gate),
+    enable via systemd_service, immich-library/import/server declared in con01 expected_services. Verified: syntax-check
+    rc=0 x3, live --c'
+- at: 2026-12-30 06:00
+  from: chaba
+  text: 'merge-sweep: devin-task-20261230-054355-conformance-sweep-2026-12-21-c no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-30 06:01
+  from: chaba
+  text: 'merge-sweep: merged 92ea51b2 (dispatch/20261230-054355-conformance-sweep-2026-12-21-c from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261230-054355-conformance-sweep-2026-12-21-c.md)
+    — auto-closed'
+- at: 2026-12-30 06:01
+  from: local
+  text: 'pub milestone: card verified: conformance-drift-stale-unit-installers-20261221 on idc03 — merged 92ea51b2
+    (dispatch/20261230-054355-conformance-sweep-2026-12-21-c from con01) -> origin/master — verified — auto- — merged
+    92ea51b2 (dispatch/20261230-054355-conformance-sweep-2026-12-21-c from con01) -> origin/master — verified —
+    auto-closed [evt-5686322615b61f22]'
+- at: 2026-12-30 06:01
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261230-054355-conformance-sweep-2026-12-21-c,
+    branch dispatch/20261230-054355-conformance-sweep-2026-12-21-c on con01'
+- at: 2026-12-30 06:03
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-30 06:03
+  from: chaba
+  text: pushed dispatch/20261230-054355-conformance-sweep-2026-12-21-c to origin
+- at: 2026-12-30 06:03
+  from: chaba
+  text: dispatch/20261230-054355-conformance-sweep-2026-12-21-c already in origin/master (ancestor check after merge
+    failure)
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (1d in done, verified)
+ansible: 'na: predates OPS-3150 gate — triaged on next touch'
+spec_verified: '2026-12-29'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798552373
+  lane: codemod
+  lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261230-054355-conformance-sweep-2026-12-21-c
+  sweep:
+    stale_running: 2026-12-30 06:00
+  verified: true
+claim:
+  since: 2026-12-30 05:43
+auto_close:
+  by: merge-sweep
+  at: 2026-12-30 06:01
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261230-054355-conformance-sweep-2026-12-21-c.md

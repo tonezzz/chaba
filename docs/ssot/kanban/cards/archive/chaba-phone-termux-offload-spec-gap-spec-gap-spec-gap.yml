@@ -1,0 +1,706 @@
+id: chaba-phone-termux-offload-spec-gap-spec-gap-spec-gap
+title: 'chaba-phone-termux-offload-spec-gap-spec-gap: spec-gap remainder (1 item(s))'
+column: done
+updated: 2027-01-01 04:24
+brief: 'Auto-carded by merge-sweep: dispatch 20261229-070712-remainder-of-chaba-phone-termu covered only part of
+  chaba-phone-termux-offload-spec-gap-spec-gap''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of chaba-phone-termux-offload-spec-gap-spec-gap — spec_coverage gap declared by dispatch 20261229-070712-remainder-of-chaba-phone-termu
+  (outcome doc dispatch-outcome-20261229-070712-remainder-of-chaba-phone-termu.md).
+
+  Parent card: docs/ssot/kanban/cards/chaba-phone-termux-offload-spec-gap-spec-gap.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=3 root=chaba-phone-termux-offload-spec-gap-spec-gap sig=ac19163aa18f2c8e run=2
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - 4. phoneapp.py kanban UI :8000 -> native screens or WebView
+
+
+  --- parent spec (context) ---
+
+  REMAINDER of chaba-phone-termux-offload-spec-gap — spec_coverage gap declared by dispatch 20261225-044857-remainder-of-chaba-phone-termu
+  (outcome doc dispatch-outcome-20261225-044857-remainder-of-chaba-phone-termu.md).
+
+  Parent card: docs/ssot/kanban/cards/chaba-phone-termux-offload-spec-gap.yml — read its spec and comms for full
+  context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=2 root=chaba-phone-termux-offload sig=ac19163aa18f2c8e run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - 4. phoneapp.py kanban UI :8000 -> native screens or WebView
+
+
+  --- parent spec (context) ---
+
+  REMAINDER of chaba-phone-termux-offload — spec_coverage gap declared by dispatch 20261223-132529-goal-reduce-reliance-on-the-te
+  (outcome doc dispatch-outcome-20261223-132529-goal-reduce-reliance-on-the-te.md).
+
+  Parent card: docs/ssot/kanban/cards/chaba-phone-termux-offload.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=chaba-phone-termux-offload sig=476a2392459bdc67 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - 2. telemetry.py -> native: battery/wifi/sensors/GPS into heartbeat
+
+  - 3. dcim-sync-loop.sh -> native: MediaStore scan + upload to con01 immich-import or board-api relay
+
+  - 4. phoneapp.py kanban UI :8000 -> native screens or WebView
+
+
+  --- parent spec (context) ---
+
+  GOAL: reduce reliance on the Termux stack (doze/PowerGenius kills it; every revive currently needs adb or the
+  v3.11 watchdog injection). Migrate what the native app can do better into Chaba App (github.com/tonezzz/chaba-phone),
+  keeping Termux only for what genuinely needs it.
+
+
+  MIGRATION CANDIDATES (ranked by value/effort):
+
+  1. board-watch.py -> native: app already polls board-api for phone-cmd; add /board/attention polling -> Android
+  notifications. Trivial, kills a whole Termux service.
+
+  2. telemetry.py -> native: battery/wifi/sensors/GPS all available via Android APIs; app already has LocationTracker.
+  Merge into existing heartbeat.
+
+  3. dcim-sync-loop.sh -> native: MediaStore scan + direct upload to con01 immich-import (or board-api relay). Removes
+  the rsync-over-ssh dependency and the con01 key from the phone.
+
+  4. phoneapp.py kanban UI :8000 -> native screens or WebView. Medium effort.
+
+  5. nest-agent.py heartbeat/phone-cmd -> ALREADY native (PhoneCmdAgent v0.4.0). DONE.
+
+
+  STAYS IN TERMUX (no native path): sshd :8022 inbound shell, exec <cmd>, nmap scans, arbitrary scripts. Accept
+  this — Termux becomes the ''repair shell'' layer, not the primary service layer.
+
+
+  END STATE TARGET: Termux stack optional for daily operation; if it dies, only exec/nmap/sshd are lost — everything
+  user-facing keeps working via Chaba App.
+
+
+  VERIFY per item: kill the Termux service, confirm the native replacement covers the function, update MDDB chaba-phone/device-state
+  service manifest.
+
+
+  COORDINATION: read OPS-0061 comms + MDDB chaba-phone/device-state first; claim before hands-on. Sequence AFTER
+  chaba-app-v0-2 (doing) and persona-icon-menu land to avoid src collisions.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/kanban/cards/chaba-phone-termux-offload-spec-gap-spec-gap.yml
+  - docs/ssot/kanban/cards/chaba-phone-termux-offload-spec-gap.yml
+  - docs/ssot/kanban/cards/chaba-phone-termux-offload.yml
+  - host:con01
+  status: done
+  queued_at: 1798551537
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  attempts: 1
+  last_failure: 'exit=1 evin-task-20261229-142632-remainder-of-chaba-phone-termu.service: Failed with result ''exit-code''.
+    | devin-task-20261229-142632-remainder-of-chaba-phone-termu.service: Consumed 3.645s CPU time over 4.155s wall
+    clock time, 191.9M memory peak.'
+  sweep:
+    stale_running: 2026-12-29 11:22
+    verify_deferred: 2026-12-29 11:22
+    close_held: 2026-12-29 17:23
+    spec_cov_carded: chaba-phone-termux-offload-spec-gap-spec-gap
+  result: 'exit=0 25691229-165006-remainder-of-chaba-phone-termu/transcript.json | devin-task-25691229-165006-remainder-of-chaba-phone-termu.service:
+    Consumed 5min 3.138s CPU time over 19min 45.914s wall clock time, 1.2G memory peak, 538.3M memory swap peak.'
+  runner: tony-omen
+  verified: true
+comms:
+- at: 2026-12-29 07:38
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-29 07:38
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 07:38
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 07:38
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 07:38
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 07:38
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 07:38
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): opencode-lane-capacity-expansion-grow-ca-9b8d90 (host:con01)
+    — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 07:38
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-29 07:38
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-29 07:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-adb-ansible-connection-plugin'' (backlog/idle shares adb,
+    optional, powergeniu, shell)'
+- at: 2026-12-29 07:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-phone-vitals-lane'' (backlog/idle shares 8000, cover,
+    phoneapp, ssh, telemetry, wifi)'
+- at: 2026-12-29 07:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-offload-spec-gap-spec-gap'' (review/done shares
+    044857, 20261225, offload, termu, termux)'
+- at: 2026-12-29 07:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-gated-claim-human-check'' (backlog/idle shares
+    already, device, icon, menu, persona)'
+- at: 2026-12-29 07:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares android,
+    currently, ssh, termux)'
+- at: 2026-12-29 07:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares everything, stay, whole)'
+- at: 2026-12-29 07:38
+  from: chaba
+  text: auto-carded from chaba-phone-termux-offload-spec-gap-spec-gap's spec_coverage gap — dispatch 20261229-070712-remainder-of-chaba-phone-termu
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261229-070712-remainder-of-chaba-phone-termu.md)
+    carry the context
+- at: 2026-12-29 07:39
+  from: chaba
+  text: 'tony-omen defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 07:39
+  from: chaba
+  text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 07:39
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 5.88 > 0.7)'
+- at: 2026-12-29 07:39
+  from: chaba
+  text: 'con01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 07:39
+  from: chaba
+  text: 'tony-dell defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 07:39
+  from: chaba
+  text: 'mn01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 07:39
+  from: chaba
+  text: 'idc03 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 07:39
+  from: chaba
+  text: 'tony-macbook defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 07:48
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.60 > 1.5)'
+- at: 2026-12-29 08:07
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
+- at: 2026-12-29 08:11
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-29 08:24
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 09:21
+  from: devin
+  text: 'Triage (2026-12-29): blocked (dispatch queued, runner constraints) — spec-gap remainder (gen=3, OPS-3597)
+    queued; recent defers show host overloaded (tony-omen/tony-dell) and idc03 runner-agent drift. Next: resolve
+    runner drift/host load, then allow claim; avoid manual duplicate work.'
+- at: 2026-12-29 09:52
+  from: devin
+  text: 'card stamped: ansible=na: phone app/Termux code migration; no repeatable host configuration by devin: OPS-3150
+    ansible-first triage — matches parent OPS-3283'
+- at: 2026-12-29 09:52
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 09:53
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 09:53
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 09:53
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 09:55
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 09:59
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-29 by devin: triage: fill missing ansible/spec_verified metadata (unblock
+    gate/reduce schema noise)'
+- at: 2026-12-29 10:10
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 10:14
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 10:19
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 10:39
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-29 10:39
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 10:40
+  from: tony-omen
+  text: claimed
+- at: 2026-12-29 10:42
+  from: chaba
+  text: started devin-task-20261229-104216-remainder-of-chaba-phone-termu on tony-omen (dispatch executor=claude)
+- at: 2026-12-29 10:42
+  from: chaba
+  text: 'primer injected 8 lesson(s): Spec-gap remainder cards for deploy items go stale fast — the parent card''s
+    LATE; [chaba-phone-termux-offload-spec-gap-spec-gap] primer injected 8 lesson(s): "Spe; "Spec-gap remainder
+    cards can be fully covered by cards the parent dispatch alre; A spec item needing a human login/phone can never
+    close via dispatch — declare i; [chaba-phone-termux-offload-spec-gap-spec-gap] DONE-verification+patch (attempt
+    ; "A spec-gap remainder whose uncovered item is already carded+'
+- at: 2026-12-29 10:42
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261229-104216-remainder-of-chaba-phone-termu.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-29 10:42
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-29 11:12'
+- at: 2026-12-29 10:42
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.82 > 0.8)'
+- at: 2026-12-29 11:18
+  from: tony-omen
+  text: claimed
+- at: 2026-12-29 11:20
+  from: chaba
+  text: started devin-task-20261229-111957-remainder-of-chaba-phone-termu on tony-omen (dispatch executor=claude)
+- at: 2026-12-29 11:20
+  from: chaba
+  text: 'primer injected 8 lesson(s): Spec-gap remainder cards for deploy items go stale fast — the parent card''s
+    LATE; "A spec-gap remainder whose uncovered item is already verified+merged resolves a; [chaba-phone-termux-offload-spec-gap-spec-gap]
+    primer injected 8 lesson(s): "Spe; "Gen-N spec-gap cards go stale fast: this gen-2 card was auto-created from
+    attem; "Spec-gap remainder cards can be fully covered by cards the parent dispatch alre; A spec item needing
+    a human login/phone can never close via d'
+- at: 2026-12-29 11:22
+  from: chaba
+  text: 'merge-sweep: devin-task-20261229-111957-remainder-of-chaba-phone-termu no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-29 11:22
+  from: chaba
+  text: 'merge-sweep: dispatch/20261229-111957-remainder-of-chaba-phone-termu already in origin/master but verified
+    withheld — unit exited 137s ago, no delivered work visible yet — closeout push may still be in flight; re-evaluating
+    next pass'
+- at: 2026-12-29 11:24
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261229-111957-remainder-of-chaba-phone-termu.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-29 11:24
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-29 12:24'
+- at: 2026-12-29 14:25
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-29 14:25
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 14:25
+  from: tony-omen
+  text: claimed
+- at: 2026-12-29 14:26
+  from: chaba
+  text: started devin-task-20261229-142632-remainder-of-chaba-phone-termu on tony-omen (dispatch executor=claude)
+- at: 2026-12-29 14:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): Spec-gap remainder cards for deploy items go stale fast — the parent card''s
+    LATE; [chaba-phone-termux-offload-spec-gap-spec-gap-spec-gap] primer injected 8 lesson; [chaba-phone-termux-offload-spec-gap-spec-gap]
+    primer injected 8 lesson(s): Spec; "A spec-gap remainder whose uncovered item is already verified+merged resolves
+    a; [chaba-phone-termux-offload-spec-gap-spec-gap] primer injected 8 lesson(s): "Spe; "Gen-N spec-gap cards go
+    stale fast: this gen-2 card was auto'
+- at: 2026-12-29 14:27
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261229-142632-remainder-of-chaba-phone-termu.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-29 14:27
+  from: chaba
+  text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-29 14:27
+  from: chaba
+  text: 'tony-omen defers: retry cap: 3 consecutive failures on this host — held; a manual ↺ retry re-arms'
+- at: 2026-12-29 14:28
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.76 > 0.7)'
+- at: 2026-12-29 15:22
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.51 > 1.5)'
+- at: 2026-12-29 15:28
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-29 15:34
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-29 15:42
+  from: chaba
+  text: 'idc03 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 15:52
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.82 > 0.8)'
+- at: 2026-12-29 15:53
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 15:54
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 15:55
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 16:05
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 16:18
+  from: devin
+  text: 'Triage (2026-12-29): blocked/spec-gap-queued — Spec-gap remainder queued/deferred (capacity/gate). Next:
+    stamp metadata if missing and retry when cap/gate clears.'
+- at: 2026-12-29 16:20
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 16:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-29 16:49
+  from: tony-dell
+  text: claimed
+- at: 2026-12-29 16:49
+  from: chaba
+  text: claude auto-route not servable on this host — falling back to devin
+- at: 2026-12-29 16:50
+  from: chaba
+  text: started devin-task-25691229-165006-remainder-of-chaba-phone-termu on tony-dell (dispatch executor=claude)
+- at: 2026-12-29 16:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): Spec-gap remainder cards for deploy items go stale fast — the parent card''s
+    LATE; [chaba-phone-termux-offload-spec-gap-spec-gap-spec-gap] primer injected 8 lesson; [chaba-phone-termux-offload-spec-gap-spec-gap]
+    primer injected 8 lesson(s): Spec; [chaba-phone-adaptive-heartbeat-cadence-d-316910-spec-gap] primer injected
+    8 les; "A spec-gap remainder whose uncovered item is already verified+merged resolves a; [chaba-phone-termux-offload-spec-gap-spec-gap]
+    primer injecte'
+- at: 2026-12-29 16:58
+  from: devin
+  text: 'claiming hands-on landing per answered request ops-3127-item4-kanban-ui-off-termux-the-11f6eb (apply patch
+    on tony-dell chaba-phone -> build on omen -> adb install). Verified live: chaba-phone origin/main@8d22bc6 still
+    has NO board module (BoardScreen.kt absent, Modules.kt lacks board entry); phone runs vc118=8d22bc6 so no kanban
+    surface on device. Patch from dispatch 070712 git-am verified clean onto 8d22bc6 in scratch clone. Executing:
+    dispatch branch off origin/main in ~/CascadeProjects/chaba'
+- at: 2026-12-29 17:05
+  from: devin
+  text: 'raised request ops-3127-item4-board-module-is-now-lande-ee38b9: OPS-3127 item4 board module is now LANDED-as-branch
+    + COMPILED: chaba-phone branch dispatch/20261229-165006-board-webvie'
+- at: 2026-12-29 17:09
+  from: devin
+  text: 'DONE-as-far-as-dispatch-allows: executed Tony''s answered landing request. chaba-phone branch dispatch/20261229-165006-board-webview
+    @bdd7c5d off origin/main@8d22bc6 created in tony-dell worktree ~/CascadeProjects/chaba-phone-board-wt-20261229
+    (git am of the 070712 patch, clean). omen: fetched via dell remote, worktree ~/chaba-phone-board-wt2, assembleDebug
+    BUILD SUCCESSFUL 3m24s -> vc119/0.9.119+bdd7c5db APK sha256 edaf5894...1563 (55.4MB). Kotlin-compile risk retired.
+    Install BLOCKED: phone off'
+- at: 2026-12-29 17:12
+  from: tony-dell
+  text: 'finished (ok): exit=0 25691229-165006-remainder-of-chaba-phone-termu/transcript.json | devin-task-25691229-165006-remainder-of-chaba-ph'
+- at: 2026-12-29 17:12
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-29 17:12
+  from: chaba
+  text: pushed dispatch/25691229-165006-remainder-of-chaba-phone-termu to origin
+- at: 2026-12-29 17:12
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-29 17:12
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 99.9s)
+- at: 2026-12-29 17:12
+  from: chaba
+  text: auto-merged e9a49162 (dispatch/25691229-165006-remainder-of-chaba-phone-termu) → origin/master
+- at: 2026-12-29 17:12
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691229-165006-remainder-of-chaba-phone-termu,
+    branch dispatch/25691229-165006-remainder-of-chaba-phone-termu'
+- at: 2026-12-29 17:23
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''ops-3127-item4-board-module-is''] block close)'
+- at: 2026-12-29 17:23
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; identical remainder already carded as chaba-phone-termux-offload-spec-gap-spec-gap
+    (1 item(s)) — not re-carded'
+- at: 2026-12-29 20:13
+  from: tony
+  text: 'answered ops-3127-item4-board-module-is-now-lande-ee38b9: Merge branch to chaba-phone main, then publish-apk.sh
+    on omen — phone self-updates via UpdateAgent when it wakes (no adb needed)'
+- at: 2026-12-29 20:13
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-29 20:38
+  from: tony
+  text: queued for processing
+- at: 2026-12-29 20:38
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-land-zombie-session-reaper-deploy (host:con01);
+    chaba-phone-termux-offload-spec-gap-spec-gap (docs/ssot/kanban/cards/chaba-phone-termux-offload-spec-gap.yml,
+    docs/ssot/kanban/cards/chaba-phone-termux-offload.yml, host:con01); opencode-lane-capacity-expansion-grow-ca-9b8-spec-gap-5cc157
+    (host:con01); opencode-lane-promote-con01-lane-stage-s-f4f0d3-spec-gap (host:con01) — auto-extracted hints,
+    verify before parallel dispatch'
+- at: 2026-12-29 20:39
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 20:39
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.42 > 0.7)'
+- at: 2026-12-29 20:39
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.74 > 0.7)'
+- at: 2026-12-29 20:39
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.10 > 1.6)'
+- at: 2026-12-29 20:39
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:42
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:42
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:42
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 21:26
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-29 21:40
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-29 21:53
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 5.75 > 0.8)'
+- at: 2026-12-29 21:54
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 21:56
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 22:12
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 22:13
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 22:14
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-29 22:36
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 23:21
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-29 23:48
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
+- at: 2026-12-30 02:07
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-30 02:12
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 02:39
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 02:40
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.61 > 0.7)'
+- at: 2026-12-30 02:40
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-30 03:05
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 03:40
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.51 > 1.5)'
+- at: 2026-12-30 03:54
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 5.14 > 0.8)'
+- at: 2026-12-30 03:54
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:19
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:19
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:47
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~251s left)'
+- at: 2026-12-30 04:47
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~121s left)'
+- at: 2026-12-30 04:50
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 04:51
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 04:52
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 06:18
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 4.51 > 1.6)'
+- at: 2026-12-30 06:23
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 06:31
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.87 > 0.75)'
+- at: 2026-12-30 07:34
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-30 08:19
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 08:40
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.28 > 0.7)'
+- at: 2026-12-30 09:01
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-30 09:12
+  from: tony-omen
+  text: claimed
+- at: 2026-12-30 09:17
+  from: chaba
+  text: 'merge-sweep: dispatch/25691229-165006-remainder-of-chaba-phone-termu already in origin/master — marked
+    verified (finish report exit=0; outcome doc dispatch-outcome-25691229-165006-remainder-of-chaba-phone-termu.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-25691229-165006-remainder-of-chaba-phone-termu.md
+    declares not-done/partial: "4. phoneapp.py kanban UI :8000 -> native screens or WebView")'
+- at: 2026-12-30 09:17
+  from: local
+  text: 'pub milestone: card verified: chaba-phone-termux-offload-spec-gap-spec-gap-spec-gap on idc03 — dispatch/25691229-165006-remainder-of-chaba-phone-termu
+    already in origin/master — verified — held in review (spec cover — dispatch/25691229-165006-remainder-of-chaba-phone-termu
+    already in origin/master — verified — held in review (spec coverage incomplete — dispatch-outcome-256912 [evt-29c933d16d83b29b]'
+- at: 2026-12-30 09:17
+  from: chaba
+  text: started devin-task-20261230-091724-remainder-of-chaba-phone-termu on tony-omen (dispatch executor=claude)
+- at: 2026-12-30 09:17
+  from: chaba
+  text: 'primer injected 8 lesson(s): Spec-gap remainder cards for deploy items go stale fast — the parent card''s
+    LATE; [chaba-phone-termux-offload-spec-gap-spec-gap-spec-gap] primer injected 8 lesson; [chaba-phone-termux-offload-spec-gap-spec-gap]
+    primer injected 8 lesson(s): Spec; [chaba-phone-adaptive-heartbeat-cadence-d-316910-spec-gap] primer injected
+    8 les; [vi-turnover-target-spec-gap] primer injected 8 lesson(s): "A spec-gap remainder; "A spec-gap remainder
+    whose uncovered item is already verifie'
+- at: 2026-12-30 09:28
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-30 09:58'
+- at: 2026-12-30 13:01
+  from: tony
+  text: closed by tony
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (1d in done, verified)
+ref: OPS-3597
+ansible: 'na: phone app/Termux code migration; no repeatable host configuration'
+spec_verified: '2026-12-29'
+claim:
+  since: 2026-12-30 09:12
+requests:
+- id: ops-3127-item4-board-module-is-now-lande-ee38b9
+  ask: 'OPS-3127 item4 board module is now LANDED-as-branch + COMPILED: chaba-phone branch dispatch/20261229-165006-board-webview
+    @bdd7c5d (off origin/main@8d22bc6, in tony-dell ~/CascadeProjects/chaba-phone worktree chaba-phone-board-wt-20261229;
+    also on omen as dell/dispatch/...). omen build BUILD SUCCESSFUL — vc119/0.9.119+bdd7c5db APK at omen:~/chaba-phone-board-wt2/app/build/outputs/apk/debug/app-debug.apk
+    (sha256 edaf5894...). Phone is OFF-NET right now (tailnet down, LAN+tailnet adb refused, phoneapp :8000 dead)
+    so adb install is impossible this session. How should it reach the device?'
+  status: answered
+  at: 2026-12-29 17:05
+  from: devin
+  options:
+  - Merge branch to chaba-phone main, then publish-apk.sh on omen — phone self-updates via UpdateAgent when it wakes
+    (no adb needed)
+  - adb install -r the vc119 APK via idc03 when phone is reachable; keep branch unmerged
+  - Leave unmerged for now — kanban stays Termux-dependent
+  suggested: Merge branch to chaba-phone main, then publish-apk.sh on omen — phone self-updates via UpdateAgent
+    when it wakes (no adb needed)
+  answer: Merge branch to chaba-phone main, then publish-apk.sh on omen — phone self-updates via UpdateAgent when
+    it wakes (no adb needed)
+review_kind: verify

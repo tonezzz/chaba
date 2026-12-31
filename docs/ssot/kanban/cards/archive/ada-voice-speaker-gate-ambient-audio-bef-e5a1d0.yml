@@ -1,0 +1,283 @@
+id: ada-voice-speaker-gate-ambient-audio-bef-e5a1d0
+title: 'ada-voice: speaker-gate ambient audio before Gemini turns (phantom-speech fix)'
+column: done
+updated: 2027-01-01 04:24
+priority: high
+tags:
+- ada-voice
+- speaker-id
+- vad
+- ux
+spec: 'Problem: Ada answers background audio (TV, other people, ambient Thai speech) as if it were a user turn.
+  Verified 2026-12-25 on ada-ha :8006 session 4be937c9e0 — continuous ''identify ambiguous'' events every ~2s while
+  assistant responses fired every 8-14s with tool calls (market_quote, plan_day, hotmail_mail) that looked user-initiated
+  but were Gemini VAD turns on non-user audio.
+
+
+  Current state (verified in code):
+
+  - pwa_server.py browser_to_provider ~L1748-1755: EVERY client PCM frame is forwarded to provider.send_audio()
+  unconditionally — the only client-side gate is phone webrtcvad (voiced-or-not), which TV/other speech passes.
+
+  - speaker_session.feed(pcm16) runs in parallel (~L1779) for identification only — its result NEVER gates what
+  Gemini hears. It already classifies media voices (is_media() used by stall-watchdog ~L2304) and ambiguous/low-confidence
+  speakers.
+
+  - Server-side turn suppression is impossible post-hoc: by the time input transcription arrives, Gemini already
+  generated audio.
+
+
+  Goal: ambient/non-user audio must not produce user turns. Two candidate designs — pick after reading code, or
+  implement the cheaper one:
+
+
+  A) PRE-GATE (preferred if latency acceptable): hold PCM in a short buffer; feed speaker_session first; forward
+  to Gemini only when (i) identification resolves to an enrolled/accepted speaker above threshold, (ii) a media
+  profile is NOT matched and identity is still unresolved after N ms (guest path — must not break unrecognized humans),
+  or (iii) a known-speaker session is already established and voice matches. Media-profile match => drop frames
+  entirely. Tune N (~800-1500ms) against first-word latency.
+
+
+  B) TURN-GATE (fallback): keep forwarding audio, but when a user turn completes, check speaker_session''s identification
+  for that turn window; if media/foreign-below-threshold, suppress the response audio before provider_to_browser
+  forwards it to the client and inject a silent correction note instead. Cheaper to implement, but wastes a billed
+  Gemini turn per phantom trigger and adds TTS latency to legit turns while ID catches up.
+
+
+  Hard requirements:
+
+  - Guests and unenrolled speakers must still work (voice or degrade gracefully) — a gate that only passes enrolled
+  voices breaks the guest lane.
+
+  - TTS-echo bleed already suppressed via prov_active/audio_draining (~L1762-1779) — do not regress it.
+
+  - Config flags: ADA_SPEAKER_GATE=off|shadow|enforce (shadow = log decisions only, first deploy).
+
+  - Metrics: log gate decisions (pass/drop/media/timeout) per session; surface a counter in /api/health or session
+  stats for verification.
+
+
+  Tests (tests/, provider-events/mock style): media-profile audio produces no forwarded frames in enforce mode;
+  unknown speaker passes after timeout; enrolled speaker passes immediately; shadow mode forwards everything and
+  logs. Deploy per repo AGENTS.md: tool-lint + pytest green, then deploy-ada.sh on idc03. Roll out shadow first,
+  watch a day, then enforce per-lane via env.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798186739
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261225-162146-problem-ada-answers-background
+  sweep:
+    stale_running: 2026-12-25 16:49
+    close_held: 2026-12-25 17:04
+    spec_cov_carded: ada-voice-speaker-gate-ambient-audio-bef-e5a1d0-spec-gap
+  verified: true
+comms:
+- at: 2026-12-25 15:19
+  from: chaba
+  text: classified as free_lane (kw:plan* conf 1.00)
+- at: 2026-12-25 15:19
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-25 15:19
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-25 15:19
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-25 15:19
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-25 15:19
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-25 15:19
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 15:19
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-25 15:19
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''no_confidence'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-25 15:19
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-25 15:19
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-25 15:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-porcupine-wake-word-decision'' (backlog/idle shares
+    server, vad, word)'
+- at: 2026-12-25 15:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-gate-threshold-tune'' (doing/idle shares fallback, threshold,
+    tune)'
+- at: 2026-12-25 15:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-vad-gate'' (backlog/idle shares vad, word)'
+- at: 2026-12-25 15:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares accepted, input)'
+- at: 2026-12-25 15:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-turnover-target'' (doing/idle shares bleed, turn)'
+- at: 2026-12-25 15:19
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-25, ansible=na: ada-voice python code change only, no host/service
+    config by devin: spec refs verified in pwa_server.py/speaker_id today; no ansible surface'
+- at: 2026-12-25 15:19
+  from: chaba
+  text: 'tony-dell defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-25 15:19
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-25 15:19
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-25 15:20
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.31 > 0.7)'
+- at: 2026-12-25 15:20
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.81 > 0.7)'
+- at: 2026-12-25 15:20
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-25 15:20
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-25 15:20
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 3.31 > 1.6)'
+- at: 2026-12-25 15:20
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-25 15:23
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.00 > 0.8)'
+- at: 2026-12-25 15:38
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-25 15:38
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.52 > 1.5)'
+- at: 2026-12-25 16:04
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-25 16:19
+  from: con01
+  text: claimed
+- at: 2026-12-25 16:22
+  from: chaba
+  text: started devin-task-20261225-162146-problem-ada-answers-background on con01 (dispatch executor=devin)
+- at: 2026-12-25 16:22
+  from: chaba
+  text: 'primer injected 8 lesson(s): [install-ada-voice-drop-29-ada-market-quo-b1ee0c] Pushed dddeebc to origin/main.;
+    [install-ada-voice-drop-29-ada-market-quo-b1ee0c] DONE — drop 29 deployed to pro; [chaba-phone-vad-gate] DONE
+    (code) — on-device VAD gate implemented in chaba-pho; [gemini-live-1008-flaps-on-chaba-phone-te-53041b] primer
+    injected 8 lesson(s): T; [install-ada-voice-drop-29-ada-market-quo-b1ee0c] primer injected 8 lesson(s): i; [jobrun-regress-ada-tg-webhook-watch-tony-omen]
+    primer inject'
+- at: 2026-12-25 16:23
+  from: devin
+  text: 'dispatch picked repo=chaba but code lives in ada-voice — following precedent: ada-voice worktree inside
+    dispatch worktree, dispatch/* branch pushed to ada-voice origin for merge-sweep. Reading pwa_server.py audio
+    path now.'
+- at: 2026-12-25 16:44
+  from: devin
+  text: 'implemented option A pre-gate: backend/speaker_gate.py (hold|pass|drop state machine off|shadow|enforce),
+    speaker_id on_chunk hook + 6-tuple identify_scored_ex exposing media scores, pwa_server send-path routing +
+    /api/health counters. 12 new gate tests + speaker suite green (127), tool-lint clean; full pytest running.'
+- at: 2026-12-25 16:46
+  from: devin
+  text: 'DONE (code). Option A pre-gate implemented in ada-voice-wt worktree, branch dispatch/20261225-162146-problem-ada-answers-background
+    (local only — remote publish is dispatch-guard blocked; merge-sweep/operator must land it, then run the repo
+    deploy script on idc03). speaker_gate.py hold|pass|drop + ADA_SPEAKER_GATE=off|shadow|enforce; speaker_id on_chunk
+    hook + identify_scored_ex exposes media scores on ambiguous chunks; /api/health speaker_gate counters. Verified:
+    12 new gate tests, 127 speaker '
+- at: 2026-12-25 16:49
+  from: chaba
+  text: 'merge-sweep: devin-task-20261225-162146-problem-ada-answers-background no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-25 16:50
+  from: chaba
+  text: 'merge-sweep: merged f0050425 (dispatch/20261225-162146-problem-ada-answers-background from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261225-162146-problem-ada-answers-background.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261225-162146-problem-ada-answers-background.md
+    declares not-done/partial: "Deploy per repo AGENTS.md: tool-lint + pytest green, deploy-", "Roll out shadow
+    first, watch a day, then enforce per-lane")'
+- at: 2026-12-25 16:50
+  from: local
+  text: 'pub milestone: card verified: ada-voice-speaker-gate-ambient-audio-bef-e5a1d0 on idc03 — merged f0050425
+    (dispatch/20261225-162146-problem-ada-answers-background from con01) -> origin/master — verified — held — merged
+    f0050425 (dispatch/20261225-162146-problem-ada-answers-background from con01) -> origin/master — verified —
+    held in review (spec coverage incomplete — di [evt-61fabaf9a85b25f8]'
+- at: 2026-12-25 16:50
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261225-162146-problem-ada-answers-background,
+    branch dispatch/20261225-162146-problem-ada-answers-background on con01'
+- at: 2026-12-25 16:56
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-25 16:56
+  from: chaba
+  text: pushed dispatch/20261225-162146-problem-ada-answers-background to origin
+- at: 2026-12-25 16:56
+  from: chaba
+  text: dispatch/20261225-162146-problem-ada-answers-background already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-25 17:04
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261225-162146-problem-ada-answers-background.md
+    declares not-done/partial: "Deploy per repo AGENTS.md: tool-lint + pytest green, deploy-", "Roll out shadow
+    first, watch a day, then enforce per-lane")'
+- at: 2026-12-25 17:04
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as ada-voice-speaker-gate-ambient-audio-bef-e5a1d0-spec-gap
+    (2 item(s): Deploy per repo AGENTS.md: tool-lint + pytest green, deploy-ada.sh on idc03; Roll out shadow first,
+    watch a day, then enforce per-lane)'
+- at: 2026-12-28 18:51
+  from: devin
+  text: 'merge+deploy done 2026-12-28: cherry-picked onto main (63c0da97 / 197ce764 — con01 branch fetched via ssh,
+    con01 cannot push), pushed origin/main, deploy-ada.sh gates green (2292 tests), fleet restarted. NOTE: ada-ha-ada
+    is NOT in deploy-ada.sh ADA_SERVICES default — restarted manually; still on old code in future deploys unless
+    added (known gap, see 2026-12-22-sec3081 deploy-verify doc). Speaker gate defaults ADA_SPEAKER_GATE=off — enable
+    shadow per-lane to observe before enforce.'
+- at: 2026-12-29 16:22
+  from: devin
+  text: 'Triage (2026-12-29): needs-triage/spec — No clear resolution evidence in recent comms. Next: confirm scope/owner,
+    verify current state, then execute or close with evidence.'
+- at: 2026-12-30 10:11
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261225-162146-problem-ada-answers-background — nothing to
+    verify'
+- at: 2026-12-30 10:11
+  from: tony
+  text: closed by tony
+- at: 2026-12-30 10:12
+  from: chaba
+  text: session mixed-tumble… hidden on con01
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (1d in done, verified)
+ref: ADA-3341
+spec_verified: '2026-12-25'
+ansible: 'na: ada-voice python code change only, no host/service config'
+claim:
+  since: 2026-12-25 16:19
+review_kind: verify

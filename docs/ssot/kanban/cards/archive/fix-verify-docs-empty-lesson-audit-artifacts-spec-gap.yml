@@ -1,0 +1,402 @@
+id: fix-verify-docs-empty-lesson-audit-artifacts-spec-gap
+title: 'fix-verify-docs-empty-lesson-audit-artifacts: spec-gap remainder (1 item(s))'
+column: done
+updated: 2027-01-01 04:24
+brief: 'Auto-carded by merge-sweep: dispatch 20261229-231921-follow-up-to-timer-alert-tony- covered only part of
+  fix-verify-docs-empty-lesson-audit-artifacts''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of fix-verify-docs-empty-lesson-audit-artifacts — spec_coverage gap declared by dispatch 20261229-231921-follow-up-to-timer-alert-tony-
+  (outcome doc dispatch-outcome-20261229-231921-follow-up-to-timer-alert-tony-.md).
+
+  Parent card: docs/ssot/kanban/cards/fix-verify-docs-empty-lesson-audit-artifacts.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=fix-verify-docs-empty-lesson-audit-artifacts sig=d5f3555e9b0f3904 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Verify: after merge + repo-sync, verify-docs.service on tony-omen exits 0 (auto_done_when job_green:verify-docs@tony_omen)
+
+
+  --- parent spec (context) ---
+
+  Follow-up to timer-alert-tony-omen-verify-docs (diagnosis: dispatch-outcome-20261229-212142-goal-investigate-the-failing-v.md).
+
+
+  verify-docs.service on tony-omen exits 1 every Sunday because scripts/verify-docs.sh finds two git-tracked 0-byte
+  files: docs/reports/lesson-audit/lesson-audit-2026-12-17.json and lesson-audit-2026-12-18.json (empty blob e69de29,
+  added by kanban-bot commit 87a91d59520 on 2026-12-18). They propagate to every checkout; next run Sun 2027-01-03
+  02:00 +07 will fail again.
+
+
+  Do:
+
+  1. git rm both files (generated artifacts; the 12-17/18 audit data is already lost — latest.json is current).
+
+  2. Harden scripts/lessons-audit.py: write dated+latest reports via temp file + os.replace() so a kill can never
+  leave a 0-byte artifact in the kanban-commit-swept docs/reports/lesson-audit/ dir.
+
+  3. Optionally exempt docs/reports/ generated artifacts from verify-docs.sh empty-file check, or make kanban-commit
+  generated sweep skip 0-byte files — pick one, note why in outcome.
+
+
+  Verify: after merge + repo-sync, run `systemctl --user start verify-docs.service` on tony-omen (or wait for Sunday)
+  — service_result=success, rc=0; auto_done_when job_green:verify-docs@tony_omen on the parent card tracks the timer
+  going green.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/reports
+  - docs/reports/lesson-audit
+  - docs/reports/lesson-audit/lesson-audit-2026-12-17.json
+  - docs/ssot/kanban/cards/fix-verify-docs-empty-lesson-audit-artifacts.yml
+  - host:tony-omen
+  - host:tony-omen-verify-docs
+  - scripts/lessons-audit.py
+  - scripts/verify-docs.sh
+  status: done
+  queued_at: 1798562794
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  attempts: 1
+  task_id: 20261230-140025-remainder-of-fix-verify-docs-e
+  result: 'exit=0 /share/devin-dispatch/tasks/20261230-140025-remainder-of-fix-verify-docs-e/transcript.json | devin-task-20261230-140025-remainder-of-fix-verify-docs-e.service:
+    Consumed 16.514s CPU time over 2min 28.766s wall clock time, 721.2M memory peak.'
+  verified: true
+comms:
+- at: 2026-12-29 23:47
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-29 23:47
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): chaba-phone-in-app-diagnostics-screen-ws-1b2-spec-gap-f7c265
+    (host:tony-omen); chaba-phone-in-app-diagnostics-screen-ws-1b2266-spec-gap (host:tony-omen); conformance-lib-bench-ungated-staging
+    (host:tony-omen); fix-education-report-atomic-writes (scripts/lessons-audit.py) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-education-report-atomic-writes'' (backlog/queued shares 87a91d59520,
+    artifact, bot, byte, empty, generated)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-verify-docs-empty-lesson-audit-artifacts'' (review/done shares
+    artifact, byte, empty, harden, lesson)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-shadow-race-verdict'' (lab/idle shares 2027, dated)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares dated, success)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    already, because, commit, git, parent)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares artifact,
+    dir, git, leave)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-merge-proposals-cms-publish-hardening'' (backlog/queued
+    shares commit, harden, two)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.29 > 0.7)'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'tony-dell defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'idc03 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 23:48
+  from: chaba
+  text: 'tony-omen defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 23:48
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
+- at: 2026-12-29 23:49
+  from: chaba
+  text: 'mn01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 23:49
+  from: chaba
+  text: 'con01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 23:50
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 5.05 > 0.8)'
+- at: 2026-12-29 23:50
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-29 23:53
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.77 > 1.6)'
+- at: 2026-12-30 00:00
+  from: chaba
+  text: 'merge-sweep: fix-verify-docs-empty-lesson-audit-artifacts''s spec_coverage gap deduped here — identical
+    uncovered items; see the parent card''s comms for context'
+- at: 2026-12-30 05:47
+  from: chaba
+  text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>` [starvation: 358 consecutive defers — needs a human look]'
+- at: 2026-12-30 05:48
+  from: chaba
+  text: 'idc03 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>` [starvation: 358 consecutive defers — needs a human look]'
+- at: 2026-12-30 05:48
+  from: chaba
+  text: 'tony-omen defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>` [starvation: 265 consecutive defers — needs a human look]'
+- at: 2026-12-30 05:50
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 4.72 > 0.8)'
+- at: 2026-12-30 05:50
+  from: chaba
+  text: 'con01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>` [starvation: 189 consecutive defers — needs a human look]'
+- at: 2026-12-30 05:53
+  from: chaba
+  text: 'mn01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>` [starvation: 289 consecutive defers — needs a human look]'
+- at: 2026-12-30 06:18
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 4.51 > 1.6)'
+- at: 2026-12-30 06:31
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.87 > 0.75)'
+- at: 2026-12-30 06:39
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.85 > 0.7)'
+- at: 2026-12-30 08:15
+  from: devin
+  text: 'card stamped: ansible=na: repo-code-work, no infra mutation by devin: ansible-gate sweep: repo-code-work
+    disposition'
+- at: 2026-12-30 08:15
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 08:16
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 08:16
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 08:16
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 08:19
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 08:23
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 09:27
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 09:32
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 10:24
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 10:38
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-30 10:52
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.73 > 1.2)'
+- at: 2026-12-30 11:21
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 11:24
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1766MB < 2048MB floor'
+- at: 2026-12-30 11:31
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:32
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:32
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-30 11:32
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:33
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:33
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:36
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:48
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 4.67 > 1.5)'
+- at: 2026-12-30 11:48
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.55 > 0.7)'
+- at: 2026-12-30 11:52
+  from: chaba
+  text: 'tony-omen defers: disk headroom 0MB < 2048MB floor'
+- at: 2026-12-30 11:53
+  from: chaba
+  text: 'tony-omen defers: disk headroom 197MB < 2048MB floor'
+- at: 2026-12-30 12:01
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~237s left)'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~139s left)'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'con01 defers: staggered release window (~78s left)'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'mn01 defers: staggered release window (~13s left)'
+- at: 2026-12-30 12:03
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:04
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:05
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:06
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:12
+  from: chaba
+  text: 'tony-omen defers: disk headroom 0MB < 2048MB floor'
+- at: 2026-12-30 12:15
+  from: chaba
+  text: 'tony-omen defers: disk headroom 17MB < 2048MB floor'
+- at: 2026-12-30 13:05
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-30 13:59
+  from: mn01
+  text: claimed
+- at: 2026-12-30 14:00
+  from: chaba
+  text: started devin-task-20261230-140025-remainder-of-fix-verify-docs-e on mn01 (dispatch)
+- at: 2026-12-30 14:00
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-tony-omen-verify-docs] DONE (diagnosis-only per card scope).
+    verify; [timer-alert-tony-omen-verify-docs] Diagnosis complete (idc02 dispatch): verify-; [fix-verify-docs-empty-lesson-audit-artifacts-spec-gap]
+    merge-sweep: fix-verify-; [fix-verify-docs-empty-lesson-audit-artifacts] dispatch 20261229-231921 started ;
+    [fix-verify-docs-empty-lesson-audit-artifacts] merge-sweep: spec coverage incomp; "A spec-gap remainder whose
+    uncovered item is already verifie'
+- at: 2026-12-30 14:02
+  from: devin
+  text: 'verify pass: tony-omen ~/CascadeProjects/chaba HEAD contains fix merge 3eff11b9; 0-byte lesson-audit JSONs
+    absent; started verify-docs.service manually — Result=success ExecMainStatus=0, run envelope rc=0 emitted to
+    MDDB job-runs at 2026-12-30T14:01+07. Writing outcome doc.'
+- at: 2026-12-30 14:02
+  from: devin
+  text: 'DONE (dispatch 20261230-140025, branch dispatch/20261230-140025-remainder-of-fix-verify-docs-e, commit
+    a22d9511ecd — outcome doc only, no code changes). Verified live on tony-omen: ~/CascadeProjects/chaba contains
+    merge 3eff11b9, 0-byte lesson-audit JSONs absent; manual user-unit start of verify-docs.service -> Result=success,
+    ExecMainStatus=0, log shows No empty files found + Verification completed successfully; ExecStopPost emitted
+    MDDB run envelope rc=0 service_result=success at 2026-12-30T14'
+- at: 2026-12-30 14:08
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261230-140025-remainder-of-fix-verify-docs-e/transcript.json
+    | devin-task-20261230-'
+- at: 2026-12-30 14:08
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-30 14:08
+  from: chaba
+  text: pushed dispatch/20261230-140025-remainder-of-fix-verify-docs-e to origin
+- at: 2026-12-30 14:08
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-30 14:08
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-30 14:16
+  from: chaba
+  text: 'merge-sweep: merged f7edd413 (dispatch/20261230-140025-remainder-of-fix-verify-docs-e from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261230-140025-remainder-of-fix-verify-docs-e.md)
+    — auto-closed'
+- at: 2026-12-30 14:16
+  from: local
+  text: 'pub milestone: card verified: fix-verify-docs-empty-lesson-audit-artifacts-spec-gap on idc03 — merged f7edd413
+    (dispatch/20261230-140025-remainder-of-fix-verify-docs-e from mn01) -> origin/master — verified — auto-c — merged
+    f7edd413 (dispatch/20261230-140025-remainder-of-fix-verify-docs-e from mn01) -> origin/master — verified — auto-closed
+    [evt-5d9a979a7405ca3a]'
+- at: 2026-12-30 14:16
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261230-140025-remainder-of-fix-verify-docs-e,
+    branch dispatch/20261230-140025-remainder-of-fix-verify-docs-e on mn01'
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (1d in done, verified)
+ref: OPS-3682
+ansible: 'na: repo-code-work, no infra mutation'
+claim:
+  since: 2026-12-30 13:59
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-30 14:16
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261230-140025-remainder-of-fix-verify-docs-e.md

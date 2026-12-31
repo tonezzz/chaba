@@ -1,0 +1,318 @@
+id: conformance-netdata-mn01-gated-apply-gaps
+title: 'conformance: gated-apply/card_id gaps on netdata-alarm-tuning, netdata-streaming, mn01-base playbooks'
+column: done
+updated: 2027-01-01 04:24
+brief: Conformance sweep 2026-12-29 (card conformance-sweep-20261228) found three mutating playbooks diverging from
+  docs/ssot/infrastructure/ssot.ansible-change-procedure.yml (read-only by default; var_contract.gated_apply = card_id/card_ref
+  + <playbook>_approved; apply stage requires card_id or card_ref).
+priority: low
+tags:
+- conformance
+- ansible
+- audit
+spec: 'Fix gated-apply conformance on three playbooks (verdicts in docs/reports/conformance/verdicts/ansible-playbooks-netdata-alarm-tuning-yml.json,
+  ansible-playbooks-netdata-streaming-yml.json, ansible-playbooks-mn01-base-yml.json):
+
+
+  1. ansible/playbooks/netdata-alarm-tuning.yml — NO apply gate at all: copy to /etc/netdata/health.d + netdatacli
+  reload-health handler run on any non-check run for hosts in netdata_alarm_tuning_hosts (default idc02,idc03).
+  Add netdata_alarm_tuning_apply bool (default false) + assert requiring card_id or card_ref when true; gate the
+  file/dir-copy tasks and handler notify behind it; keep check/diff report path working.
+
+
+  2. ansible/playbooks/netdata-streaming.yml — NO apply gate: lineinfile on /etc/netdata/stream.conf + netdata.service
+  RESTART handler run ungated wherever stream.conf exists. Service restart makes this the highest-risk of the three.
+  Add netdata_streaming_apply bool + card_id/card_ref assert; gate lineinfile + handler.
+
+
+  3. ansible/playbooks/mn01-base.yml — HAS mn01_base_apply gate + --limit assert but NO card_id/card_ref assert:
+  gated apply can run untracked. Add assert: when mn01_base_apply, require card_id or card_ref (same pattern as
+  idc03-memory-guard.yml / immich-upgrade.yml).
+
+
+  Alternative per playbook (precedent: conformance-gated-apply-card-id-missing-1d21da, conformance-gmail-netdata-hygiene-apply-gate):
+  document an explicit converge-class exemption in ssot.ansible-change-procedure.yml if ungated idempotent converge
+  is intended — but netdata-streaming''s service restart argues for a real gate there.
+
+
+  Also: register all three in playbook_registry (currently absent; curated/non-exhaustive).
+
+
+  Done when: each playbook either carries the gated-apply + card_id asserts or the exemption is recorded in SSOT;
+  syntax-check clean; registry entries added; re-run conformance-frontier record to flip verdicts.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798519302
+  touched_paths:
+  - ansible/playbooks/mn01-base.yml
+  - ansible/playbooks/netdata-alarm-tuning.yml
+  - ansible/playbooks/netdata-streaming.yml
+  - docs/reports/conformance/verdicts/ansible-playbooks-netdata-alarm-tuning-yml.json
+  - docs/ssot/infrastructure/ssot.ansible-change-procedure.yml
+  - host:idc02
+  - host:idc03
+  - host:mn01
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+  task_id: 20261229-181953-fix-gated-apply-conformance-on
+  result: 'exit=0 /20261229-181953-fix-gated-apply-conformance-on/transcript.json | devin-task-20261229-181953-fix-gated-apply-conformance-on.service:
+    Consumed 1min 15.674s CPU time over 4min 15.960s wall clock time, 1.5G memory peak, 95.4M memory swap peak.'
+  verified: true
+comms:
+- at: 2026-12-29 11:41
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-29 11:41
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-29 11:41
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-29 11:41
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-29 11:41
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 11:41
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 11:41
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 11:41
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 11:41
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-land-memory-search-single-embed (host:idc03);
+    ada-voice-speaker-gate-ambient-audio-bef-e5a-spec-gap-ed7dd8 (host:idc03); chaba-phone-adaptive-heartbeat-cadence-d-316910-spec-gap
+    (host:idc03); chaba-phone-adaptive-heartbeat-cadence-d-316910 (host:idc03) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2026-12-29 11:41
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-29 11:41
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''geopolitical_risk'' (verdict/NULL owned by geopolitical-risk-phase3-event-study)'
+- at: 2026-12-29 11:41
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-29 11:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares behind, carry,
+    document, entry, exist, procedure)'
+- at: 2026-12-29 11:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares apply,
+    converge, currently, pattern, reload, restart)'
+- at: 2026-12-29 11:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares apply, change, converge,
+    diff, playbook, task)'
+- at: 2026-12-29 11:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares converge, document, either, etc, json, playbook)'
+- at: 2026-12-29 11:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares converge,
+    copy, etc, reload)'
+- at: 2026-12-29 11:42
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.90 > 0.8)'
+- at: 2026-12-29 11:42
+  from: chaba
+  text: 'tony-omen defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 11:42
+  from: chaba
+  text: 'tony-macbook defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 11:42
+  from: chaba
+  text: 'tony-dell defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 11:42
+  from: chaba
+  text: 'mn01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 11:42
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.00 > 0.7)'
+- at: 2026-12-29 11:42
+  from: chaba
+  text: 'idc03 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 11:42
+  from: chaba
+  text: 'con01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 11:46
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-29 11:46
+  from: chaba
+  text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 11:51
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.73 > 1.6)'
+- at: 2026-12-29 13:33
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.77 > 0.75)'
+- at: 2026-12-29 15:07
+  from: chaba
+  text: 'idc03 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 15:22
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-29, ansible=na: ansible playbook conformance fixes in repo; gated applies
+    require explicit c by devin: triage: fill missing ansible/spec_verified metadata (unblock gate/reduce schema
+    noise)'
+- at: 2026-12-29 15:22
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 15:22
+  from: devin
+  text: 'Triage (2026-12-29): ready/queued (capacity-blocked) — concrete gated-apply/card_id gaps on netdata-alarm-tuning,
+    netdata-streaming, mn01-base. Metadata stamped. Next: execute when cap clears; add apply gates/card_id asserts
+    per SSOT procedure.'
+- at: 2026-12-29 15:22
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 15:23
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 15:23
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 15:25
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 15:25
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 15:28
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-29 15:34
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-29 15:42
+  from: chaba
+  text: 'idc03 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 15:51
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 16:15
+  from: chaba
+  text: 'idc03 defers: fleet devin-lane cap — 1 slot(s) left this pass (global semaphore, OPS-2527)'
+- at: 2026-12-29 16:18
+  from: devin
+  text: 'Triage (2026-12-29): needs-triage/spec — No clear resolution evidence in recent comms. Next: confirm scope/owner,
+    verify current state, then execute or close with evidence.'
+- at: 2026-12-29 16:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-29 16:56
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-29 17:47
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.01 > 0.8)'
+- at: 2026-12-29 18:06
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-29 18:07
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.74 > 0.7)'
+- at: 2026-12-29 18:08
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.34 > 1.6)'
+- at: 2026-12-29 18:18
+  from: tony-omen
+  text: claimed
+- at: 2026-12-29 18:20
+  from: chaba
+  text: started devin-task-20261229-181953-fix-gated-apply-conformance-on on tony-omen (dispatch executor=devin)
+- at: 2026-12-29 18:20
+  from: chaba
+  text: 'primer injected 8 lesson(s): Mutating ansible playbooks in this repo converge on a gated-apply pattern
+    (`*_ap; Ungated-mutation playbooks keep surfacing in this sweep family (memory-prepare, ; [conformance-gated-apply-card-id-missing-1d21da]
+    primer injected 8 lesson(s): Mu; [conformance-kk-mac-gdrive-backup-catalog] primer injected 8 lesson(s): Mutating;
+    [macbook-stay-on-ssot-declaration-gap] primer injected 8 lesson(s): Mutating ans; [conformance-gated-apply-card-id-missing-1d21da]
+    primer injec'
+- at: 2026-12-29 18:21
+  from: devin
+  text: dispatch started on tony-omen worktree — adding apply gates + card_id asserts to netdata-alarm-tuning, netdata-streaming,
+    mn01-base; then registry entries + verdict re-record
+- at: 2026-12-29 18:24
+  from: devin
+  text: 'done: gated-apply + card_id asserts added to netdata-alarm-tuning (netdata_alarm_tuning_apply) and netdata-streaming
+    (netdata_streaming_apply, lineinfile+netdata.service restart handler gated); mn01-base gained card_id/card_ref
+    assert on mn01_base_apply. All asserts exclude ansible_check_mode so converge-check --check previews keep working.
+    All 3 registered in playbook_registry. syntax-check rc=0 x3. Verdicts re-recorded conformant via conformance-frontier
+    (status=scanned, cv comms posted). Comm'
+- at: 2026-12-29 18:28
+  from: tony-omen
+  text: 'finished (ok): exit=0 /20261229-181953-fix-gated-apply-conformance-on/transcript.json | devin-task-20261229-181953-fix-gated-apply-conf'
+- at: 2026-12-29 18:28
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 18:28
+  from: chaba
+  text: pushed dispatch/20261229-181953-fix-gated-apply-conformance-on to origin
+- at: 2026-12-29 18:28
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 144.7s)
+- at: 2026-12-29 18:28
+  from: chaba
+  text: auto-merged f33952fa (dispatch/20261229-181953-fix-gated-apply-conformance-on) → origin/master
+- at: 2026-12-29 18:28
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-181953-fix-gated-apply-conformance-on,
+    branch dispatch/20261229-181953-fix-gated-apply-conformance-on'
+- at: 2026-12-29 18:37
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (2d in done, verified)
+ref: AUD-3621
+spec_verified: '2026-12-29'
+ansible: 'na: ansible playbook conformance fixes in repo; gated applies require explicit card_id at run time'
+claim:
+  since: 2026-12-29 18:18
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-29 18:37
+  note: verified — evidence checks green, closing itself

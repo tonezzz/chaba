@@ -1,0 +1,313 @@
+id: idc03-host-cpu-saturation-wedge-residual
+title: idc03 host CPU saturation — residual mddb wedge driver after MEM-3515
+column: done
+updated: 2027-01-01 04:24
+brief: idc03 (4c/16G) runs at load 14-24 with mddb leader+cms, ollama LLM (qwen3:8b at ~94% CPU for 10h+), and 49
+  user services. mddb-cms wedged again overnight 12-28/29 from host contention even with the embed-store-park fix
+  live — write handlers hit 19m vs 2m timeout, search slots 4/4 rejecting. The embed amplifier is fixed; host capacity
+  is now the binding constraint.
+priority: high
+program: chaba-ci
+tags:
+- idc03,mddb,capacity
+spec: 'Evidence 2026-12-29 ~07:50: ollama llama-server qwen3:8b 94% CPU/592min since Dec28 serving continuous prompts
+  (~9.7 tok/s, task 6423+) via established conn from tony-dell 100.68.142.13; mddb-cms 78% + mddb-ops 71% CPU post-restart
+  catch-up; free shows 4.7G avail, 85% used; load 14-24. Options: (a) find and throttle the qwen3:8b caller on tony-dell
+  — LLM legs should route via llm-admission-shim/tonydell-ollama-tunnel, not direct :11434; (b) systemd CPUWeight/IOWeight:
+  mddb-cms+mddb leader priority over batch/ollama (ansible idc03-memory-guard.yml owns the drop-in dir — extend
+  there, not by hand); (c) move ollama LLM serving off idc03 entirely (it''s ''embedding fallback'' by declaration
+  but is serving qwen3:8b chat); (d) shed non-essential idc03 jobs during saturation. Done-when: idc03 load <8 sustained
+  AND mddb-cms survives a saturation window without watchdog restart.'
+ref: SYS-3598
+comms:
+- at: 2026-12-29 07:53
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-guest-lane-phone-reachability (host:idc03); ada-voice-speaker-gate-ambient-audio-bef-e5a1d0-spec-gap
+    (host:idc03); conformance-sweep-20261228 (host:idc03); gold-thb-usd-lab-fresh-data-csvs-live-on-f89-spec-gap-e1044b
+    (host:idc03, host:tony-dell) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''netdata-alert-flood-host-pressure'' (backlog/idle shares cpu, load,
+    show, sustained)'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares hit, leader,
+    restart, since, timeout, wedged)'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-timeout-vs-shim-budget-gap'' (review/idle shares shim,
+    timeout, wedge, wedged, write)'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares driver,
+    since, survive, write)'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-guest-lane-phone-reachability'' (backlog/queued shares during,
+    even, fallback)'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares llm, qwen3, tunnel)'
+- at: 2026-12-29 07:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares embedding,
+    extend, mem)'
+- at: 2026-12-29 07:53
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-29, ansible=ansible/playbooks/idc03-memory-guard.yml by devin: live
+    infra refs re-verified 12-29; CPUWeight work lands in the ansible-owned drop-in dir'
+- at: 2026-12-29 07:54
+  from: devin
+  text: 'ATTRIBUTION (07:55): ollama.service journal 2h — 12x POST /api/generate from tony-dell 100.68.142.13 (the
+    qwen3:8b CPU peg; model expires_at=2319 = keep-alive forever, 5.5GB RSS) + 4 hits from idc02 100.123.163.11
+    (litellm via upstream-fwd-11448 socket -> :11434). qwen3:8b at ~9.7tok/s on VPS CPU = ~94% of one core continuously.
+    Candidate dell callers: anything with OLLAMA/LLM base -> idc03:11434 direct (NOT via llm-admission-shim :11450
+    or tony-omen); check job envs + litellm route configs next'
+- at: 2026-12-29 08:17
+  from: devin
+  text: 'ROOT CAUSE FOUND + immediate burn stopped (2026-12-29 ~08:16).
+
+
+    Caller attribution: interactive Devin Desktop session in worktree ~/CascadeProjects/chaba-wt-ansible-gate running
+    evals/nestcode/run_eval.py bench sweeps. The idc03 leg (log /tmp/nestcode-bench-idc03.log) sent POST /api/generate
+    to idc03:11434 every ~10min from ~06:40-07:53 — each request hit the ~10m client timeout (500 after 7m20s-10m0s),
+    retried with 20/40/60/80s backoff, ~2600-4271s per corpus item. ALL results were None — zero '
+- at: 2026-12-29 08:18
+  from: devin
+  text: 'Follow-up ~08:20: recurrence-preventer shipped as PR #485 — run_eval.py now refuses >=4B-class stage models
+    when --ollama targets idc03 (allow-weak-host override). Verified both directions.
+
+
+    Post-kill state: llama-server gone, /api/ps empty, load 9.55→~5 and falling, mddb-cms /health 200/0.75ms. Remaining
+    idc03 CPU is mddbd catch-up (~75-87% x2) — normal post-restart drain.
+
+
+    Still open on this card: (b) CPUWeight for mddb units via idc03-memory-guard.yml, (c) whether qwen3:8b should
+    stay pulled '
+- at: 2026-12-29 08:52
+  from: devin
+  text: 'Wave 2 (~08:52): SECOND caller hit idc03 ollama after the dell bench died.
+
+
+    - idc02 (100.123.163.11) sent POST /v1/chat/completions every ~90s from ~08:26-08:49 — qwen3:8b runner respawned
+    ~08:38 (25.5s load), requests took 1m20s-1m30s, mixed 200/500, then STOPPED on its own. Bounded burst, ~25min.
+    NOT litellm (config only routes nomic-embed to idc03:11434 — verified all api_base entries). NOT any idc02 systemd
+    unit found; likely the same class of interactive/dispatch eval as the dell leg, or a '
+- at: 2026-12-29 08:56
+  from: devin
+  text: '2026-12-29 09:00 ICT additional evidence: host saturation is not just mddb. ollama cgroup is uncapped at
+    ~4.27GB and currently holds 3 llama-server runners: active llama3.2:3b chat (~2.75GB RSS, ~70% CPU), bge-m3
+    embed (~1.24GB RSS), nomic embed (~0.13GB). At the same time mddb-cms is exactly at MemoryHigh (2.156GB/2.147GB)
+    with ~1.49m memory.events.high throttles, mddb-ops is near its high, and load is ~17/4 cores. This makes llama3.2
+    terminal-fallback traffic a concrete co-factor in the mddb-c'
+- at: 2026-12-29 09:25
+  from: devin
+  text: 'Structural fix shipped as PR #488 (checks running): idc03 ollama OLLAMA_HOST -> 127.0.0.1:11434 (loopback-only).
+    Tailnet :11434 was the hole — SSOT declares this daemon embed-fallback-only but it was serving generative evals
+    because it was reachable.
+
+
+    Companion changes in same PR: litellm ollama-nomic-embed leg1 -> embed-pool-shim :11436 (raced pool); llm-admission
+    idc03-ollama gate :11450 -> enabled:false (zero consumers, would 503 anyway); shim base-unit self-upstream ->
+    127.0.0.1:11434; all S'
+- at: 2026-12-29 09:32
+  from: devin
+  text: 'DEPLOYED + VERIFIED (2026-12-29 ~09:32). PR #488 merged (8d8e1ff), staged rollout executed:
+
+
+    1. idc02 litellm config synced (md5 match) + restarted — active, liveliness 200/4ms, zero errors
+
+    2. idc03 ollama.container OLLAMA_HOST=127.0.0.1:11434 + shim base unit synced, daemon-reload + restart
+
+    3. Verified live: tailnet :11434 -> connection refused; 127.0.0.1:11434 serves (qwen3:8b still local-only);
+    embed-pool-shim :11436 returned a real nomic-embed-text embedding; litellm embed leg now flows lite'
+- at: 2026-12-29 10:03
+  from: devin
+  text: 'Triage (2026-12-29): partially mitigated / monitor — PR #488 deployed 2026-12-29 (ollama loopback-only,
+    litellm/embed-pool routing fixes, gates adjusted) with post-deploy verification. Residual ask: confirm no other
+    sustained CPU saturation/mddb wedge drivers. Next: 24h monitor load/mddb health; close or split remaining driver.'
+- at: 2026-12-30 09:17
+  from: devin
+  text: 'Live snapshot 2026-12-30 09:16 +07 (load ~14-15 on 4vCPU): top CPU = ollama llama-server 136% (1.7% mem),
+    mddbd 112% (7.6% mem), then chaba batch jobs — git -C 55%, render-board.py 42%, tony-ideas-update.py 25%, deploy-preflight.py
+    25%. Suspects: (a) ollama embed/inference lane saturating cores the mddb embed deadline needs; (b) chaba render/job
+    burst stacking on top. This saturation is also what keeps deferring queued dispatches (host overloaded >0.7
+    load/core).'
+- at: 2026-12-30 10:21
+  from: devin
+  text: re-spawned from report page
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.12 > 0.7)'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.18 > 0.7)'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.98 > 0.8)'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 10:22
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 10:24
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 4.46 > 1.5)'
+- at: 2026-12-30 10:25
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 10:44
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 10:52
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.73 > 1.2)'
+- at: 2026-12-30 10:52
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-30 10:55
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 11:02
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 11:15
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 11:17
+  from: mn01
+  text: claimed
+- at: 2026-12-30 11:18
+  from: chaba
+  text: started devin-task-20261230-111821-evidence-2026-12-29-07-50-olla on mn01 (dispatch executor=devin)
+- at: 2026-12-30 11:18
+  from: chaba
+  text: 'primer injected 8 lesson(s): "idc03 capacity picture 10:08: load ~8 (improved from ~9.5) but writeAdmission
+    s; [mddb-embed-timeout-vs-shim-budget-gap] FIX SHIPPED + DEPLOYED. Root cause refin; [mddb-cms-wedge-alert]
+    STATUS SWEEP EVIDENCE 2026-12-28 18:24: write wedge recur; [mddb-embed-throughput-idc03-spec-gap] dispatch 25691226-005808:
+    armed window fo; [timer-alert-tony-dell-chaba-services-regen] Root cause found: publish target is; "Post-restart
+    catch-up storms re-saturate writeAdmission (16/'
+- at: 2026-12-30 11:18
+  from: devin
+  text: 'dispatch 2026-12-30 11:18: re-investigating residual saturation post-PR#488 (loopback ollama). Evidence:
+    ollama llama-server 136%, mddbd 112%, chaba batch jobs ~150% combined, load ~14-15/4c. Checking who still feeds
+    :11434 via loopback + batch-job footprint; will extend idc03-memory-guard.yml for CPUWeight if caller-side is
+    clean.'
+- at: 2026-12-30 11:28
+  from: devin
+  text: 'ROOT CAUSE #2 FOUND + FIXED LIVE (11:24): residual ollama :11434 load was NOT eval traffic — it was mddb-ops
+    :11026 embedding AUTODETECT. Boot 12-29 22:30 logged "vector search enabled source=autodetected provider=ollama
+    model=nomic-embed-text url=http://localhost:11434" — env has no MDDB_EMBEDDING_* (declared no-embedding) but
+    autodetect probe found ollama and self-enabled; host-logs embed backlog drained ~1/s into local llama-server
+    (134% CPU) + 2 embed workers in mddb-ops (74% CPU). Fix: MDDB'
+- at: 2026-12-30 11:38
+  from: devin
+  text: 'DONE (11:40 +07). Root cause of residual saturation: mddb-ops embedding AUTODETECT self-enabled nomic-embed-text
+    @ localhost:11434 at 12-29 22:30 boot (declared no-embedding, but autodetect probe beat env absence) — host-logs
+    embed backlog drained ~1/s into local llama-server 134% CPU + 2 embed workers in mddb-ops 74% CPU. Fix shipped+live:
+    MDDB_EMBEDDING_AUTODETECT=0 in stacks/idc03/mddb-ops/mddb-ops.container (committed fe0d10b on dispatch branch),
+    live quadlet updated, restarted 11:24. Verifi'
+- at: 2026-12-30 11:43
+  from: mn01
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20261230-111821-evidence-2026-12-29-07-50-olla/transcript.json
+    | devin-task-20261230-1'
+- at: 2026-12-30 11:43
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-30 11:43
+  from: chaba
+  text: pushed dispatch/20261230-111821-evidence-2026-12-29-07-50-olla to origin
+- at: 2026-12-30 11:43
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-30 11:43
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-30 11:45
+  from: chaba
+  text: 'merge-sweep: merged e6f4e10f (dispatch/20261230-111821-evidence-2026-12-29-07-50-olla from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261230-111821-evidence-2026-12-29-07-50-olla.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261230-111821-evidence-2026-12-29-07-50-olla.md
+    declares not-done/partial: "(c) move ollama LLM serving off idc03 entirely", "(d) shed non-essential idc03 jobs
+    during saturation")'
+- at: 2026-12-30 11:45
+  from: local
+  text: 'pub milestone: card verified: idc03-host-cpu-saturation-wedge-residual on idc03 — merged e6f4e10f (dispatch/20261230-111821-evidence-2026-12-29-07-50-olla
+    from mn01) -> origin/master — verified — held i — merged e6f4e10f (dispatch/20261230-111821-evidence-2026-12-29-07-50-olla
+    from mn01) -> origin/master — verified — held in review (spec coverage incomplete — dis [evt-a38d6948a8c799f1]'
+- at: 2026-12-30 11:45
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261230-111821-evidence-2026-12-29-07-50-olla,
+    branch dispatch/20261230-111821-evidence-2026-12-29-07-50-olla on mn01'
+- at: 2026-12-30 11:59
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261230-111821-evidence-2026-12-29-07-50-olla.md
+    declares not-done/partial: "(c) move ollama LLM serving off idc03 entirely", "(d) shed non-essential idc03 jobs
+    during saturation")'
+- at: 2026-12-30 12:00
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as idc03-host-cpu-saturation-wedge-residual-spec-gap
+    (2 item(s): (c) move ollama LLM serving off idc03 entirely; (d) shed non-essential idc03 jobs during saturation)'
+- at: 2026-12-30 17:34
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261230-111821-evidence-2026-12-29-07-50-olla — nothing to
+    verify'
+- at: 2026-12-30 17:34
+  from: tony
+  text: closed by tony
+- at: 2026-12-30 17:34
+  from: chaba
+  text: session flawless-but… hidden on mn01
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (1d in done, verified)
+spec_verified: '2026-12-29'
+ansible: ansible/playbooks/idc03-memory-guard.yml
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  status: done
+  queued_at: 1798600871
+  runner: mn01
+  attempts: 1
+  task_id: 20261230-111821-evidence-2026-12-29-07-50-olla
+  result: 'exit=0 share/devin-dispatch/tasks/20261230-111821-evidence-2026-12-29-07-50-olla/transcript.json | devin-task-20261230-111821-evidence-2026-12-29-07-50-olla.service:
+    Consumed 32.280s CPU time over 20min 21.944s wall clock time, 491.9M memory peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-30 11:59
+    spec_cov_carded: idc03-host-cpu-saturation-wedge-residual-spec-gap
+claim:
+  since: 2026-12-30 11:17
+review_kind: verify

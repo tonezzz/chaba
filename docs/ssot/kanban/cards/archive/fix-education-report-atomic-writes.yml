@@ -1,0 +1,357 @@
+id: fix-education-report-atomic-writes
+title: 'education-report.py: atomic writes for generated report artifacts'
+column: done
+updated: 2027-01-01 04:24
+brief: Follow-up to fix-verify-docs-empty-lesson-audit-artifacts. scripts/education-report.py writes docs/reports/education-maintenance/{latest.json,latest.md,<date>-education-maintenance.json,.md}
+  via Path.write_text and appends history.jsonl non-atomically — the same kill-mid-write 0-byte/torn-file risk that
+  produced the lesson-audit-2026-12-17/18 incident (kanban-bot 87a91d59520). The verify-docs exemption now covers
+  the alert path, but a torn artifact can still be swept+propagated.
+priority: low
+program: chaba-ci
+tags:
+- education
+- reports
+- hardening
+- follow-up
+spec: 'Harden scripts/education-report.py report emission (around lines 614-657): serialize the report once, then
+  write each artifact via tmp+fsync+os.replace — reuse the pattern from scripts/lessons-audit.py:atomic_write_json
+  (added in commit 85aa2290b22) or scripts/board/card_io.py:atomic_write_text. For history.jsonl (append-only):
+  read existing + append + atomic rewrite, or write tmp append-copy then os.replace. Also .gitignore docs/reports/education-maintenance/*.tmp
+  if scratch files are named *.tmp. Verify: python -m unittest/pytest for touched tests; a simulated kill mid-write
+  leaves no 0-byte file under docs/reports/education-maintenance/.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  touched_paths:
+  - docs/reports/education-maintenance
+  - scripts/board/card_io.py
+  - scripts/education-report.py
+  - scripts/lessons-audit.py
+  status: done
+  queued_at: 1798561401
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691230-121700-harden-scripts-education-repor
+  result: 'exit=0 ub-mcp-server, org.opencontainers.image.url=https://github.com/github/github-mcp-server) | devin-task-25691230-121700-harden-scripts-education-repor.service:
+    Consumed 1min 1.870s CPU time over 3min 59.934s wall clock time, 1.4G memory peak.'
+  verified: true
+ref: KNB-3677
+comms:
+- at: 2026-12-29 23:23
+  from: devin
+  text: auto-filed by dispatch 20261229-231921 (card fix-verify-docs-empty-lesson-audit-artifacts)
+- at: 2026-12-29 23:23
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): fix-verify-docs-empty-lesson-audit-artifacts (scripts/lessons-audit.py)
+    — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''geopolitical_risk'' (verdict/NULL owned by geopolitical-risk-phase3-event-study)'
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-verify-docs-empty-lesson-audit-artifacts'' (doing/running shares
+    artifact, byte, empty, harden, lesson)'
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-merge-proposals-cms-publish-hardening'' (backlog/queued
+    shares commit, harden, hardening, still)'
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/queued
+    shares jsonl, leave, produced, write)'
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/queued shares cover,
+    maintenance, non)'
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (review/done shares bot, risk,
+    text)'
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-chronic-job-failures-triage'' (backlog/queued shares education,
+    pytest)'
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 9.08 > 0.8)'
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 23:23
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 23:24
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 23:24
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.64 > 0.7)'
+- at: 2026-12-29 23:24
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.87 > 1.6)'
+- at: 2026-12-29 23:30
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.50 > 1.5)'
+- at: 2026-12-29 23:33
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 23:34
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.81 > 0.7)'
+- at: 2026-12-29 23:39
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 23:48
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
+- at: 2026-12-30 01:59
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-30 02:07
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-30 02:12
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 03:05
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:19
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:19
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:47
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~248s left)'
+- at: 2026-12-30 04:47
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~116s left)'
+- at: 2026-12-30 04:50
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 04:52
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 05:24
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 6.47 > 0.8)'
+- at: 2026-12-30 05:24
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.84 > 0.7)'
+- at: 2026-12-30 05:29
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 05:31
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.48 > 1.5)'
+- at: 2026-12-30 05:39
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 05:43
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-30 06:18
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 4.51 > 1.6)'
+- at: 2026-12-30 06:23
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 06:31
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.87 > 0.75)'
+- at: 2026-12-30 08:19
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 09:28
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 10:24
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 10:38
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-30 10:52
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.73 > 1.2)'
+- at: 2026-12-30 10:52
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 10:53
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-30 10:55
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 11:24
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1766MB < 2048MB floor'
+- at: 2026-12-30 11:25
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.95 > 0.7)'
+- at: 2026-12-30 11:29
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 11:31
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:31
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:32
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 4.43 > 1.5)'
+- at: 2026-12-30 11:32
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-30 11:32
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:33
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:33
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:35
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:52
+  from: chaba
+  text: 'tony-omen defers: disk headroom 0MB < 2048MB floor'
+- at: 2026-12-30 11:53
+  from: chaba
+  text: 'tony-omen defers: disk headroom 197MB < 2048MB floor'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~236s left)'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~137s left)'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'con01 defers: staggered release window (~67s left)'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'mn01 defers: staggered release window (~13s left)'
+- at: 2026-12-30 12:03
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:04
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:05
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:06
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:12
+  from: chaba
+  text: 'tony-omen defers: disk headroom 0MB < 2048MB floor'
+- at: 2026-12-30 12:15
+  from: chaba
+  text: 'tony-omen defers: disk headroom 17MB < 2048MB floor'
+- at: 2026-12-30 12:16
+  from: tony-dell
+  text: claimed
+- at: 2026-12-30 12:17
+  from: chaba
+  text: started devin-task-25691230-121700-harden-scripts-education-repor on tony-dell (dispatch executor=devin)
+- at: 2026-12-30 12:17
+  from: chaba
+  text: 'primer injected 8 lesson(s): [fix-education-report-atomic-writes] NOTE: possible file/host overlap with
+    activ; [fix-education-report-atomic-writes] possible duplicate/overlap: live card ''fix-; [fix-education-report-atomic-writes]
+    auto-filed by dispatch 20261229-231921 (car; [fix-verify-docs-empty-lesson-audit-artifacts] dispatch 20261229-231921
+    started ; [fix-verify-docs-empty-lesson-audit-artifacts] DONE (dispatch 20261229-231921, b; [timer-alert-tony-omen-chaba-report-feed]
+    NOTE: possible file'
+- at: 2026-12-30 12:17
+  from: devin
+  text: dispatch started — inspecting scripts/education-report.py write paths and atomic-write helpers
+- at: 2026-12-30 12:20
+  from: devin
+  text: 'DONE — commit abbbf312089 on dispatch/25691230-121700-harden-scripts-education-repor. education-report.py:
+    serialize report JSON+MD once; all 6 write sites (latest.json/.md, --dated pair, history.jsonl, --dump-fixture)
+    via new local atomic_write_text (card_io contract: <name>.<pid>.tmp + fsync file/dir + os.replace + tmp cleanup)
+    — local copy keeps emission yaml-optional. history.jsonl = read+dedup+append then atomic rewrite. .gitignore
+    covers docs/reports/education-maintenance/*.tmp (check-igno'
+- at: 2026-12-30 12:26
+  from: tony-dell
+  text: 'finished (ok): exit=0 ub-mcp-server, org.opencontainers.image.url=https://github.com/github/github-mcp-server)
+    | devin-task-25691230-12'
+- at: 2026-12-30 12:26
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-30 12:26
+  from: chaba
+  text: pushed dispatch/25691230-121700-harden-scripts-education-repor to origin
+- at: 2026-12-30 12:26
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-30 12:26
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-30 12:26
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-30 12:26
+  from: chaba
+  text: auto-merged 50426fc1 (dispatch/25691230-121700-harden-scripts-education-repor) → origin/master
+- at: 2026-12-30 12:26
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691230-121700-harden-scripts-education-repor,
+    branch dispatch/25691230-121700-harden-scripts-education-repor'
+- at: 2026-12-30 12:30
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (1d in done, verified)
+claim:
+  since: 2026-12-30 12:16
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-30 12:30
+  note: verified — evidence checks green, closing itself

@@ -1,0 +1,492 @@
+id: restart-cadence-evidence-2026-12-spec-gap
+title: 'restart-cadence-evidence-2026-12: spec-gap remainder (2 item(s))'
+column: done
+updated: 2027-01-01 04:24
+brief: 'Auto-carded by merge-sweep: dispatch 20261229-192536-method-lesson-d7fc08c0b3d0-evi covered only part of
+  restart-cadence-evidence-2026-12''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of restart-cadence-evidence-2026-12 — spec_coverage gap declared by dispatch 20261229-192536-method-lesson-d7fc08c0b3d0-evi
+  (outcome doc dispatch-outcome-20261229-192536-method-lesson-d7fc08c0b3d0-evi.md).
+
+  Parent card: docs/ssot/kanban/cards/restart-cadence-evidence-2026-12.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=restart-cadence-evidence-2026-12 sig=fbec24be72874c0b run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - D4 fix full-reprocessing jobs (kanban-sync, cached-videos, starboard-tracker)
+
+  - Pre-registered experiment: 6h ops cadence, 7-day review
+
+
+  --- parent spec (context) ---
+
+  Method: lesson-d7fc08c0b3d0 (evidence-based restart scheduling). Measured 2026-12-22 on idc03/tony-omen/tony-dell/con01/idc02.
+
+  Sources: job-runs.jsonl (14d), systemctl TimeoutStartUSec, cgroup memory.current/peak/high/max, journal, podman
+  stats.
+
+
+  == 1. mddb services on idc03 (memory vs limits) ==
+
+  service | current | peak since boot | MemoryHigh | MemoryMax | observation
+
+  mddb    | 3096M | 3800M | 3800M | 4500M | peak == MemoryHigh: kernel throttled it at least once
+
+  mddb-cms| 746M  | 2048M | 2048M | 2500M | peak == MemoryHigh; 32 pressure lines on 2026-12-21
+
+  mddb-ops| 1559M | 1560M | 1536M | 2048M | ABOVE MemoryHigh ~11.7h after the 04:30 restart; /health stopped answering
+  ~16:10; guarded restart -> healthy in <60s
+
+
+  Restart cost (measured, not guessed): leader start -> listeners ~2s (+ follower resync); ops guarded restart <60s.
+  A wedge costs hours of stalled telemetry and API timeouts. Restart is cheap vs wedge.
+
+  Conclusion: the 24h ops cadence is too long - memory sits AT the ceiling by ~12h (not a spike). Leader/cms also
+  touch their ceilings.
+
+  Weakness: memory.peak is since-boot only (no history); one wedge observation. Netdata has no cgroup/app chart
+  for mddbd, so no leak curve yet.
+
+
+  == 2. Job start-timeout caps (TimeoutStartSec; killed = SIGTERM at cap, 14d) ==
+
+  host | job | cap | p95 ok | max ok | killed/runs | reading
+
+  tony-omen | cam-frame-refresh | 10s | 11s | 22s | 19274/127294 | runs every ~10s with a 10s cap - overlapping
+  by design; raise cap or lower cadence
+
+  tony-omen | device-telemetry | 30s | 30s | 32s | 967/3985 | at cap; raise to 60s
+
+  tony-omen | telemetry-ha-push (+ada) | 1min | 60s | 62s | ~950 each/3985 | at cap; raise to 2min
+
+  tony-omen | staleness-sentinel | 2min | 120s | 122s | 329/1996 | at cap; raise to 4min
+
+  tony-omen | devin-dispatch-watch | 5min | 235s | 302s | 122/3975 | near cap; raise to 10min
+
+  tony-omen | ada-pi-orch-bench | 2h | 7200s | 7200s | 2/2 | at cap
+
+  tony-dell | devnest-capacity-broker | 5min | 300s | 301s | 1637/3881 | at cap, 42% killed
+
+  tony-dell | devnest-report-feed | 3min | 180s | 181s | 376/1331 | at cap
+
+  tony-dell | network-scan-tony | 2min | 120s | 121s | 80/1331 | at cap
+
+  tony-dell | timer-health-converge | 15min | 901s | 901s | 11/14 | at cap - the unit meant to fix failed timers
+  is itself killed
+
+  tony-dell | bank-inspect | 15min | 900s | 901s | 5/14 | at cap
+
+  tony-dell | ansible-converge-check | 1h30 | 3600s | 3600s | 4/15 | raise to 2h
+
+  tony-dell | set-universe-sweep | 3h | 10801s | 10801s | 1/1 | at cap
+
+  idc03 | ops-health-report | 2min | 120s | 121s | 382/1210 | 32% killed; raise or optimize
+
+  idc03 | kanban-sync | 10min | 600s | 601s | 136/1211 | at cap; make incremental?
+
+  idc03 | chaba-cached-videos | 15min | 900s | 902s | 93/605 | at cap
+
+  idc03 | chaba-starboard-tracker | 15min | 900s | 901s | 91/605 | at cap
+
+  idc03 | chaba-kanban-brief | 5min | 301s | 301s | 108/606 | at cap
+
+  idc03 | media-inbox-update-kk/tony | 5min | 300s | 301s | ~215 each/1210 | recovered 2026-12-22 (now 3-9s) - keep
+  cap, watch
+
+  idc03 | mddb-backup | 4h | 14400s | 14400s | 6/18 | AND recent runs exit rc=1 (mddb-cms headroom alert + TimeoutError
+  to mddb) - separate bug, not just cap
+
+  con01 | report-distill | 90s | 1800s | 1801s | 3/13 | BROKEN: cap is far below normal runtime - raise to 35min
+
+  idc02 | gdrive-backup | 4h | 301s | 454s | 1/16 | fine
+
+
+  Caveat: p95 of successful runs is truncated at the cap (survivorship), so kill-share is the primary signal, p95
+  secondary.
+
+
+  == 3. Recommendations (proposed, not applied) ==
+
+  D1 mddb-ops: restart every 6h (04:30/10:30/16:30/22:30) OR condition-based at memory.current > 1400M. Cheapest
+  first: 6h timer.
+
+  D2 mddb leader + cms: keep weekly restart, add a guard that restarts when memory.current > 90% of MemoryHigh.
+
+  D3 Raise caps for jobs that are healthy but at the cap (device-telemetry, telemetry-ha-push, staleness-sentinel,
+  devnest-*, ops-health-report, report-distill...).
+
+  D4 Fix jobs that do full reprocessing (kanban-sync, cached-videos, starboard-tracker) - media-inbox is the proof
+  it works (300s -> 3s).
+
+  D5 mddb-backup rc=1 is its own bug (mddb-cms headroom + TimeoutError), not a cap question.
+
+  D6 Add per-service memory.current to the host-status collector (ansible/playbooks/host-status-snapshot.yml) so
+  the next cadence decision has a real curve.
+
+
+  == 4. Pre-registered experiment (D1) ==
+
+  Change the ops restart cadence to 6h for 7 days. Success: 0 /health failures, <= 4 restarts/day, max memory.current
+  < MemoryHigh. Fail: revert to 24h and optimize the ops write path instead. Decision review after 7 days.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - ansible/playbooks/host-status-snapshot.yml
+  - docs/ssot/kanban/cards/restart-cadence-evidence-2026-12.yml
+  - host:con01
+  - host:idc02
+  - host:idc03
+  - host:tony-dell
+  - host:tony-omen
+  status: done
+  queued_at: 1798548810
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691230-111553-remainder-of-restart-cadence-e
+  result: 'exit=0 iners.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691230-111553-remainder-of-restart-cadence-e.service:
+    Consumed 10min 40.265s CPU time over 20min 40.422s wall clock time, 1.9G memory peak, 1.1G memory swap peak.'
+  verified: true
+comms:
+- at: 2026-12-29 19:53
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-29 19:53
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 19:53
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 19:53
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 19:53
+  from: chaba
+  text: 'spec-refs: 5 refs — 5 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 19:53
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 19:53
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); chaba-phone-in-app-diagnostics-screen-ws-1b2-spec-gap-f7c265
+    (host:tony-dell, host:tony-omen); chaba-phone-in-app-diagnostics-screen-ws-1b2266-spec-gap (host:tony-dell,
+    host:tony-omen) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 19:53
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-29 19:53
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-29 19:53
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-29 19:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (review/done shares 10s, 12h,
+    60s, 90s, based, boot)'
+- at: 2026-12-29 19:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-chronic-job-failures-triage'' (backlog/idle shares cam, high,
+    killed, sigterm, snapshot, timeout)'
+- at: 2026-12-29 19:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares boot, instead,
+    restart, scheduling, stat)'
+- at: 2026-12-29 19:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-capacity-expansion-grow-ca-9b8d90'' (backlog/queued
+    shares 300, capacity, context, throttled, weekly)'
+- at: 2026-12-29 19:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-gated-claim-human-check'' (backlog/idle shares
+    90s, already, device, successful)'
+- at: 2026-12-29 19:53
+  from: chaba
+  text: auto-carded from restart-cadence-evidence-2026-12's spec_coverage gap — dispatch 20261229-192536-method-lesson-d7fc08c0b3d0-evi
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261229-192536-method-lesson-d7fc08c0b3d0-evi.md)
+    carry the context
+- at: 2026-12-29 19:53
+  from: chaba
+  text: 'tony-omen defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 19:53
+  from: chaba
+  text: 'tony-macbook defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 19:54
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.90 > 0.7)'
+- at: 2026-12-29 19:54
+  from: chaba
+  text: 'idc03 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 19:54
+  from: chaba
+  text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 19:54
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.94 > 0.7)'
+- at: 2026-12-29 19:54
+  from: chaba
+  text: 'tony-dell defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 19:54
+  from: chaba
+  text: 'mn01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 19:54
+  from: chaba
+  text: 'con01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 20:04
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.79 > 0.75)'
+- at: 2026-12-29 20:12
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:14
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.04 > 0.8)'
+- at: 2026-12-29 20:29
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.99 > 1.6)'
+- at: 2026-12-29 20:42
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:42
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:42
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 21:40
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-29 23:21
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-30 01:54
+  from: chaba
+  text: 'tony-macbook defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — set ansible: <playbook path> or `na: <reason>` [starvation: 348 consecutive defers — needs a human look]'
+- at: 2026-12-30 01:54
+  from: chaba
+  text: 'tony-omen defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>` [starvation: 159 consecutive defers — needs a human look]'
+- at: 2026-12-30 01:54
+  from: chaba
+  text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>` [starvation: 291 consecutive defers — needs a human look]'
+- at: 2026-12-30 01:54
+  from: chaba
+  text: 'tony-dell defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>` [starvation: 271 consecutive defers — needs a human look]'
+- at: 2026-12-30 01:54
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.92 > 0.7)'
+- at: 2026-12-30 01:55
+  from: chaba
+  text: 'idc03 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>` [starvation: 306 consecutive defers — needs a human look]'
+- at: 2026-12-30 01:59
+  from: chaba
+  text: 'mn01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>` [starvation: 274 consecutive defers — needs a human look]'
+- at: 2026-12-30 02:08
+  from: chaba
+  text: 'con01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>` [starvation: 178 consecutive defers — needs a human look]'
+- at: 2026-12-30 02:22
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 24.56 > 0.8)'
+- at: 2026-12-30 02:40
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-30 03:25
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.77 > 0.75)'
+- at: 2026-12-30 03:40
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.51 > 1.5)'
+- at: 2026-12-30 06:18
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 4.51 > 1.6)'
+- at: 2026-12-30 07:54
+  from: chaba
+  text: 'tony-macbook defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-30 07:55
+  from: chaba
+  text: 'tony-dell defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-30 07:55
+  from: chaba
+  text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-30 07:55
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.46 > 0.7)'
+- at: 2026-12-30 07:55
+  from: chaba
+  text: 'idc03 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-30 08:00
+  from: chaba
+  text: 'mn01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-30 08:09
+  from: chaba
+  text: 'con01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-30 08:15
+  from: devin
+  text: 'card stamped: ansible=na: repo-code-work, no infra mutation by devin: ansible-gate sweep: repo-code-work
+    disposition'
+- at: 2026-12-30 08:15
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 08:16
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 08:16
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 08:16
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 08:19
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 08:23
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 09:01
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-30 09:27
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 09:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 3.26 > 0.8)'
+- at: 2026-12-30 09:32
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 09:41
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 4.42 > 1.5)'
+- at: 2026-12-30 10:25
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 10:42
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 10:51
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-30 10:52
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.73 > 1.2)'
+- at: 2026-12-30 11:15
+  from: tony-dell
+  text: claimed
+- at: 2026-12-30 11:16
+  from: chaba
+  text: started devin-task-25691230-111553-remainder-of-restart-cadence-e on tony-dell (dispatch)
+- at: 2026-12-30 11:16
+  from: chaba
+  text: 'primer injected 8 lesson(s): [restart-cadence-evidence-2026-12] merge-sweep: verified — held in review
+    (spec ; [restart-cadence-evidence-2026-12-spec-gap] auto-carded from restart-cadence-evi; memory.peak is since-boot
+    only; a threshold guard on memory.current/memory.high ; [ada-memory-search-bank-all-embed-query-o-bf4b39-spec-gap]
+    primer injected 8 les; [cms-auto-health-batch-staleness-cards-pe-ffbd50] primer injected 8 lesson(s): [; [set-pump-watch-tracker]
+    primer injected 8 lesson(s): "Spec-g'
+- at: 2026-12-30 11:36
+  from: devin
+  text: 'DONE — both uncovered items covered in dispatch 25691230-111553 (branch dispatch/25691230-111553-remainder-of-restart-cadence-e,
+    commits 3a496c822c0 + 70eb331993f). D4: cached-videos + starboard-tracker now use targeted /v1/get instead of
+    ~5 full collection scans per 30-min tick (verified via --force --dry-run on live :11027); runner-fleet-health
+    probes the fleet concurrently (was 8x120s sequential inside kanban-sync 10min cap); kanban-sync.sh unchanged
+    — remaining legs verified bounded. Experim'
+- at: 2026-12-30 11:41
+  from: tony-dell
+  text: 'finished (ok): exit=0 iners.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691230-111553-remainder-of-restart-'
+- at: 2026-12-30 11:41
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-30 11:41
+  from: chaba
+  text: pushed dispatch/25691230-111553-remainder-of-restart-cadence-e to origin
+- at: 2026-12-30 11:41
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-30 11:41
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-30 11:41
+  from: chaba
+  text: auto-merged 89b6d555 (dispatch/25691230-111553-remainder-of-restart-cadence-e) → origin/master
+- at: 2026-12-30 11:41
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691230-111553-remainder-of-restart-cadence-e,
+    branch dispatch/25691230-111553-remainder-of-restart-cadence-e'
+- at: 2026-12-30 11:46
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (1d in done, verified)
+ref: OPS-3648
+ansible: 'na: repo-code-work, no infra mutation'
+claim:
+  since: 2026-12-30 11:15
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-30 11:46
+  note: verified — evidence checks green, closing itself

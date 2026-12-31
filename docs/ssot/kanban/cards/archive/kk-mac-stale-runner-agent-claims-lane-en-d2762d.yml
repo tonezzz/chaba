@@ -1,0 +1,435 @@
+id: kk-mac-stale-runner-agent-claims-lane-en-d2762d
+title: kk-mac stale runner-agent claims lane_envelope cards then crashes — burns attempts
+column: done
+updated: 2027-01-01 04:24
+spec: 'Found during OPS-3530 Phase-1 pool proof (2026-12-28). kk-mac''s runner-agent is a Dec-12 build (~/.local/bin/runner-agent,
+  launchd-managed) that predates lane-envelope action handling. It claims executor=opencode staged cards, then fails
+  at start with ''opencode executor: list indices must be integers or slices, not str'' — three claims on opencode-doc-draft-pool-proof-20261228
+  alone (16:04, 16:10, 16:12), each burning an attempt and posting noise comms. OPENCODE_LANES=0 on kk-mac so it
+  can never serve these cards; its old agent lacks the capability gate.
+
+
+  Constraint: ansible/playbooks/deploy-runner-agent.yml explicitly excludes macOS (''kk-mac has its own launchd
+  + never-downgrade'') — no automated deploy path. kk-mac is a member device (KK sign-off for sudo).
+
+
+  Options:
+
+  1. Manually update kk-mac''s runner-agent to current scripts/board/runner-agent.py (it has the OPENCODE_LANES
+  gate + envelope parsing; kk-mac would then defer cleanly instead of crash-claiming). Needs KK or SSH access via
+  id_ed25519_opencode.
+
+  2. If kk-mac should not run dispatch cards at all, unload/disable its runner launchd job until updated.
+
+  3. Leave as-is and accept attempt-burn on every staged card (bad — attempt caps park cards in backlog).
+
+
+  Done: kk-mac either runs a current runner-agent (defer comms instead of crashes) or no longer polls board-api
+  for claimable cards.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798449454
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691229-052729-found-during-ops-3530-phase-1-
+  result: 'exit=0 11252cd1, org.opencontainers.image.source=https://github.com/github/github-mcp-server) | devin-task-25691229-052729-found-during-ops-3530-phase-1-.service:
+    Consumed 5min 40.552s CPU time over 10min 26.884s wall clock time, 1.2G memory peak.'
+  verified: true
+comms:
+- at: 2026-12-28 16:17
+  from: chaba
+  text: classified as free_lane (kw:launch* conf 1.00)
+- at: 2026-12-28 16:17
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-28 16:17
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-28 16:17
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-28 16:17
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-28 16:17
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-28 16:17
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-28 16:17
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-28 16:17
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-28 16:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-doc-draft-pool-proof-20261228'' (backlog/failed shares
+    20261228, 3530, draft, pool, proof, staged)'
+- at: 2026-12-28 16:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares device, maco,
+    managed, member, sign)'
+- at: 2026-12-28 16:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-opencode-approval-probe'' (backlog/idle shares claimable, envelope,
+    staged)'
+- at: 2026-12-28 16:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares maco, sign, ssh)'
+- at: 2026-12-28 16:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-cms-wedge-alert'' (review/done shares accept, attempt, cap)'
+- at: 2026-12-28 16:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares alone, defer,
+    instead)'
+- at: 2026-12-28 16:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-executor-envelope-queue-gate'' (backlog/idle shares defer,
+    envelope, instead)'
+- at: 2026-12-28 16:17
+  from: chaba
+  text: 'tony-dell defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 16:17
+  from: chaba
+  text: 'con01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 16:17
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 16:18
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-28 16:18
+  from: chaba
+  text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 16:18
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.20 > 0.7)'
+- at: 2026-12-28 16:18
+  from: chaba
+  text: 'mn01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 16:18
+  from: chaba
+  text: 'idc03 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 16:20
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.75 > 0.7)'
+- at: 2026-12-28 16:42
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.89 > 0.75)'
+- at: 2026-12-28 16:49
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 10.02 > 1.2)'
+- at: 2026-12-28 16:51
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.79 > 1.6)'
+- at: 2026-12-28 17:14
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 17:34
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.85 > 0.8)'
+- at: 2026-12-28 17:55
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.51 > 1.5)'
+- at: 2026-12-28 18:02
+  from: chaba
+  text: 'tony-omen defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 18:03
+  from: chaba
+  text: 'tony-macbook defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 18:14
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 19:32
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 20:17
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 20:19
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 21:18
+  from: chaba
+  text: 'kk-mac defers: disk headroom 1222MB < 2048MB floor'
+- at: 2026-12-28 21:46
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 1.64 > 1.2)'
+- at: 2026-12-28 21:52
+  from: chaba
+  text: 'kk-mac defers: disk headroom 2020MB < 2048MB floor'
+- at: 2026-12-28 22:18
+  from: chaba
+  text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>` [starvation: 73 consecutive defers — needs a human look]'
+- at: 2026-12-28 22:18
+  from: chaba
+  text: 'tony-dell defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>` [starvation: 124 consecutive defers — needs a human look]'
+- at: 2026-12-28 22:18
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.48 > 0.7)'
+- at: 2026-12-28 22:18
+  from: chaba
+  text: 'idc03 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 22:18
+  from: chaba
+  text: 'mn01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>` [starvation: 78 consecutive defers — needs a human look]'
+- at: 2026-12-28 22:19
+  from: chaba
+  text: 'con01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>` [starvation: 56 consecutive defers — needs a human look]'
+- at: 2026-12-28 22:21
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.89 > 0.7)'
+- at: 2026-12-28 23:22
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.90 > 1.6)'
+- at: 2026-12-28 23:42
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.75 > 0.75)'
+- at: 2026-12-29 00:03
+  from: chaba
+  text: 'tony-omen defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>` [starvation: 177 consecutive defers — needs a human look]'
+- at: 2026-12-29 00:03
+  from: chaba
+  text: 'tony-macbook defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — set ansible: <playbook path> or `na: <reason>` [starvation: 187 consecutive defers — needs a human look]'
+- at: 2026-12-29 03:07
+  from: devin
+  text: 'card stamped: ansible=na: kk-mac launchd runner-agent refresh is manual — deploy-runner-agent.yml excl
+    by devin: OPS-3530 ph.6 producer hygiene — ansible-first gate was blocking this card fleet-wide; disposition
+    triaged (spec-gap children inherit parent)'
+- at: 2026-12-29 03:07
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 03:08
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 03:08
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 03:08
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 03:08
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 03:09
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 03:11
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.54 > 1.5)'
+- at: 2026-12-29 03:12
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-29 03:13
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 03:42
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 03:42
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 03:42
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 03:42
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 03:42
+  from: chaba
+  text: 'mn01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 03:43
+  from: chaba
+  text: 'con01 defers: fleet devin rate-limit hold active (~28m left)'
+- at: 2026-12-29 03:43
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 03:43
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 03:44
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 03:44
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 03:45
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 04:12
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~247s left)'
+- at: 2026-12-29 04:12
+  from: chaba
+  text: 'idc02 defers: staggered release window (~206s left)'
+- at: 2026-12-29 04:12
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~169s left)'
+- at: 2026-12-29 04:12
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~130s left)'
+- at: 2026-12-29 04:12
+  from: chaba
+  text: 'con01 defers: staggered release window (~71s left)'
+- at: 2026-12-29 04:13
+  from: chaba
+  text: 'mn01 defers: staggered release window (~12s left)'
+- at: 2026-12-29 04:15
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 04:15
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 04:15
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 04:15
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 04:16
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 04:17
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 04:19
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.25 > 0.7)'
+- at: 2026-12-29 04:30
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-29 04:56
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 05:26
+  from: tony-dell
+  text: claimed
+- at: 2026-12-29 05:27
+  from: chaba
+  text: started devin-task-25691229-052729-found-during-ops-3530-phase-1- on tony-dell (dispatch executor=devin)
+- at: 2026-12-29 05:27
+  from: chaba
+  text: 'primer injected 8 lesson(s): [opencode-doc-draft-pool-proof-20261228] finished (failed): start failed:
+    openco; [opencode-doc-draft-pool-proof-20261228] finished (failed): start failed: openco; [kk-mac-stale-runner-agent-claims-lane-en-d2762d]
+    possible duplicate/overlap: li; [timer-alert-idc02-ansible-repo-sync-tooling] finished (failed): start failed:
+    o; [doc-draft-agent-local-tool-denial-fails-a90740] primer injected 8 lesson(s): [o; [opencode-doc-draft-pool-proof-20261228]
+    First live staged di'
+- at: 2026-12-29 05:27
+  from: devin
+  text: 'dispatch picked up — investigating options: reachability of kk-mac, deploy path availability, and what
+    change is possible from this worktree'
+- at: 2026-12-29 05:37
+  from: devin
+  text: 'DONE (dispatch 25691229-052729, commit 7d00fb979a0 on dispatch/25691229-052729-found-during-ops-3530-phase-1-).
+    kk-mac is unreachable (ssh_enabled:false, tailscale offline, KK sudo gate) so options 1+2 were impossible unattended
+    — implemented the done-condition board-side instead: new SSOT key execution.concurrency.runner_claim_deny declares
+    kk-mac denied; board-api do_claim refuses it at the atomic claim door (silent 400, no comms spam) and runner-agent._claimable
+    mirrors it as a /ready verdict'
+- at: 2026-12-29 05:46
+  from: tony-dell
+  text: 'finished (ok): exit=0 11252cd1, org.opencontainers.image.source=https://github.com/github/github-mcp-server)
+    | devin-task-25691229-0527'
+- at: 2026-12-29 05:46
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 05:46
+  from: chaba
+  text: pushed dispatch/25691229-052729-found-during-ops-3530-phase-1- to origin
+- at: 2026-12-29 05:46
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-29 05:46
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-29 05:54
+  from: chaba
+  text: 'merge-sweep: merged 2220c054 (dispatch/25691229-052729-found-during-ops-3530-phase-1- from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691229-052729-found-during-ops-3530-phase-1-.md)
+    — auto-closed'
+- at: 2026-12-29 05:54
+  from: local
+  text: 'pub milestone: card verified: kk-mac-stale-runner-agent-claims-lane-en-d2762d on idc03 — merged 2220c054
+    (dispatch/25691229-052729-found-during-ops-3530-phase-1- from tony-dell) -> origin/master — verified — a — merged
+    2220c054 (dispatch/25691229-052729-found-during-ops-3530-phase-1- from tony-dell) -> origin/master — verified
+    — auto-closed [evt-23c66dcf812611a9]'
+- at: 2026-12-29 05:54
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691229-052729-found-during-ops-3530-phase-1-,
+    branch dispatch/25691229-052729-found-during-ops-3530-phase-1- on tony-dell'
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (2d in done, verified)
+ref: OPS-3546
+ansible: 'na: kk-mac launchd runner-agent refresh is manual — deploy-runner-agent.yml excludes macOS; no repeatable
+  playbook'
+claim:
+  since: 2026-12-29 05:26
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-29 05:54
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691229-052729-found-during-ops-3530-phase-1-.md

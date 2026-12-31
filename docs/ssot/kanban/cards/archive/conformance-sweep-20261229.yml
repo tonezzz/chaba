@@ -1,0 +1,330 @@
+id: conformance-sweep-20261229
+title: 'conformance-sweep 20261229: 5 units vs SSOT (auto-queued)'
+column: done
+updated: 2027-01-01 04:24
+brief: Nightly SSOT-vs-code conformance slice — analyze the listed units against their mapped ssot.*.yml rubrics,
+  record verdicts via conformance-frontier.py, card drift.
+priority: medium
+program: chaba-ci
+tags:
+- ssot
+- conformance
+- audit
+- scheduled
+spec: "SSOT-CONFORMANCE SWEEP — analyze contract (verbatim, do not paraphrase):\nYou are the conformance auditor
+  for the chaba repo. For EACH unit below:\n1. Read the unit's code/files in this worktree.\n2. Load the mapped
+  SSOT rubric file(s) listed for it (paths are\n   repo-relative under docs/ssot/).\n3. VERIFY where applicable:
+  python3 -m py_compile, shellcheck-ish read,\n   run the unit's own tests if cheap, ssot-validate for ssot.*.yml.\n4.
+  Write the verdict JSON (schema in scripts/ops/conformance-frontier.py\n   header) to docs/reports/conformance/verdicts/<slug>.json
+  AND record\n   it: python3 scripts/ops/conformance-frontier.py record <unit>\n   --verdict <conformant|drift|debt|skip>
+  --ref <verdict-file-path>\n   --actor devin [--child <new-unit-path> ...]\n5. drift/debt verdicts MUST file a
+  kanban card via\n   POST https://idc03.taila0626a.ts.net:10000/card (drift findings are real work). Reusable knowledge\n
+  \  -> POST https://idc03.taila0626a.ts.net:10000/lesson or MDDB chaba-lessons.\n6. Budget: ~15 min per unit, max
+  the units listed — quality over\n   coverage; the frontier guarantees eventual full coverage.\nUnits:\n- ansible/playbooks/idc03-triage-advice-door.yml\n
+  \   paths: ansible/playbooks/idc03-triage-advice-door.yml\n    ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml,
+  docs/ssot/infrastructure/ssot.host-roles.yml, docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role
+  vs ansible change procedure + host roles/software SSOT\n- ansible/playbooks/ollama-models.yml\n    paths: ansible/playbooks/ollama-models.yml\n
+  \   ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml, docs/ssot/infrastructure/ssot.host-roles.yml,
+  docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role vs ansible change procedure + host roles/software
+  SSOT\n- ansible/playbooks/ollama-tune.yml\n    paths: ansible/playbooks/ollama-tune.yml\n    ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml,
+  docs/ssot/infrastructure/ssot.host-roles.yml, docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role
+  vs ansible change procedure + host roles/software SSOT\n- ansible/playbooks/openchamber-rdp-launcher.yml\n    paths:
+  ansible/playbooks/openchamber-rdp-launcher.yml\n    ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml,
+  docs/ssot/infrastructure/ssot.host-roles.yml, docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role
+  vs ansible change procedure + host roles/software SSOT\n- ansible/playbooks/openchamber-update.yml\n    paths:
+  ansible/playbooks/openchamber-update.yml\n    ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml,
+  docs/ssot/infrastructure/ssot.host-roles.yml, docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role
+  vs ansible change procedure + host roles/software SSOT"
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  touched_paths:
+  - ansible/playbooks/idc03-triage-advice-door.yml
+  - ansible/playbooks/ollama-models.yml
+  - ansible/playbooks/ollama-tune.yml
+  - ansible/playbooks/openchamber-rdp-launcher.yml
+  - ansible/playbooks/openchamber-update.yml
+  - docs/reports/conformance/verdicts
+  - docs/ssot
+  - docs/ssot/infrastructure/ssot.ansible-change-procedure.yml
+  - docs/ssot/infrastructure/ssot.host-roles.yml
+  - docs/ssot/infrastructure/ssot.host-software.yml
+  - host:idc03
+  - scripts/ops/conformance-frontier.py
+  status: done
+  queued_at: 1798554728
+  runner: con01
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-30 10:30
+  verified: true
+ref: AUD-3669
+comms:
+- at: 2026-12-29 21:32
+  from: chaba
+  text: auto-queued by conformance-sweep job (5 pending of 2218)
+- at: 2026-12-29 21:32
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 21:32
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 21:32
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 21:32
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 21:32
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2026-12-29 21:32
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-29 21:32
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-29 21:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-sweep-20261228'' (review/done shares against, analyze,
+    frontier, listed, mapped, nightly)'
+- at: 2026-12-29 21:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (backlog/queued shares load, net,
+    playbook, reusable)'
+- at: 2026-12-29 21:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (review/done shares contract,
+    max, min)'
+- at: 2026-12-29 21:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares cheap,
+    door, lesson, write)'
+- at: 2026-12-29 21:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-host-cpu-saturation-wedge-residual'' (backlog/idle shares
+    load, ollama, write)'
+- at: 2026-12-29 21:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/queued shares cheap,
+    playbook)'
+- at: 2026-12-29 21:32
+  from: chaba
+  text: 'tony-macbook defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 21:32
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.13 > 0.7)'
+- at: 2026-12-29 21:32
+  from: chaba
+  text: 'tony-dell defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 21:32
+  from: chaba
+  text: 'mn01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 21:32
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.14 > 0.7)'
+- at: 2026-12-29 21:32
+  from: chaba
+  text: 'idc03 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 21:32
+  from: chaba
+  text: 'con01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 21:35
+  from: chaba
+  text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 21:37
+  from: chaba
+  text: 'tony-omen defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-29 21:40
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-29 21:42
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.07 > 0.8)'
+- at: 2026-12-29 22:25
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.15 > 1.6)'
+- at: 2026-12-29 23:21
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-29 23:48
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
+- at: 2026-12-30 03:32
+  from: chaba
+  text: 'tony-macbook defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — set ansible: <playbook path> or `na: <reason>` [starvation: 348 consecutive defers — needs a human look]'
+- at: 2026-12-30 03:33
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.72 > 0.7)'
+- at: 2026-12-30 03:33
+  from: chaba
+  text: 'mn01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>` [starvation: 257 consecutive defers — needs a human look]'
+- at: 2026-12-30 03:33
+  from: chaba
+  text: 'con01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>` [starvation: 188 consecutive defers — needs a human look]'
+- at: 2026-12-30 03:33
+  from: chaba
+  text: 'idc03 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>` [starvation: 348 consecutive defers — needs a human look]'
+- at: 2026-12-30 03:35
+  from: chaba
+  text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>` [starvation: 331 consecutive defers — needs a human look]'
+- at: 2026-12-30 03:37
+  from: chaba
+  text: 'tony-dell defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>` [starvation: 280 consecutive defers — needs a human look]'
+- at: 2026-12-30 03:40
+  from: chaba
+  text: 'tony-omen defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>` [starvation: 206 consecutive defers — needs a human look]'
+- at: 2026-12-30 03:40
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.51 > 1.5)'
+- at: 2026-12-30 03:43
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 13.16 > 0.8)'
+- at: 2026-12-30 03:46
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-30 06:18
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 4.51 > 1.6)'
+- at: 2026-12-30 06:31
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.87 > 0.75)'
+- at: 2026-12-30 08:15
+  from: devin
+  text: 'card stamped: ansible=na: repo-code-work, no infra mutation by devin: ansible-gate sweep: repo-code-work
+    disposition'
+- at: 2026-12-30 08:15
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 08:16
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 08:16
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 08:16
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 08:19
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 08:23
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 09:27
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 09:32
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 09:41
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 4.42 > 1.5)'
+- at: 2026-12-30 09:44
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 3.17 > 0.8)'
+- at: 2026-12-30 09:47
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.82 > 0.7)'
+- at: 2026-12-30 10:16
+  from: con01
+  text: claimed
+- at: 2026-12-30 10:19
+  from: chaba
+  text: started devin-task-20261230-101827-ssot-conformance-sweep-analyze on con01 (dispatch executor=devin)
+- at: 2026-12-30 10:19
+  from: devin
+  text: 'Conformance sweep started: auditing 5 ansible playbooks against ansible-change-procedure/host-roles/host-software
+    SSOT; will write verdict JSONs and record via conformance-frontier.'
+- at: 2026-12-30 10:19
+  from: chaba
+  text: 'primer injected 8 lesson(s): [conformance-sweep-20261226] attempt 2 running on tony-dell: prior attempt
+    never; `conformance-frontier.py record` emits `verdict_file: null` when the agent pre-w; Conformance-sweep dispatches
+    re-queue the same units nightly; before re-auditing; Mutating ansible playbooks in this repo converge on a gated-apply
+    pattern (`*_ap; conformance-frontier.py `record` with `--ref docs/...json` but no `--verdict-fil; [conformance-sweep-20261227]
+    primer injected 8 lesson(s): [co'
+- at: 2026-12-30 10:26
+  from: devin
+  text: 'DONE — audited all 5 playbook units vs ansible-change-procedure/host-roles/host-software (+ollama-models/audit.hosts
+    where relevant). Verdicts: ollama-tune + openchamber-rdp-launcher conformant; idc03-triage-advice-door, ollama-models,
+    openchamber-update drift. ansible --syntax-check rc=0 on all 5 (con01, real inventory). Verdict JSONs committed
+    in dispatch-outcome-20261230-101827 worktree (commit 0e02efe6a8c); frontier records + cv| comms posted. Drift
+    carded: AUD-3734 ollama-models gated-apply'
+- at: 2026-12-30 10:30
+  from: chaba
+  text: 'merge-sweep: devin-task-20261230-101827-ssot-conformance-sweep-analyze no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-30 10:31
+  from: chaba
+  text: 'merge-sweep: merged e2e443da (dispatch/20261230-101827-ssot-conformance-sweep-analyze from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261230-101827-ssot-conformance-sweep-analyze.md)
+    — auto-closed'
+- at: 2026-12-30 10:31
+  from: local
+  text: 'pub milestone: card verified: conformance-sweep-20261229 on idc03 — merged e2e443da (dispatch/20261230-101827-ssot-conformance-sweep-analyze
+    from con01) -> origin/master — verified — auto- — merged e2e443da (dispatch/20261230-101827-ssot-conformance-sweep-analyze
+    from con01) -> origin/master — verified — auto-closed [evt-38de25f69718b4cd]'
+- at: 2026-12-30 10:31
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261230-101827-ssot-conformance-sweep-analyze,
+    branch dispatch/20261230-101827-ssot-conformance-sweep-analyze on con01'
+- at: 2026-12-30 10:38
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-30 10:38
+  from: chaba
+  text: pushed dispatch/20261230-101827-ssot-conformance-sweep-analyze to origin
+- at: 2026-12-30 10:38
+  from: chaba
+  text: dispatch/20261230-101827-ssot-conformance-sweep-analyze already in origin/master (ancestor check after merge
+    failure)
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (1d in done, verified)
+ansible: 'na: repo-code-work, no infra mutation'
+claim:
+  since: 2026-12-30 10:16
+auto_close:
+  by: merge-sweep
+  at: 2026-12-30 10:31
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261230-101827-ssot-conformance-sweep-analyze.md

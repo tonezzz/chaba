@@ -1,152 +1,263 @@
 id: timer-alert-tony-omen-verify-docs
 title: Timer verify-docs on tony-omen failing
 column: done
-updated: 2026-12-26 04:24
+updated: 2027-01-01 04:24
 priority: high
+auto_done_when:
+- job_green:verify-docs@tony_omen
+autonomy: t2
 tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-13 02:00) of `verify-docs.service` on `tony-omen` result=exit-code — investigate journal: `journalctl
+note: 'Last run (12-27 02:01) of `verify-docs.service` on `tony-omen` result=exit-code — investigate journal: `journalctl
   --user -u verify-docs.service` on the host. See CMS `timer-timeline-tony-omen`.'
-ref: OPS-2241
+ref: OPS-3470
 comms:
-- at: 2026-12-13 02:16
+- at: 2026-12-27 02:18
   from: devin
   text: card captured via board-api
-- at: 2026-12-13 02:26
+- at: 2026-12-27 02:29
   from: devin
-  text: '[still suspicious] Last run (12-13 02:00) of `verify-docs.service` on `tony-omen` result=exit-code — investigate
+  text: '[still suspicious] Last run (12-27 02:01) of `verify-docs.service` on `tony-omen` result=exit-code — investigate
     journal: `journalctl --user -u verify-docs.service` on the host. See CMS `timer-timeline-tony-omen`.'
-- at: 2026-12-13 07:24
+- at: 2026-12-27 07:20
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-- at: 2026-12-13 17:13
+- at: 2026-12-28 06:33
+  from: chaba
+  text: 'spec-refs-verify 2026-12-28: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card timer-alert-tony-omen-verify-docs (backlog, OPS-3470) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-28"}}'
+- at: 2026-12-29 16:19
   from: devin
-  text: 'evidence: exit 1 in 1.9s — immediate failure, path/config. queued.'
-- at: 2026-12-13 17:13
+  text: 'Triage (2026-12-29): active/timer-failing — Timer alert still suspicious/failing per recent comms. Next:
+    inspect journal on target host, fix root cause, verify next run green.'
+- at: 2026-12-29 16:19
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-29, ansible=na: triage pass; use ansible/SSOT path if host mutation
+    is required by devin: bulk triage: stamp missing metadata'
+- at: 2026-12-29 16:58
   from: chaba
-  text: classified as free_lane (timer-alert conf 1.00)
-- at: 2026-12-13 17:13
-  from: chaba
-  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
-- at: 2026-12-13 17:13
-  from: tony
+  text: auto-routed to executor=claude (task_class=repo_fix)
+- at: 2026-12-29 16:58
+  from: devin
   text: queued for processing
-- at: 2026-12-13 17:13
+- at: 2026-12-29 16:58
   from: chaba
-  text: 'mn01 defers: host overloaded (5m load/core 1.17 > 0.75)'
-- at: 2026-12-13 17:14
-  from: tony-dell
-  text: claimed
-- at: 2026-12-13 17:14
+  text: 'NOTE: possible file/host overlap with active card(s): restart-cadence-evidence-2026-12 (host:tony-omen);
+    ssot-audit-hosts-yml-declare-earlyoom-se-09d0af (host:tony-omen); timer-alert-tony-omen-ha-fabric-cms (host:tony-omen);
+    timer-alert-tony-omen-model-bench (host:tony-omen) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 16:58
   from: chaba
-  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
-    the card stays queued for a Linux runner (executor=opencode/script serve here)'
-- at: 2026-12-13 17:15
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 16:58
   from: chaba
-  text: started devin-task-25691213-171526-investigate-the-failure-of-ver on tony-dell (dispatch executor=devin)
-- at: 2026-12-13 17:15
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-29 16:58
   from: chaba
-  text: 'primer injected 8 lesson(s): [timer-alert-idc03-embed-lane-lessons] [still suspicious] Last run (12-07
-    20:31); [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: log-shipper (Lo; [job-auto-health-idc03]
-    [job-health-sweep] NEW failure on idc03: chaba-nag (Chab; [job-auto-health-idc03] [job-health-sweep] NEW failure
-    on idc03: chaba-nag (Chab; [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: chaba-report-wa;
-    [job-auto-health-tony-dell] [job-health-sweep] NEW failure on'
-- at: 2026-12-13 17:15
-  from: devin
-  text: 'picked up: inspecting verify-docs.service journal on tony-omen'
-- at: 2026-12-13 17:15
+  text: 'idc03 defers: host overloaded (5m load/core 0.91 > 0.7)'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 16:59
   from: chaba
   text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
-- at: 2026-12-13 17:17
+- at: 2026-12-29 17:00
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 17:01
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 17:01
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 17:03
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-29 17:03
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.18 > 0.8)'
+- at: 2026-12-29 17:09
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.78 > 0.7)'
+- at: 2026-12-29 17:13
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 17:31
+  from: chaba
+  text: 'idc03 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 17:37
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-29 17:37
+  from: tony-omen
+  text: claimed
+- at: 2026-12-29 17:39
+  from: chaba
+  text: started devin-task-20261229-173902-goal-investigate-the-failing-v on tony-omen (dispatch executor=claude)
+- at: 2026-12-29 17:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): "Spec-gap ''verify via service logs'' items can be satisfied in-session when
+    the d; [job-auto-health-con01] [job-health-sweep] NEW failure on con01: log-shipper (Lo; [job-auto-health-idc02]
+    [job-health-sweep] NEW failure on idc02: log-shipper (Lo; [timer-alert-idc03-prune-old-docs] finished (failed):
+    exit=1 ate-the-failure-of-; "The converge service deletes /tmp/runner-converge-<pid>/ (incl. fleet-apply.txt;
+    "runner-tools-converge fleet pass failing at APPLY means zero'
+- at: 2026-12-29 17:39
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261229-173902-goal-investigate-the-failing-v.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-29 17:39
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-29 18:09'
+- at: 2026-12-29 17:39
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.83 > 0.8)'
+- at: 2026-12-29 18:09
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.34 > 1.6)'
+- at: 2026-12-29 18:14
+  from: tony-omen
+  text: claimed
+- at: 2026-12-29 18:16
+  from: chaba
+  text: started devin-task-20261229-181557-goal-investigate-the-failing-v on tony-omen (dispatch executor=claude)
+- at: 2026-12-29 18:16
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-tony-omen-verify-docs] finished (failed): exit=1 evin-task-20261229;
+    [timer-alert-idc03-chaba-archive-digest] finished (failed): exit=1 17-goal-inves; "Spec-gap ''verify via service
+    logs'' items can be satisfied in-session when the d; [job-auto-health-con01] [job-health-sweep] NEW failure
+    on con01: log-shipper (Lo; [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: log-shipper (Lo;
+    [timer-alert-idc03-chaba-archive-digest] finished (failed): e'
+- at: 2026-12-29 18:20
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261229-181557-goal-investigate-the-failing-v.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-29 18:20
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-29 19:20'
+- at: 2026-12-29 21:20
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-29 21:20
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 21:20
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 21:20
+  from: idc02
+  text: claimed
+- at: 2026-12-29 21:20
+  from: chaba
+  text: claude auto-route not servable on this host — falling back to devin
+- at: 2026-12-29 21:21
+  from: chaba
+  text: started devin-task-20261229-212142-goal-investigate-the-failing-v on idc02 (dispatch executor=claude)
+- at: 2026-12-29 21:21
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-tony-omen-verify-docs] finished (failed): exit=1 evin-task-20261229;
+    [job-auto-health-idc02] [job-health-sweep] NEW failure on idc02: log-shipper (Lo; [timer-alert-idc03-chaba-archive-digest]
+    finished (failed): exit=1 17-goal-inves; [timer-alert-tony-omen-verify-docs] finished (failed): exit=1 evin-task-20261229;
+    "Spec-gap ''verify via service logs'' items can be satisfied in-session when the d; [job-auto-health-con01]
+    [job-health-sweep] NEW failure on con'
+- at: 2026-12-29 21:29
   from: devin
-  text: 'FIXED+VERIFIED: root cause = 26 empty *.yml.tmp files committed under docs/ssot/focus-inbox (verify-docs.sh
-    fails on any 0-byte file). Removed them repo-side (dispatch branch commit c7e6df5246c) and on tony-omen checkout;
-    manual systemctl --user start verify-docs.service ran rc=0/SUCCESS at 17:17, verify.log shows Verification completed
-    successfully. Outcome doc: dispatch-outcome-25691213-171526-investigate-the-failure-of-ver.md'
-- at: 2026-12-13 17:18
+  text: 'Diagnosis complete (idc02 dispatch): verify-docs.service exits 1 because scripts/verify-docs.sh finds 2
+    zero-byte files under docs/ — docs/reports/lesson-audit/lesson-audit-2026-12-17.json + -12-18.json, committed
+    empty (blob e69de29) by kanban-bot sweep 87a91d59520 on 12-18 15:57. journalctl has no entries because tony-omen
+    rebooted 12-28 11:39 (user journal = current boot only); verify.log shows both 12-20 and 12-27 Sunday runs failing
+    at exactly this check. CMS timer-timeline-tony-omen leaf ('
+- at: 2026-12-29 21:30
+  from: devin
+  text: 'DONE (diagnosis-only per card scope). verify-docs.service exits 1 because verify-docs.sh finds 2 git-tracked
+    0-byte files — docs/reports/lesson-audit/lesson-audit-2026-12-17.json + -12-18.json (empty blob, kanban-bot
+    commit 87a91d59520, 12-18 15:57). journalctl empty because tony-omen rebooted 12-28 — verify.log holds the real
+    evidence (12-20 + 12-27 runs, same 2 files). CMS timer-timeline-tony-omen confirms exit-code, leaf fresh. All
+    other checks pass on-host. Upstream: 12-17/18 chaba-lessons-a'
+- at: 2026-12-29 21:33
+  from: idc02
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261229-212142-goal-investigate-the-failing-v/transcript.json
+    | devin-task-'
+- at: 2026-12-29 21:33
   from: chaba
-  text: 'merge-sweep: devin-task-25691213-171526-investigate-the-failure-of-ver no longer active on tony-dell but
-    card still says running — sweeping its branch'
-- at: 2026-12-13 17:18
+  text: ran under executor=devin provider=devin
+- at: 2026-12-29 21:33
   from: chaba
-  text: 'merge-sweep: merged 2f97da6e (dispatch/25691213-171526-investigate-the-failure-of-ver from tony-dell) ->
-    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691213-171526-investigate-the-failure-of-ver.md)
-    — auto-closed'
-- at: 2026-12-13 17:18
-  from: local
-  text: 'pub milestone: card verified: timer-alert-tony-omen-verify-docs on idc03 — merged 2f97da6e (dispatch/25691213-171526-investigate-the-failure-of-ver
-    from tony-dell) -> origin/master — verified — a — merged 2f97da6e (dispatch/25691213-171526-investigate-the-failure-of-ver
-    from tony-dell) -> origin/master — verified — auto-closed [evt-c7c20c52f4ccca38]'
-- at: 2026-12-13 17:18
+  text: pushed dispatch/20261229-212142-goal-investigate-the-failing-v to origin
+- at: 2026-12-29 21:33
   from: chaba
-  text: ran under executor=devin provider=devin model=swe-2-flash-medium
-- at: 2026-12-13 17:18
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-29 21:33
   from: chaba
-  text: pushed dispatch/25691213-171526-investigate-the-failure-of-ver to origin
-- at: 2026-12-13 17:18
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 125.7s)
+- at: 2026-12-29 21:33
   from: chaba
-  text: 'auto-merge not done: worktree add: Preparing worktree (detached HEAD 2f97da6e2d7)
-
-    error: unable to write file .dispatch-scratch/nestroot/doc-pilot/audio/music-bed-ducked-v1.wav
-
-    error: unable to write file .dispatch-scratch/nestroot/doc — close will block until merged'
-- at: 2026-12-13 17:18
+  text: auto-merged 8af47d3d (dispatch/20261229-212142-goal-investigate-the-failing-v) → origin/master
+- at: 2026-12-29 21:33
   from: chaba
-  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691213-171526-investigate-the-failure-of-ver,
-    branch dispatch/25691213-171526-investigate-the-failure-of-ver'
-- at: 2026-12-20 02:21
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-212142-goal-investigate-the-failing-v,
+    branch dispatch/20261229-212142-goal-investigate-the-failing-v'
+- at: 2026-12-29 21:40
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-29 21:40
   from: tony
   text: moved done -> backlog
-- at: 2026-12-20 02:21
+- at: 2026-12-30 14:22
   from: devin
-  text: '[reopened — condition recurred] Last run (12-20 02:03) of `verify-docs.service` on `tony-omen` result=exit-code
-    — investigate journal: `journalctl --user -u verify-docs.service` on the host. See CMS `timer-timeline-tony-omen`.'
-- at: 2026-12-20 02:31
-  from: devin
-  text: '[still suspicious] Last run (12-20 02:03) of `verify-docs.service` on `tony-omen` result=exit-code — investigate
-    journal: `journalctl --user -u verify-docs.service` on the host. See CMS `timer-timeline-tony-omen`.'
-- at: 2026-12-22 12:33
+  text: '[auto-resolved] last run result=success at 12-30 14:01 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-30 14:22
   from: chaba
-  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
-
-    card timer-alert-tony-omen-verify-docs (backlog, OPS-2241) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-22"}}'
-- at: 2026-12-22 13:55
-  from: chaba
-  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
-
-    card timer-alert-tony-omen-verify-docs (backlog, OPS-2241) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-22"}}'
-- at: 2026-12-24 09:03
+  text: 'merge guard: no session branch/worktree for 20261229-212142-goal-investigate-the-failing-v — nothing to
+    verify'
+- at: 2026-12-30 14:22
   from: tony
   text: closed by tony
-- at: 2026-12-24 09:03
+- at: 2026-12-30 14:22
   from: chaba
-  text: session steep-axolot… hidden on tony-dell
-- at: 2026-12-26 04:24
+  text: session stupendous-t… hidden on idc02
+- at: 2027-01-01 04:24
   from: tony
   text: archived (1d in done, verified)
-spec: 'Investigate the failure of `verify-docs.service` on host tony-omen, which had a result=exit-code on the 2026-12-13
-  02:00 run. Inspect the systemd user journal using `journalctl --user -u verify-docs.service` on tony-omen and
-  cross-reference the CMS timeline `timer-timeline-tony-omen`. Fix the root cause of the service failure and ensure
-  a subsequent manual run of the service succeeds. Repo: chaba. Constraints: Only inspect and fix the service on
-  tony-omen without altering unrelated host configurations. Done-condition: `systemctl --user status verify-docs.service`
-  on tony-omen shows an active/exited success status and the latest run yields exit code 0.'
+spec: 'Goal: Investigate the failing `verify-docs.service` timer on `tony-omen` by inspecting its systemd user journal
+  via `journalctl --user -u verify-docs.service`. Target host: `tony-omen`. Target repo: `chaba` (fleet ops and
+  host services domain). Constraints: Only investigate and diagnose the failure using the host journal and CMS `timer-timeline-tony-omen`.
+  Done-condition: The runner produces a diagnosis of the exit-code failure referencing journal output and CMS timeline
+  context without requiring further conversation.'
+spec_verified: '2026-12-29'
+ansible: 'na: triage pass; use ansible/SSOT path if host mutation is required'
 action:
   type: dispatch
   status: done
-  lane: free_lane
-  lane_source: timer-alert
-  executor: devin
-  runner: tony-dell
+  queued_at: 1798554011
+  task_class: repo_fix
+  executor: claude
+  executor_source: queue
   repo: chaba
   attempts: 1
-  sweep:
-    stale_running: 2026-12-13 17:18
+  last_failure: 'exit=1 evin-task-20261229-181557-goal-investigate-the-failing-v.service: Failed with result ''exit-code''.
+    | devin-task-20261229-181557-goal-investigate-the-failing-v.service: Consumed 3.936s CPU time over 7.224s wall
+    clock time, 254.1M memory peak.'
+  runner: idc02
+  task_id: 20261229-212142-goal-investigate-the-failing-v
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261229-212142-goal-investigate-the-failing-v/transcript.json
+    | devin-task-20261229-212142-goal-investigate-the-failing-v.service: Consumed 1min 9.432s CPU time, 403.2M memory
+    peak, 0B memory swap peak.'
   verified: true
 claim:
-  since: 2026-12-13 17:14
+  since: 2026-12-29 21:20
+review_kind: verify
 auto_close:
   by: merge-sweep
-  at: 2026-12-13 17:18
-  note: verified — exit_code=0; outcome doc dispatch-outcome-25691213-171526-investigate-the-failure-of-ver.md
+  at: 2026-12-29 21:40
+  note: verified — evidence checks green, closing itself

@@ -1,0 +1,783 @@
+id: chaba-phone-store-forward-spec-gap-spec-gap
+title: 'chaba-phone-store-forward-spec-gap: spec-gap remainder (1 item(s))'
+column: done
+updated: 2027-01-01 04:24
+brief: 'Auto-carded by merge-sweep: dispatch 25691225-020523-remainder-of-chaba-phone-store covered only part of
+  chaba-phone-store-forward-spec-gap''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of chaba-phone-store-forward-spec-gap — spec_coverage gap declared by dispatch 25691225-020523-remainder-of-chaba-phone-store
+  (outcome doc dispatch-outcome-25691225-020523-remainder-of-chaba-phone-store.md).
+
+  Parent card: docs/ssot/kanban/cards/chaba-phone-store-forward-spec-gap.yml — read its spec and comms for full
+  context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=2 root=chaba-phone-store-forward sig=e4a78eba1e97f95f run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - VERIFY: enable airplane mode, trigger phone-cmd status + location, disable airplane mode -> queued items flush
+  in order; kill app mid-queue -> nothing lost
+
+
+  --- parent spec (context) ---
+
+  REMAINDER of chaba-phone-store-forward — spec_coverage gap declared by dispatch 20261223-113948-feature-durable-outbox-in-chab
+  (outcome doc dispatch-outcome-20261223-113948-feature-durable-outbox-in-chab.md).
+
+  Parent card: docs/ssot/kanban/cards/chaba-phone-store-forward.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - ALSO evaluate porting to nest-agent.py (Termux side) — same JSONL-spool pattern is ~30 lines; prevents heartbeat
+  gaps when only Termux is alive
+
+  - VERIFY: enable airplane mode, trigger phone-cmd status + location, disable airplane mode -> queued items flush
+  in order; kill app mid-queue -> nothing lost
+
+
+  --- parent spec (context) ---
+
+  FEATURE: durable outbox in Chaba App (github.com/tonezzz/chaba-phone) — and mirror the pattern for nest-agent.py
+  if cheap.
+
+
+  REQUIREMENTS:
+
+  - Queue: Room or DataStore entity {kind, payload_json, created_at, attempts, last_error}. Kinds: job-heartbeat,
+  location-ping, phone-cmd-result, board-event, telemetry-batch.
+
+  - Flush: on network-up callback + periodic retry with exponential backoff; cap queue size (drop oldest telemetry,
+  never drop phone-cmd results); idempotency keys so board-api dedupes (POST /job and /comment already tolerate
+  retries — verify).
+
+  - Battery-aware: defer flush when battery <15% and not charging (ties into v0.2 battery exemption work).
+
+  - Surface queue depth in status phone-cmd output.
+
+  - ALSO evaluate porting to nest-agent.py (Termux side) — same JSONL-spool pattern is ~30 lines; prevents heartbeat
+  gaps when only Termux is alive.
+
+
+  VERIFY: enable airplane mode, trigger phone-cmd status + location, disable airplane mode -> queued items flush
+  in order; kill app mid-queue -> nothing lost.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1798139891
+  lane: devin
+  lane_source: fallback
+  runner: con01
+  attempts: 1
+  task_id: 20261229-100900-remainder-of-chaba-phone-store
+  sweep:
+    stale_running: 2026-12-29 10:22
+  verified: true
+comms:
+- at: 2026-12-28 04:15
+  from: chaba
+  text: 'idc02 defers: staggered release window (~199s left)'
+- at: 2026-12-28 04:15
+  from: chaba
+  text: 'con01 defers: staggered release window (~81s left)'
+- at: 2026-12-28 04:19
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 04:21
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 04:24
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.73 > 1.6)'
+- at: 2026-12-28 04:25
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 05:32
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 05:40
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.16 > 0.8)'
+- at: 2026-12-28 06:33
+  from: chaba
+  text: 'spec-refs-verify 2026-12-28: 1 refs, 1 ok, 0 stale, 0 missing
+
+    card chaba-phone-store-forward-spec-gap-spec-gap (backlog, OPS-3264) — judge, then stamp spec_verified via /card-set
+    {set:{spec_verified:"2026-12-28"}}'
+- at: 2026-12-28 07:00
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.81 > 0.7)'
+- at: 2026-12-28 08:19
+  from: chaba
+  text: 'con01 defers: staggered release window (~122s left)'
+- at: 2026-12-28 08:20
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~183s left)'
+- at: 2026-12-28 08:20
+  from: chaba
+  text: 'mn01 defers: staggered release window (~36s left)'
+- at: 2026-12-28 08:20
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~138s left)'
+- at: 2026-12-28 08:20
+  from: chaba
+  text: 'idc02 defers: staggered release window (~192s left)'
+- at: 2026-12-28 08:21
+  from: chaba
+  text: 'tony-macbook defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-28 08:25
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 08:26
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.71 > 0.7)'
+- at: 2026-12-28 08:27
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-28 08:40
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 09:45
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.88 > 0.75)'
+- at: 2026-12-28 09:52
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 10:05
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 10:34
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.34 > 1.2)'
+- at: 2026-12-28 11:28
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-28 11:32
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-28T05:02:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 11:32
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-28T05:02:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 11:32
+  from: chaba
+  text: 'con01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-28 11:33
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-28T05:02:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 11:33
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-28T05:02:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 11:33
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-28T05:02:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 11:41
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.86 > 0.8)'
+- at: 2026-12-28 11:44
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.79 > 1.6)'
+- at: 2026-12-28 12:02
+  from: chaba
+  text: 'mn01 defers: staggered release window (~69s left)'
+- at: 2026-12-28 12:02
+  from: chaba
+  text: 'con01 defers: staggered release window (~116s left)'
+- at: 2026-12-28 12:02
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~163s left)'
+- at: 2026-12-28 12:02
+  from: chaba
+  text: 'idc02 defers: staggered release window (~215s left)'
+- at: 2026-12-28 12:04
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 12:05
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 12:06
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 13:19
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 14:26
+  from: chaba
+  text: 'tony-macbook defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-28 14:27
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.32 > 0.7)'
+- at: 2026-12-28 14:39
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-28 14:47
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-28 15:39
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 16:00
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 16:01
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 16:01
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 16:17
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 16:42
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.89 > 0.75)'
+- at: 2026-12-28 16:49
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 10.02 > 1.2)'
+- at: 2026-12-28 17:42
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.91 > 0.8)'
+- at: 2026-12-28 17:44
+  from: chaba
+  text: 'idc02 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-28 17:44
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-28T11:14:42Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 17:45
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-28T11:14:42Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 17:45
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-28T11:14:42Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 17:45
+  from: chaba
+  text: 'con01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-28 17:45
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-28T11:14:42Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 17:46
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-28T11:14:42Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 17:55
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.51 > 1.5)'
+- at: 2026-12-28 18:02
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-28T11:22:51Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 18:03
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-28T11:22:51Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 18:22
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.79 > 1.6)'
+- at: 2026-12-28 18:23
+  from: chaba
+  text: 'mn01 defers: staggered release window (~56s left)'
+- at: 2026-12-28 18:23
+  from: chaba
+  text: 'idc02 defers: staggered release window (~200s left)'
+- at: 2026-12-28 18:25
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-28 18:27
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 18:31
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 18:35
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 18:37
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 19:03
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 19:43
+  from: chaba
+  text: 'tony-omen defers: {"error": "not claimable — no declared runner can serve: spec/brief/action cites live
+    infra but `ansible:` is missing or not a valid disposition — set ansible:'
+- at: 2026-12-28 20:02
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 20:09
+  from: chaba
+  text: 'idc02 defers: {"error": "not claimable — no declared runner can serve: spec/brief/action cites live infra
+    but `ansible:` is missing or not a valid disposition — set ansible:'
+- at: 2026-12-28 20:17
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 20:27
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.98 > 0.7)'
+- at: 2026-12-28 20:44
+  from: chaba
+  text: 'mn01 defers: {"error": "not claimable — no declared runner can serve: spec/brief/action cites live infra
+    but `ansible:` is missing or not a valid disposition — set ansible:'
+- at: 2026-12-28 20:52
+  from: chaba
+  text: 'tony-dell defers: {"error": "not claimable — no declared runner can serve: spec/brief/action cites live
+    infra but `ansible:` is missing or not a valid disposition — set ansible:'
+- at: 2026-12-28 20:53
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.74 > 0.7)'
+- at: 2026-12-28 21:02
+  from: chaba
+  text: 'con01 defers: {"error": "not claimable — no declared runner can serve: spec/brief/action cites live infra
+    but `ansible:` is missing or not a valid disposition — set ansible:'
+- at: 2026-12-28 21:02
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-28 21:18
+  from: chaba
+  text: 'kk-mac defers: disk headroom 1222MB < 2048MB floor'
+- at: 2026-12-28 21:46
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 1.64 > 1.2)'
+- at: 2026-12-28 21:52
+  from: chaba
+  text: 'kk-mac defers: disk headroom 2020MB < 2048MB floor'
+- at: 2026-12-28 23:42
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.75 > 0.75)'
+- at: 2026-12-28 23:56
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-28T17:25:04Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 23:57
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-28T17:25:04Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 23:57
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-28T17:25:04Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 23:57
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-28T17:25:04Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 00:06
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-28T17:25:04Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 00:25
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~200s left)'
+- at: 2026-12-29 00:25
+  from: chaba
+  text: 'con01 defers: staggered release window (~112s left)'
+- at: 2026-12-29 00:25
+  from: chaba
+  text: 'mn01 defers: staggered release window (~56s left)'
+- at: 2026-12-29 00:25
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~249s left)'
+- at: 2026-12-29 00:27
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 00:28
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 00:29
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 00:29
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 00:30
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 00:30
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 01:03
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.71 > 1.6)'
+- at: 2026-12-29 01:37
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 01:49
+  from: chaba
+  text: 'tony-omen defers: {"error": "not claimable — no declared runner can serve: spec/brief/action cites live
+    infra but `ansible:` is missing or not a valid disposition — set ansible:'
+- at: 2026-12-29 02:27
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 5.72 > 0.7)'
+- at: 2026-12-29 02:35
+  from: chaba
+  text: 'idc02 defers: {"error": "not claimable — no declared runner can serve: spec/brief/action cites live infra
+    but `ansible:` is missing or not a valid disposition — set ansible:'
+- at: 2026-12-29 03:11
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.54 > 1.5)'
+- at: 2026-12-29 03:42
+  from: chaba
+  text: 'tony-omen defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 03:42
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 03:42
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 03:42
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 03:42
+  from: chaba
+  text: 'con01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 03:42
+  from: chaba
+  text: 'mn01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 03:43
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 03:43
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 03:43
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 03:43
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 03:44
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 04:12
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~254s left)'
+- at: 2026-12-29 04:12
+  from: chaba
+  text: 'idc02 defers: staggered release window (~211s left)'
+- at: 2026-12-29 04:12
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~174s left)'
+- at: 2026-12-29 04:12
+  from: chaba
+  text: 'con01 defers: staggered release window (~91s left)'
+- at: 2026-12-29 04:12
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~134s left)'
+- at: 2026-12-29 04:12
+  from: chaba
+  text: 'mn01 defers: staggered release window (~15s left)'
+- at: 2026-12-29 04:14
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 04:15
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 04:15
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 04:16
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 04:17
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 04:30
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-29 04:56
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 04:56
+  from: chaba
+  text: 'con01 defers: {"error": "not claimable — no declared runner can serve: spec/brief/action cites live infra
+    but `ansible:` is missing or not a valid disposition — set ansible:'
+- at: 2026-12-29 05:07
+  from: chaba
+  text: 'tony-dell defers: {"error": "not claimable — no declared runner can serve: spec/brief/action cites live
+    infra but `ansible:` is missing or not a valid disposition — set ansible:'
+- at: 2026-12-29 06:35
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.79 > 0.75)'
+- at: 2026-12-29 06:56
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.74 > 0.7)'
+- at: 2026-12-29 07:48
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 07:48
+  from: chaba
+  text: 'con01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 07:48
+  from: chaba
+  text: 'mn01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 07:49
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-29T01:19:08Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 07:49
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-29T01:19:08Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 07:50
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-29T01:19:08Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 07:50
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-29T01:19:08Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 07:50
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-29T01:19:08Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 07:50
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-29T01:19:08Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 07:51
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-29T01:19:08Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 08:07
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
+- at: 2026-12-29 08:28
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.40 > 0.7)'
+- at: 2026-12-29 08:35
+  from: chaba
+  text: 'idc02 defers: staggered release window (~227s left)'
+- at: 2026-12-29 08:35
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~168s left)'
+- at: 2026-12-29 08:35
+  from: chaba
+  text: 'mn01 defers: staggered release window (~25s left)'
+- at: 2026-12-29 08:35
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~218s left)'
+- at: 2026-12-29 08:35
+  from: chaba
+  text: 'con01 defers: staggered release window (~70s left)'
+- at: 2026-12-29 08:36
+  from: chaba
+  text: 'mn01 defers: {"error": "not claimable — no declared runner can serve: spec/brief/action cites live infra
+    but `ansible:` is missing or not a valid disposition — set ansible:'
+- at: 2026-12-29 08:37
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 08:38
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 08:38
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 08:39
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 08:39
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 08:44
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 08:54
+  from: chaba
+  text: 'tony-omen defers: {"error": "not claimable — no declared runner can serve: spec/brief/action cites live
+    infra but `ansible:` is missing or not a valid disposition — set ansible:'
+- at: 2026-12-29 09:00
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 09:05
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 09:05
+  from: chaba
+  text: 'mn01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 09:05
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-29T02:34:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 09:05
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-29T02:34:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 09:05
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-29T02:34:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 09:05
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 09:06
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-29T02:34:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 09:06
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-29T02:34:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 09:06
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-29T02:34:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 09:07
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-29T02:34:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 09:21
+  from: devin
+  text: 'Triage (2026-12-29): blocked (dispatch in-flight/rate-limited) — spec-gap remainder (gen=2, OPS-3264) queued
+    (2026-12-29 09:06) but devin-lane claims held due provider rate-limit (con01 cooldown, per comms). Next: let
+    rate-limit clear / retry when lane available; do not duplicate-dispatch.'
+- at: 2026-12-29 09:34
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~184s left)'
+- at: 2026-12-29 09:35
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~264s left)'
+- at: 2026-12-29 09:35
+  from: chaba
+  text: 'con01 defers: staggered release window (~114s left)'
+- at: 2026-12-29 09:35
+  from: chaba
+  text: 'idc02 defers: staggered release window (~215s left)'
+- at: 2026-12-29 09:35
+  from: chaba
+  text: 'mn01 defers: staggered release window (~42s left)'
+- at: 2026-12-29 09:35
+  from: chaba
+  text: 'tony-omen defers: staggered release window (~172s left)'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 09:38
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 09:38
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 09:39
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 09:40
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 09:47
+  from: chaba
+  text: 'idc02 defers: {"error": "not claimable — no declared runner can serve: spec/brief/action cites live infra
+    but `ansible:` is missing or not a valid disposition — set ansible:'
+- at: 2026-12-29 09:47
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 09:59
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-29, ansible=na: chaba-phone store-forward code change; no repeatable
+    host provisioning by devin: triage: fill missing ansible/spec_verified metadata (unblock gate/reduce schema
+    noise)'
+- at: 2026-12-29 10:04
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.51 > 1.5)'
+- at: 2026-12-29 10:07
+  from: con01
+  text: claimed
+- at: 2026-12-29 10:09
+  from: chaba
+  text: started devin-task-20261229-100900-remainder-of-chaba-phone-store on con01 (dispatch)
+- at: 2026-12-29 10:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): [chaba-phone-store-forward-spec-gap] primer injected 8 lesson(s): "A spec-gap
+    re; Spec-gap remainder cards for deploy items go stale fast — the parent card''s LATE; [chaba-phone-termux-offload-spec-gap-spec-gap]
+    primer injected 8 lesson(s): "Spe; "A spec-gap remainder whose uncovered item is already carded+queued under
+    a diff; "POST /job nest_job comms had NO idempotency — only /comment (request_id) and la; "Spec-gap remainder
+    cards can be fully covered by cards the p'
+- at: 2026-12-29 10:10
+  from: devin
+  text: 'gen-2 triage: sole uncovered item (airplane-mode outbox VERIFY) already satisfied by attempt 6 on parent
+    card — dispatch 20261225-143613 verified ordered multi-kind flush, kill-mid-queue zero-loss, and a real 9-min
+    WiFi outage on vc100 0.9.100+0e8492d; merge 9f480a58 is ancestor of master, parent card done. Re-verifying evidence
+    trail + live state, then closing as done-with-delegation (no re-run — phone currently ~7h stale heartbeat, 2%
+    battery).'
+- at: 2026-12-29 10:10
+  from: devin
+  text: 'DONE (delegated, no re-run). Sole uncovered item — airplane-mode outbox VERIFY — was already satisfied
+    by attempt 6 on parent card (dispatch 20261225-143613): ordered multi-kind flush, kill-mid-queue zero-loss,
+    real 9-min radio cut with <30s post-restore flush, all on vc100 0.9.100+0e8492d; merge 9f480a58 is ancestor
+    of master, parent card done+verified. Literal airplane leg covered by real ~1h airplane outage on Termux side
+    2026-12-24. Re-verified evidence trail this session; live /phone-status'
+- at: 2026-12-29 10:22
+  from: chaba
+  text: 'merge-sweep: devin-task-20261229-100900-remainder-of-chaba-phone-store no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-29 10:23
+  from: chaba
+  text: 'merge-sweep: merged eda3023a (dispatch/20261229-100900-remainder-of-chaba-phone-store from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261229-100900-remainder-of-chaba-phone-store.md)
+    — auto-closed'
+- at: 2026-12-29 10:23
+  from: local
+  text: 'pub milestone: card verified: chaba-phone-store-forward-spec-gap-spec-gap on idc03 — merged eda3023a (dispatch/20261229-100900-remainder-of-chaba-phone-store
+    from con01) -> origin/master — verified — auto- — merged eda3023a (dispatch/20261229-100900-remainder-of-chaba-phone-store
+    from con01) -> origin/master — verified — auto-closed [evt-c983ad561dd8b98e]'
+- at: 2026-12-29 10:23
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-100900-remainder-of-chaba-phone-store,
+    branch dispatch/20261229-100900-remainder-of-chaba-phone-store on con01'
+- at: 2026-12-29 10:23
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-29 10:23
+  from: chaba
+  text: pushed dispatch/20261229-100900-remainder-of-chaba-phone-store to origin
+- at: 2026-12-29 10:24
+  from: chaba
+  text: dispatch/20261229-100900-remainder-of-chaba-phone-store already in origin/master (ancestor check after merge
+    failure)
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (2d in done, verified)
+ref: OPS-3264
+spec_verified: '2026-12-29'
+ansible: 'na: chaba-phone store-forward code change; no repeatable host provisioning'
+claim:
+  since: 2026-12-29 10:07
+auto_close:
+  by: merge-sweep
+  at: 2026-12-29 10:23
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261229-100900-remainder-of-chaba-phone-store.md

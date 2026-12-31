@@ -1,0 +1,605 @@
+id: mddb-data-consolidation-eval
+title: MDDB data distillation/consolidation — storage+perf arms benchmarked via recall eval
+column: done
+updated: 2027-01-01 04:24
+brief: Evaluate consolidation arms for mddb storage/perf (quantization tiers, dedup, embedding-skip on cold docs,
+  tiering) using the new recall benchmark as the regression gate. ops plane +70G/wk growth; devin-handoff bank alone
+  has 250k docs/261k chunks on float32. CMS plane already int8 fleet-wide (MEM-2971 decision pending) — this extends
+  the same measured approach to the memory plane and content tiering.
+priority: medium
+tags:
+- mddb
+- benchmark
+- memory
+spec: 'Research done 2026-12-22 (GitHub+papers+mddb docs). Arms to evaluate, each gated by recall benchmark: (1)
+  QUANT-TIER: per-collection vectorAlgorithm — keep float32/hot banks, sq4/sq on cold bulk (devin-handoff 250k docs,
+  devin session dumps, chaba-archive); mddb supports flat/hnsw/ivf/pq/opq/sq/sq4/bq per collection-config + /v1/eval
+  built-in (recall@k/nDCG@k/MRR/latency/tokens across up to 8 configs). CMS int8 rollout measured ~14pt r@5 regression,
+  oversample=10 mitigation -> ~3-5pt residual (card mddb-cms-int8-recall-tradeoff-decision). (2) DEDUP-MERGE: near-dup
+  doc merge (cosine>=0.95) on devin-handoff/devin banks; memory-merge-proposals.py exists; prior-art says merges
+  must be reversible + threshold from stated error budget (arxiv 2612.15556 MAC criteria; Graphiti expired_at-not-delete).
+  (3) EMBED-SKIP: strip vectors from cold docs -> keyword/FTS-only stubs (devin-kb precedent: search_mode=keyword
+  meta-only stubs stamped 2026-11-25); card mddb-fork-vector-skip-embed-skip-collections exists. (4) TIERING: hot
+  float32 / warm sq / cold embed-skip or archive-plane move; Routing-Memory paper shows VQ tiered hot/cold = 14.4x
+  RAM cut at 99%+ recall. (5) CHUNK/HYGIENE: devin-handoff 261k chunks vs 250k docs; FTS dead-posting purge precedent
+  (job-runs 586k). Benchmark layers: A) per-collection /v1/eval query sets; B) cross-bank bank=all bench (card memory-recall-bench-v1);
+  C) global-fidelity theme-drift check per LAQ paper (arxiv 2611.08341) so compression that preserves local recall
+  but scrambles global structure is caught. Evidence bar: same golden set before/after each arm, >=3 seeds, report
+  deltas.'
+ref: MEM-3012
+comms:
+- at: 2026-12-22 13:19
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares bench, benchmark,
+    golden, latency, mrr, recall)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-cms-int8-recall-tradeoff-decision'' (backlog/idle shares int8,
+    recall, residual, tradeoff)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares move, stamped)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares alone, fork,
+    vector)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (backlog/idle shares hygiene,
+    query)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares arm, warm)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares mode, warm)'
+- at: 2026-12-22 13:51
+  from: devin
+  text: 'Bench finding that reshapes arms (BEN-3010 baseline): FTS/bm25f matches or beats vector on every tested
+    collection incl. the 250k-doc devin-handoff whale (vector r@10=0.0 there!) at ~1-2ms vs ~2.6s embed-bound. Implication:
+    an FTS leg in memory_search reduces dependence on embeddings -> EMBED-SKIP arm (strip vectors from cold docs)
+    becomes much more attractive, and QUANT-TIER matters less for recall-critical collections. Also quantified:
+    devin-handoff is ~87% job/* docs (867/1000 sample) — dedup'
+- at: 2026-12-22 20:32
+  from: devin
+  text: 'Phase 0 DONE (ada-voice a51314f8): 33 eval queries pushed to /v1/eval-queries on 8 bank collections; run_collection_evals.py
+    runner handles the 30s write-timeout via query chunking + per-config POSTs. Baseline results in tests/bench/results/2026-12-22/eval-*.json.
+    Headline: bm25f recall@10 0.5-1.0 everywhere incl devin-handoff whale; vector 0.0 on 6/8 — BUT embed pool was
+    degraded tonight (ollama 504s), so vector arm needs a rerun when healthy before quantization arms. Next: Phase
+    1 quant-tier a'
+- at: 2026-12-29 15:31
+  from: devin
+  text: 'Triage (2026-12-29): in-progress/needs follow-up — Phase 0 done (eval queries + runner). Next: define next
+    arm/benchmark run and owner; split into runnable experiment cards.'
+- at: 2026-12-29 15:31
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-29, ansible=na: research/eval card; any runtime change lands via separate
+    ansible/SSOT card by devin: triage: stamp obvious missing metadata'
+- at: 2026-12-29 16:56
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-29 16:56
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-29 16:56
+  from: devin
+  text: queued for processing
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-29 16:57
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'idc03 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 16:58
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.91 > 0.7)'
+- at: 2026-12-29 17:01
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 17:03
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.18 > 0.8)'
+- at: 2026-12-29 17:09
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.78 > 0.7)'
+- at: 2026-12-29 17:13
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 17:37
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-29 17:42
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 18:09
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.34 > 1.6)'
+- at: 2026-12-29 18:28
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-29 18:54
+  from: tony-dell
+  text: claimed
+- at: 2026-12-29 18:55
+  from: chaba
+  text: started devin-task-25691229-185544-research-done-2026-12-22-githu on tony-dell (dispatch executor=devin)
+- at: 2026-12-29 18:55
+  from: chaba
+  text: 'primer injected 8 lesson(s): [mddb-cms-int8-recall-tradeoff-decision] primer injected 8 lesson(s): "mddb
+    end-; flat,quantized banks can still have an EMPTY quantized index — the pin keeps the; "chaba-phone fix landing
+    can happen via sibling merges: always `git fetch` + che; Benchmark windows must share the same `--to` clip:
+    bench data extends past panel; [ada-voice-land-memory-search-single-embed] test gate failed — merge held: tools;
+    [lesson-polish-run] card stamped: ansible=na: lesson content '
+- at: 2026-12-29 18:57
+  from: devin
+  text: 'dispatch picked up: live recon done — :11023 ops plane runs only auto/flat/quantized algos (MDDB_VECTOR_ALGORITHMS
+    restricted); quantized index EMPTY (all collections float32). :11027 cms has 21 int8 + 4 float32 collections
+    = live quantization A/B possible. Running read-only /v1/eval baselines next.'
+- at: 2026-12-29 19:46
+  from: devin
+  text: 'progress: ops baseline re-run done (fts>=vector everywhere except personal-tony; handoff vector r@10=0.0
+    confirmed genuine miss not threshold). CMS golden-set eval done (14 colls/69q — hybrid best arm nearly everywhere).
+    Dedup measured via gRPC find-duplicates: 39.9% of handoff sample in >=0.95 groups. int8/int4 A/B running on
+    607-doc scratch replicas of devin-handoff — embed queue draining (~30-60min ETA on saturated pool). Follow-ups
+    filed: MEM-3645 (sq4/bq eval window), MEM-3646 (reversible d'
+- at: 2026-12-29 20:09
+  from: devin
+  text: 'raised request ops-plane-quantization-flip-needs-an-mdd-67bb56: Ops-plane quantization flip needs an mddb
+    restart (quantized index only populates at startup for existing docs). Scratch'
+- at: 2026-12-29 20:10
+  from: devin
+  text: 'DONE — arm eval complete. Report: docs/reports/2026-12-29-mddb-data-consolidation-eval.md (+ raw JSONs
+    docs/reports/mddb-eval-2026-12-29/, harness eval_cms_quant.py). Headlines: int8 AND int4 quantization recall-neutral
+    on 607-doc devin-handoff replica (r@10=1.0=flat, top-10 Jaccard=1.0) — vector r@10=0.0 on devin-handoff is a
+    DEDUP problem not quant (39.9% of sampled docs in >=0.95 cosine groups, mostly job/* re-dispatch variants).
+    Embed-skip safe everywhere except personal-*; devin-tony is pri'
+- at: 2026-12-29 20:14
+  from: tony-dell
+  text: 'finished (ok): exit=0 691229-185544-research-done-2026-12-22-githu/transcript.json | devin-task-25691229-185544-research-done-2026-12-2'
+- at: 2026-12-29 20:14
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-29 20:14
+  from: chaba
+  text: pushed dispatch/25691229-185544-research-done-2026-12-22-githu to origin
+- at: 2026-12-29 20:14
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-29 20:14
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py
+    tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x -q, 123.1s)
+- at: 2026-12-29 20:14
+  from: chaba
+  text: auto-merged 4101fa9d (dispatch/25691229-185544-research-done-2026-12-22-githu) → origin/master
+- at: 2026-12-29 20:14
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691229-185544-research-done-2026-12-22-githu,
+    branch dispatch/25691229-185544-research-done-2026-12-22-githu'
+- at: 2026-12-29 20:24
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''ops-plane-quantization-flip-ne''] block close)'
+- at: 2026-12-29 20:24
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as mddb-data-consolidation-eval-spec-gap
+    (2 item(s): (1) QUANT-TIER per-collection vectorAlgorithm eval, gated by recall benchmark; Benchmark layers
+    A/B/C + evidence bar (same golden set, >=3 seeds, report deltas))'
+- at: 2026-12-29 20:42
+  from: tony
+  text: 'answered ops-plane-quantization-flip-needs-an-mdd-67bb56: Bundle: one restart sets quantization=int8 on
+    devin-handoff+devin-tony AND extends MDDB_VECTOR_ALGORITHMS for sq4 eval (MEM-3645) — most efficient'
+- at: 2026-12-29 20:42
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-29 20:42
+  from: tony
+  text: queued for processing
+- at: 2026-12-29 20:43
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:43
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:43
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.88 > 0.7)'
+- at: 2026-12-29 20:43
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 22:12
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 22:13
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 22:57
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 22:59
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.97 > 0.7)'
+- at: 2026-12-29 22:59
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 22:59
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 23:00
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 23:05
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 16.75 > 0.8)'
+- at: 2026-12-29 23:21
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-29 23:38
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.98 > 1.5)'
+- at: 2026-12-29 23:48
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
+- at: 2026-12-30 02:05
+  from: tony-dell
+  text: claimed
+- at: 2026-12-30 02:06
+  from: chaba
+  text: started devin-task-25691230-020651-research-done-2026-12-22-githu on tony-dell (dispatch executor=devin)
+- at: 2026-12-30 02:06
+  from: chaba
+  text: 'primer injected 8 lesson(s): [mddb-data-consolidation-eval] primer injected 8 lesson(s): [mddb-cms-int8-recal;
+    [mddb-cms-int8-recall-tradeoff-decision] primer injected 8 lesson(s): "mddb end-; flat,quantized banks can still
+    have an EMPTY quantized index — the pin keeps the; [mddb-ops-plane-sq4-bq-vector-algorithm-e-f8ba5b] primer
+    injected 8 lesson(s): [; "chaba-phone fix landing can happen via sibling merges: always `git fetch` + che; Benchmark
+    windows must share the same `--to` clip: bench data'
+- at: 2026-12-30 02:13
+  from: devin
+  text: 'dispatch 25691230 picked up. MEM-3645 already answered the sq4 half (verdict: do NOT enable sq/sq4 — 768-dim
+    legacy collections silently return 0; bq only safe add, buys nothing). Executing the remaining approved bundle:
+    int8 flip on devin-handoff+devin-tony. Source dive on deployed 2.19.14 found the flat→quantized auto-remap (planSearch
+    QuantizedDefault) — quantization alone would route ALL vector search to un-rescored int8 with flat unreachable,
+    so I am applying the cms-proven pattern instead:'
+- at: 2026-12-30 02:30
+  from: devin
+  text: 'DONE — approved bundle executed and measured. sq4 half already resolved by MEM-3645 (verdict: do not enable).
+    int8 flip on devin-handoff+devin-tony applied as quantization=int8+diskOnlyVectors+oversample=10 (source-verified:
+    flat auto-remaps to quantized once populated, so diskOnly rescore was required). RESULT: recall gate FAILED
+    at full corpus — top-10 Jaccard vs flat ~0.0-0.33 on both whales (int8 calibration too coarse inside near-dup
+    clusters; oversample hard-capped at 10). Rolled back full'
+- at: 2026-12-30 02:40
+  from: tony-dell
+  text: 'finished (ok): exit=0 5691230-020651-research-done-2026-12-22-githu/transcript.json | devin-task-25691230-020651-research-done-2026-12-'
+- at: 2026-12-30 02:40
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-30 02:40
+  from: chaba
+  text: pushed dispatch/25691230-020651-research-done-2026-12-22-githu to origin
+- at: 2026-12-30 02:40
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-30 02:40
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-30 02:46
+  from: chaba
+  text: 'merge-sweep: merged 348c9337 (dispatch/25691230-020651-research-done-2026-12-22-githu from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691230-020651-research-done-2026-12-22-githu.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-25691230-020651-research-done-2026-12-22-githu.md
+    declares not-done/partial: "Benchmark layers A/B/C + evidence bar (same golden set, >=3 ")'
+- at: 2026-12-30 02:46
+  from: local
+  text: 'pub milestone: card verified: mddb-data-consolidation-eval on idc03 — merged 348c9337 (dispatch/25691230-020651-research-done-2026-12-22-githu
+    from tony-dell) -> origin/master — verified — h — merged 348c9337 (dispatch/25691230-020651-research-done-2026-12-22-githu
+    from tony-dell) -> origin/master — verified — held in review (spec coverage incomplete  [evt-fb50a9304bc5003e]'
+- at: 2026-12-30 02:46
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691230-020651-research-done-2026-12-22-githu,
+    branch dispatch/25691230-020651-research-done-2026-12-22-githu on tony-dell'
+- at: 2026-12-30 04:23
+  from: tony
+  text: queued for processing
+- at: 2026-12-30 04:23
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:23
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:23
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:23
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-30 04:23
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:23
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:23
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:23
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:46
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~255s left)'
+- at: 2026-12-30 04:47
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~125s left)'
+- at: 2026-12-30 04:50
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 04:52
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 04:59
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 04:59
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.01 > 0.7)'
+- at: 2026-12-30 05:05
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 05:05
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 11.15 > 0.8)'
+- at: 2026-12-30 05:38
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.62 > 1.5)'
+- at: 2026-12-30 06:18
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 4.51 > 1.6)'
+- at: 2026-12-30 06:23
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 06:31
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.87 > 0.75)'
+- at: 2026-12-30 07:03
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 07:34
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-30 07:36
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 09:27
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 10:23
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.18 > 0.7)'
+- at: 2026-12-30 10:52
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 10:52
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.73 > 1.2)'
+- at: 2026-12-30 10:52
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-30 10:55
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 11:00
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.19 > 0.7)'
+- at: 2026-12-30 11:05
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 11:06
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.82 > 0.8)'
+- at: 2026-12-30 11:19
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 11:19
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 11:24
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1766MB < 2048MB floor'
+- at: 2026-12-30 11:31
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:32
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:32
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-30 11:32
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:33
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:33
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:35
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:39
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 4.58 > 1.5)'
+- at: 2026-12-30 11:52
+  from: chaba
+  text: 'tony-omen defers: disk headroom 0MB < 2048MB floor'
+- at: 2026-12-30 11:53
+  from: chaba
+  text: 'tony-omen defers: disk headroom 197MB < 2048MB floor'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~233s left)'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~135s left)'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'mn01 defers: staggered release window (~10s left)'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'con01 defers: staggered release window (~55s left)'
+- at: 2026-12-30 12:04
+  from: con01
+  text: claimed
+- at: 2026-12-30 12:05
+  from: chaba
+  text: started devin-task-20261230-120549-research-done-2026-12-22-githu on con01 (dispatch executor=devin)
+- at: 2026-12-30 12:06
+  from: chaba
+  text: 'primer injected 8 lesson(s): [mddb-data-consolidation-eval] DONE — approved bundle executed and measured.
+    sq4; [mddb-data-consolidation-eval] primer injected 8 lesson(s): [mddb-cms-int8-recal; [mddb-data-consolidation-eval]
+    primer injected 8 lesson(s): [mddb-data-consolida; [mddb-cms-int8-recall-tradeoff-decision] primer injected
+    8 lesson(s): "mddb end-; flat,quantized banks can still have an EMPTY quantized index — the pin keeps the; [mddb-data-consolidation-eval]
+    test gate failed — merge held:'
+- at: 2026-12-30 12:06
+  from: devin
+  text: 'verify-only run (4th dispatch): spec fully covered by prior merged work — spec-gap card closed done/done
+    at 11:30 today. Re-verified live: both whales still float32 on :11023, rollback held, /health ok. All 6 spec
+    items marked done in outcome doc dispatch-outcome-20261230-120549-research-done-2026-12-22-githu.md with evidence
+    pointers. No new eval warranted — every arm has a measured verdict (int8/int4 NO-GO full-corpus, sq/sq4 NO-GO
+    dim-gate, embed-skip safe except personal-*, dedup 39.9% near-'
+- at: 2026-12-30 12:15
+  from: chaba
+  text: 'merge-sweep: devin-task-20261230-120549-research-done-2026-12-22-githu no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-30 12:15
+  from: chaba
+  text: 'merge-sweep: merged f52e84ca (dispatch/20261230-120549-research-done-2026-12-22-githu from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261230-120549-research-done-2026-12-22-githu.md)
+    — auto-closed'
+- at: 2026-12-30 12:15
+  from: local
+  text: 'pub milestone: card verified: mddb-data-consolidation-eval on idc03 — merged f52e84ca (dispatch/20261230-120549-research-done-2026-12-22-githu
+    from con01) -> origin/master — verified — auto- — merged f52e84ca (dispatch/20261230-120549-research-done-2026-12-22-githu
+    from con01) -> origin/master — verified — auto-closed [evt-451457758707ba6e]'
+- at: 2026-12-30 12:15
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261230-120549-research-done-2026-12-22-githu,
+    branch dispatch/20261230-120549-research-done-2026-12-22-githu on con01'
+- at: 2026-12-30 12:16
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-30 12:16
+  from: chaba
+  text: pushed dispatch/20261230-120549-research-done-2026-12-22-githu to origin
+- at: 2026-12-30 12:16
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-30 12:16
+  from: chaba
+  text: 'test gate timed out — docs-only diff merged anyway (gate: timeout-override)'
+- at: 2026-12-30 12:16
+  from: chaba
+  text: auto-merged f52e84ca (dispatch/20261230-120549-research-done-2026-12-22-githu) → origin/master
+- at: 2026-12-30 12:16
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261230-120549-research-done-2026-12-22-githu,
+    branch dispatch/20261230-120549-research-done-2026-12-22-githu'
+- at: 2026-12-30 12:33
+  from: chaba
+  text: 'tony-omen defers: disk headroom 49MB < 2048MB floor'
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (1d in done, verified)
+spec_verified: '2026-12-29'
+ansible: 'na: research/eval card; any runtime change lands via separate ansible/SSOT card'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798579392
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 5691230-020651-research-done-2026-12-22-githu/transcript.json | devin-task-25691230-020651-research-done-2026-12-22-githu.service:
+    Consumed 1min 18.571s CPU time over 23min 49.598s wall clock time, 1.3G memory peak, 550.6M memory swap peak.'
+  sweep:
+    close_held: 2026-12-29 20:24
+    spec_cov_carded: mddb-data-consolidation-eval-spec-gap
+    stale_running: 2026-12-30 12:15
+  runner: con01
+  task_id: 20261230-120549-research-done-2026-12-22-githu
+  verified: true
+claim:
+  since: 2026-12-30 12:04
+requests:
+- id: ops-plane-quantization-flip-needs-an-mdd-67bb56
+  ask: Ops-plane quantization flip needs an mddb restart (quantized index only populates at startup for existing
+    docs). Scratch A/B showed int8 AND int4 recall-neutral (r@10=1.0=flat, Jaccard 1.0) on a 607-doc devin-handoff
+    replica. How to sequence the real change?
+  status: answered
+  at: 2026-12-29 20:09
+  from: devin
+  options:
+  - 'Bundle: one restart sets quantization=int8 on devin-handoff+devin-tony AND extends MDDB_VECTOR_ALGORITHMS for
+    sq4 eval (MEM-3645) — most efficient'
+  - int8 flip only at next routine restart; sq4 eval separately later
+  - Defer all ops-plane quantization — FTS already covers recall
+  - Other
+  suggested: 'Bundle: one restart sets quantization=int8 on devin-handoff+devin-tony AND extends MDDB_VECTOR_ALGORITHMS
+    for sq4 eval (MEM-3645) — most efficient'
+  answer: 'Bundle: one restart sets quantization=int8 on devin-handoff+devin-tony AND extends MDDB_VECTOR_ALGORITHMS
+    for sq4 eval (MEM-3645) — most efficient'
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-30 12:15
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261230-120549-research-done-2026-12-22-githu.md

@@ -1,0 +1,237 @@
+id: michael-ha-offdevice-backup
+title: 'michael-ha: recurring off-device backup + SD wear plan'
+column: done
+updated: 2027-01-01 04:24
+brief: michael-ha (Raspberry Pi 5, HAOS 18.5) runs from a 32G SD card manufactured 09/2023 with no UPS known and
+  no cloud backup agent. Until 2026-12-20 its only two backups lived on the same SD (deleted after the newest was
+  copied to tony-dell:~/backups/michael-ha/). A single SD failure would currently lose all config changes since
+  2026-11-10 and all history.
+priority: medium
+tags:
+- backup
+- home-assistant
+- michael-ha
+spec: '1) Configure HA''s backup integration with an off-device target (network share on tony-dell/idc03 or a gdrive
+  agent) and a schedule (e.g. weekly + before upgrades).
+
+  2) Do one documented restore test (or at least a backup integrity check) and record the recipe.
+
+  3) Decide on SD wear mitigation: move HAOS to USB SSD boot and/or keep a spare flashed SD; add UPS if power is
+  unreliable.
+
+  Evidence 2026-12-20: 28.5G disk, 15.2G used (56%), no mmc/ext4 errors in dmesg, 39d uptime, no pending HAOS/HA
+  updates.'
+ref: HOM-2833
+comms:
+- at: 2026-12-20 08:57
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-usb-camera-integration'' (backlog/idle shares integration,
+    usb)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''home-assistant-2026-11-1-flagged-insecur-1ee8a7'' (backlog/idle
+    shares assistant, upgrade)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares michael)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares cloud)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares lived)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gmail-old-mail-triage-plan'' (backlog/queued shares plan, record)'
+- at: 2026-12-20 08:57
+  from: chaba
+  text: 'card stamped: spec_verified=2026-12-20 by chaba: facts verified live today: SD 09/2023, 56% used, no mmc
+    errors, backups copied off-device'
+- at: 2026-12-24 22:16
+  from: devin
+  text: 'card stamped: ansible=na: predates OPS-3150 gate — triaged on next touch by devin: OPS-3150 ansible-first
+    backfill (strict-flip)'
+- at: 2026-12-29 15:31
+  from: devin
+  text: 'Triage (2026-12-29): needs-owner-action/spec — off-device backup target + restore test for michael-ha.
+    Next: choose backup target/schedule (dell/idc03/gdrive) and perform one documented restore test.'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: classified as codemod (kw:recurring conf 1.00)
+- at: 2026-12-29 20:53
+  from: chaba
+  text: queued for processing
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers (host:idc03); ada-phantom-tool-failure-narration (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap
+    (host:idc03, host:tony-dell) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.32 > 0.7)'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.90 > 0.7)'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:54
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 20:55
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 21:02
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.74 > 1.6)'
+- at: 2026-12-29 21:25
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-29 21:26
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-29 21:35
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 21:40
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-29 21:42
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.07 > 0.8)'
+- at: 2026-12-29 22:12
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 22:13
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 23:21
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-29 23:49
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
+- at: 2026-12-30 02:06
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-30 02:12
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 02:15
+  from: tony-dell
+  text: claimed
+- at: 2026-12-30 02:16
+  from: chaba
+  text: started devin-task-25691230-021602-1-configure-ha-s-backup-integr on tony-dell (dispatch)
+- at: 2026-12-30 02:16
+  from: chaba
+  text: 'primer injected 8 lesson(s): "idc03 (and likely other hosts) keep only the CURRENT boot''s user journal
+    — afte; "User-journal on tony-dell only reaches back to last boot — for ''yesterday 05:57; "idc03/mn01/tony-omen
+    never self-write runner-tooling-audit.json — they are ansi; fleet-restic-backup failures on macbook were never
+    repo/lock/network-target prob; [config-drift-audit] [config-drift-audit 2026-12-20 06:48] drift signature chang;
+    "A unit name can exist on two hosts with opposite states — al'
+- at: 2026-12-30 02:27
+  from: devin
+  text: 'Dispatch started (tony-dell). Verified: HAOS 18.5 / HA 2026.12.2, /backup empty (old backups deleted 12-20),
+    backup agents = hassio.local + cloud.cloud, no auto-backup configured. Plan: CIFS share on tony-dell (dockerized
+    samba, tailnet-only) + ha mounts default_backup_mount + weekly auto-backup schedule via backup/config/update.
+    SD-wear decision to follow in runbook.'
+- at: 2026-12-30 02:39
+  from: devin
+  text: 'Backup #1 (ce88dbfb, 1.14GB, encrypted) completed locally; integrity verified via can_decrypt_on_download=OK
+    + tar structure OK (12 addons, DB, ssl). Fixed agent targeting: now dual-agent hassio.local(retention=1)+hassio.dell_backup(retention=4)
+    on CIFS share tony-dell:445 (tailnet-only). Backup #2 in-flight to exercise off-device path.'
+- at: 2026-12-30 02:56
+  from: devin
+  text: 'DONE. Off-device backup pipeline live + verified: backup 21bdc1e7 (1.14GB, encrypted) on tony-dell CIFS
+    share via agent hassio.dell_backup, decrypt-verified on BOTH agents. Weekly Sun 04:30 +07, retention local=1/mount=4,
+    pre-upgrade manual recipe documented. Fixed EACCES (rootless-podman subuid needed chmod o+rwx on share dir).
+    SD-wear: keep SD, USB SSD + spare SD filed as site-visit card HOM-3690, UPS not indicated. Deliverables: docs/ssot/jobs/home-assistant/2026-12-30-michael-ha-offdevice-ba'
+- at: 2026-12-30 03:01
+  from: chaba
+  text: 'merge-sweep: devin-task-25691230-021602-1-configure-ha-s-backup-integr no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-30 03:02
+  from: chaba
+  text: 'merge-sweep: merged 1f1d9924 (dispatch/25691230-021602-1-configure-ha-s-backup-integr from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691230-021602-1-configure-ha-s-backup-integr.md)
+    — auto-closed'
+- at: 2026-12-30 03:02
+  from: local
+  text: 'pub milestone: card verified: michael-ha-offdevice-backup on idc03 — merged 1f1d9924 (dispatch/25691230-021602-1-configure-ha-s-backup-integr
+    from tony-dell) -> origin/master — verified — a — merged 1f1d9924 (dispatch/25691230-021602-1-configure-ha-s-backup-integr
+    from tony-dell) -> origin/master — verified — auto-closed [evt-3d8790eb0a9b4db8]'
+- at: 2026-12-30 03:02
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691230-021602-1-configure-ha-s-backup-integr,
+    branch dispatch/25691230-021602-1-configure-ha-s-backup-integr on tony-dell'
+- at: 2026-12-30 03:04
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-30 03:04
+  from: chaba
+  text: pushed dispatch/25691230-021602-1-configure-ha-s-backup-integr to origin
+- at: 2026-12-30 03:04
+  from: chaba
+  text: dispatch/25691230-021602-1-configure-ha-s-backup-integr already in origin/master (ancestor check after merge
+    failure)
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (2d in done, verified)
+spec_verified: '2026-12-20'
+ansible: 'na: predates OPS-3150 gate — triaged on next touch'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798552386
+  lane: codemod
+  lane_source: kw
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691230-021602-1-configure-ha-s-backup-integr
+  sweep:
+    stale_running: 2026-12-30 03:01
+  verified: true
+claim:
+  since: 2026-12-30 02:15
+auto_close:
+  by: merge-sweep
+  at: 2026-12-30 03:02
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691230-021602-1-configure-ha-s-backup-integr.md

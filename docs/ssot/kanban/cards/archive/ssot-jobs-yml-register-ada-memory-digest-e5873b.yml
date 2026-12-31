@@ -1,0 +1,462 @@
+id: ssot-jobs-yml-register-ada-memory-digest-e5873b
+title: 'ssot.jobs.yml: register ada-memory-digest + ada-memory-search-ledger timers (ADA-3052)'
+column: done
+updated: 2027-01-01 04:24
+brief: Codify the two ADA-3052 memory timers (digest + ledger rollup) in ssot.jobs.yml; hand units already live
+  on idc03, rendered units supersede on converge.
+priority: medium
+tags:
+- ada-3052
+- ssot-jobs
+- memory-context-loop
+spec: "Register the two ADA-3052 memory-context-loop jobs in docs/ssot/infrastructure/ssot.jobs.yml, render systemd/generated/idc03/
+  units, and install on idc03.\n\nContext: ada-voice commit 36a07ac (merged to origin/main 2026-12-24) added scripts/ada/memory_digest.py
+  (per-instance digest -> ops-plane ada-ha-recall-summary-<instance>/memory-digest, plus --promote bounded auto-prime).
+  scripts/ada/memory_search_ledger_report.py already existed. Hand-installed user units are ALREADY live on idc03:~/.config/systemd/user/
+  — ada-memory-search-ledger.timer enabled + first manual run rc=0 on 2026-12-24 (CMS publish ok -> report/memory-search-ledger);
+  ada-memory-digest.{service,timer} installed but timer DISABLED until the ada-voice deploy lands the script on
+  idc03. This card codifies both jobs in the manifest so jobs-render-drift stays green and jobs-units-converge owns
+  the units going forward (rendered units supersede the hand-installed pair — same unit names).\n\nAdd these two
+  entries to the jobs: list in docs/ssot/infrastructure/ssot.jobs.yml (schema per existing entries; emit_run:true
+  is REQUIRED for dispatch:systemd):\n\n- id: ada-memory-digest\n  name: Ada per-instance memory digest -> ops-plane
+  memory-digest docs (+ bounded auto-prime)\n  host: idc03\n  dispatch: systemd\n  emit_run: true\n  on_calendar:
+  '*-*-* 05:50:00'\n  persistent: true\n  timeout: 15m\n  cwd: '%h/CascadeProjects/ada-voice'\n  condition_path:
+  '%h/CascadeProjects/ada-voice/scripts/ada/memory_digest.py'\n  exec: /usr/bin/env bash -lc 'PY=.venv/bin/python;
+  [ -x \"$PY\" ] || PY=python3; exec \"$PY\" scripts/ada/memory_digest.py --all --promote --apply'\n  note: 'ADA-3052
+  arm2+arm3 (card ada-memory-context-loop). condition_path skips runs until the ada-voice deploy lands the script
+  — enabling the timer before deploy is safe (skipped, not failed).'\n\n- id: ada-memory-search-ledger\n  name:
+  Ada memory-search ledger weekly rollup -> CMS report/memory-search-ledger\n  host: idc03\n  dispatch: systemd\n
+  \ emit_run: true\n  on_calendar: 'Mon *-*-* 06:10:00'\n  persistent: true\n  timeout: 5m\n  cwd: '%h/CascadeProjects/ada-voice'\n
+  \ condition_path: '%h/CascadeProjects/ada-voice/scripts/ada/memory_search_ledger_report.py'\n  exec: /usr/bin/env
+  bash -lc 'PY=.venv/bin/python; [ -x \"$PY\" ] || PY=python3; exec \"$PY\" scripts/ada/memory_search_ledger_report.py
+  --days 7'\n  note: 'ADA-3052 arm6 (card ada-memory-context-loop). Hand-installed pair already live on idc03 since
+  2026-12-24 (enabled, first run rc=0); rendered unit supersede on converge.'\n\nThen: python3 scripts/render-jobs.py
+  --check (validate), python3 scripts/render-jobs.py --host idc03 (regenerate systemd/generated/idc03/), commit
+  ssot.jobs.yml + generated units, and install on idc03 — prefer ansible/playbooks/jobs-units-converge.yml (jobs_units
+  group, jobs_units_apply=true) per render-jobs.py docs; render-jobs.py --host idc03 --install --ids ada-memory-digest,ada-memory-search-ledger
+  is the deprecated fallback and must run ON idc03. After converge, ada-memory-digest.timer may be enabled immediately
+  — condition_path makes pre-deploy runs skip cleanly.\n\nDONE WHEN: entries merged to chaba master; systemd/generated/idc03/{ada-memory-digest,ada-memory-search-ledger}.{service,timer}
+  committed; scripts/ops/jobs-render-drift.py clean for idc03; both timers active on idc03 (digest skipped-runs
+  pre-deploy are expected, not failures)."
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1798101393
+  target_host: idc03
+  lane: devin
+  lane_source: fallback
+  runner: idc03
+  attempts: 1
+  task_id: 20261229-120256-register-the-two-ada-3052-memo
+  result: 20261229-120256-register-the-two-ada-3052-memo finished (inactive) — see `devin-dispatch logs 20261229-120256-register-the-two-ada-3052-memo`
+  verified: true
+  sweep:
+    close_held: 2026-12-29 12:23
+    spec_cov_carded: ssot-jobs-yml-register-ada-memory-digest-e5873b-spec-gap
+ref: ADA-3215
+comms:
+- at: 2026-12-24 15:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'spec-refs: 3 refs — 1 ok, 0 stale, 2 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-home-hit-100-was-516m-free-cac-298323'' (backlog/starting
+    shares cascadeproject, hand, venv)'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-manifest-schema-gaps'' (backlog/idle shares install,
+    manifest, regenerate, rendered, schema)'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-context-loop'' (review/done shares context, prime, recall,
+    rollup)'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares committed,
+    exec, master, origin)'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares env, existed, merged)'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-gate-enforcement'' (backlog/idle shares manifest, skipped)'
+- at: 2026-12-24 15:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    validate)'
+- at: 2026-12-24 15:08
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-24, ansible=ansible/playbooks/jobs-units-converge.yml by devin: fix
+    OPS-3150 ansible disposition + stamp verified refs'
+- at: 2026-12-24 15:36
+  from: chaba
+  text: spec host pin — target_host=idc03
+- at: 2026-12-24 15:36
+  from: chaba
+  text: classified as devin (fallback conf 0.22)
+- at: 2026-12-24 15:36
+  from: devin
+  text: queued for processing
+- at: 2026-12-24 15:37
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.33 > 0.7)'
+- at: 2026-12-24 15:40
+  from: devin
+  text: queued via /action do=queue by dispatch 20261224-153134 (OPS-3218 gen=3) — card was specced+spec_verified+ansible-stamped
+    but never auto-armed to queued; this manifest registration is the last uncovered piece of the ada-memory-context-loop
+    spec-gap chain (OPS-3218 R4). Rollup timer itself already live on idc03 (hand units, next Mon 06:10, CMS page
+    report/memory-search-ledger verified fresh 2026-12-24); rendered units will supersede on converge.
+- at: 2026-12-24 16:48
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 17:11
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-24T10:40:03Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 17:12
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-24T10:41:15Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-24 18:55
+  from: chaba
+  text: 'mn01 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-24 21:37
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.79 > 0.7)'
+- at: 2026-12-24 22:51
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-25 01:37
+  from: devin
+  text: 'Fresh verification from gen=4 dispatch (ada-voice 20261225-013503): entries still absent on chaba master
+    as of 2026-12-25 01:42 +07 (raw.githubusercontent fetch). Spec YAML cross-checked against live idc03 units —
+    on_calendar/exec/condition_path all match. Stale context note: ada-memory-digest.timer is now ENABLED and fires
+    daily 05:50 +07 (first scheduled fire today); manual run rc=0 already done. Queue pos 3, sole blocker = idc03
+    5m load/core 1.67 > 0.7 — auto-fires when load drops.'
+- at: 2026-12-25 02:13
+  from: chaba
+  text: 'mn01 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-25 03:38
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.31 > 0.7)'
+- at: 2026-12-25 03:47
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-24T21:15:37Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 09:39
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.55 > 0.7)'
+- at: 2026-12-25 12:57
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-25T06:25:30Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 13:31
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-25T07:00:16Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 15:40
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.62 > 0.7)'
+- at: 2026-12-25 18:13
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-25 18:21
+  from: chaba
+  text: 'mn01 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-25 19:20
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-25 20:02
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-25T13:31:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 20:37
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-25T14:06:52Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-25 21:40
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.33 > 0.7)'
+- at: 2026-12-26 03:41
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.37 > 0.7)'
+- at: 2026-12-26 03:43
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-25T21:13:10Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-26 05:48
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-26T00:47:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-26 07:44
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-26T01:12:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-26 09:42
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.31 > 0.7)'
+- at: 2026-12-26 15:42
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.03 > 0.7)'
+- at: 2026-12-26 21:43
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.50 > 0.7)'
+- at: 2026-12-27 03:43
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-26T21:12:31Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-27 03:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.75 > 0.7)'
+- at: 2026-12-27 09:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.53 > 0.7)'
+- at: 2026-12-27 15:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.11 > 0.7)'
+- at: 2026-12-27 21:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.55 > 0.7)'
+- at: 2026-12-28 02:00
+  from: chaba
+  text: 'mn01 defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-28 03:45
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.82 > 0.7)'
+- at: 2026-12-28 03:45
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-27T21:14:52Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 08:20
+  from: chaba
+  text: 'tony-macbook defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-28 08:27
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-28 09:45
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.95 > 0.7)'
+- at: 2026-12-28 11:33
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-28T05:02:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 14:26
+  from: chaba
+  text: 'tony-macbook defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-28 14:39
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-28 15:39
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 15:46
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.51 > 0.7)'
+- at: 2026-12-28 15:59
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 16:01
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 16:01
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 16:17
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 17:45
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-28T11:14:42Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 20:17
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 21:47
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.44 > 0.7)'
+- at: 2026-12-28 23:56
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-28T17:25:04Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 03:42
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 03:48
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.04 > 0.7)'
+- at: 2026-12-29 07:49
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-29T01:19:08Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 09:06
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-29T02:34:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 09:48
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.69 > 0.7)'
+- at: 2026-12-29 10:10
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 10:14
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 10:39
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 11:48
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 12:02
+  from: idc03
+  text: claimed
+- at: 2026-12-29 12:03
+  from: chaba
+  text: started devin-task-20261229-120256-register-the-two-ada-3052-memo on idc03 (dispatch)
+- at: 2026-12-29 12:03
+  from: chaba
+  text: 'primer injected 8 lesson(s): ssot.jobs.yml exec changes do NOT reach live units by repo-sync alone — units
+    em; jobs-units-converge.yml (landed same day) auto-installs committed systemd/genera; Remote unit install that
+    worked: scp scripts/render-jobs.py + ssot.jobs.yml to /; Rendered units (ssot.jobs.yml -> systemd user) need
+    BOTH the SSOT job removed an; "For card-state sweeps on idc03, run against %h/CascadeProjects/chaba-tony-dell
+    ; `render-jobs.py --install` is scoped by `--ids` and safe for '
+- at: 2026-12-29 12:04
+  from: devin
+  text: 'started — verified live state on idc03: both hand units already enabled+active (digest ran rc=0 today 05:50,
+    ledger ran Mon 06:10 rc=0); ada-voice checkout already has both scripts. One spec deviation needed: card omits
+    env but live digest unit pins MDDB_BASE_URL=100.102.134.91:11023 + PYTHONUNBUFFERED (ada-voice f120475 — without
+    it digests write degraded; canonical unit scripts/ada-memory-digest.service carries same pin). Registering with
+    env preserved.'
+- at: 2026-12-29 12:06
+  from: devin
+  text: 'DONE — commit 26dc91494c4 on dispatch branch (+81c2053 outcome doc). ssot.jobs.yml: both ADA-3052 entries
+    registered (emit_run:true, condition_path, cwd ada-voice); digest carries env MDDB_BASE_URL+PYTHONUNBUFFERED
+    per live unit/ada-voice f120475 — spec omitted env, would have written degraded digests. Rendered+committed
+    systemd/generated/idc03 4 units + jobs.idc03.yml catalog. Installed on idc03 via render-jobs --install --ids
+    (ansible converge unavailable from idc03 — controller is tony-dell, '
+- at: 2026-12-29 12:08
+  from: chaba
+  text: run finished (inactive) → review
+- at: 2026-12-29 12:09
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-29 12:09
+  from: chaba
+  text: pushed dispatch/20261229-120256-register-the-two-ada-3052-memo to origin
+- at: 2026-12-29 12:09
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/chaba-tony-dell/.venv/bin/python -m pytest tests/board/test_dispatch_close_out.py
+    tests/board/test_merge_sweep.py tests/board/test_executor_capability_floor.py tests/board/test_dispatch_repos_registry.py
+    tests/board/test_claim_order.py tests/board/test_claim_cycle_races.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 86.5s)
+- at: 2026-12-29 12:09
+  from: chaba
+  text: auto-merged 5197e7c5 (dispatch/20261229-120256-register-the-two-ada-3052-memo) → origin/master
+- at: 2026-12-29 12:09
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-120256-register-the-two-ada-3052-memo,
+    branch dispatch/20261229-120256-register-the-two-ada-3052-memo'
+- at: 2026-12-29 12:09
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-29 12:09
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-29 12:09
+  from: chaba
+  text: pushed dispatch/20261229-120256-register-the-two-ada-3052-memo to origin
+- at: 2026-12-29 12:09
+  from: chaba
+  text: dispatch/20261229-120256-register-the-two-ada-3052-memo already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-29 12:09
+  from: local
+  text: 'pub milestone: card finish: ssot-jobs-yml-register-ada-memory-digest-e5873b on idc03 — finished (inactive)
+    → review — finished (inactive) → review [evt-f8dad01170db2549]'
+- at: 2026-12-29 12:09
+  from: local
+  text: 'pub milestone: card verified: ssot-jobs-yml-register-ada-memory-digest-e5873b on idc03 — merged + verified
+    — auto-close follows — merged + verified — auto-close follows [evt-fdc8937c5f634658]'
+- at: 2026-12-29 12:23
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261229-120256-register-the-two-ada-3052-memo.md
+    declares not-done/partial: "DONE WHEN: entries merged to chaba master")'
+- at: 2026-12-29 12:23
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as ssot-jobs-yml-register-ada-memory-digest-e5873b-spec-gap
+    (1 item(s): DONE WHEN: entries merged to chaba master)'
+- at: 2026-12-29 16:22
+  from: devin
+  text: 'Triage (2026-12-29): needs-triage/spec — No clear resolution evidence in recent comms. Next: confirm scope/owner,
+    verify current state, then execute or close with evidence.'
+- at: 2026-12-29 21:41
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261229-120256-register-the-two-ada-3052-memo — nothing to
+    verify'
+- at: 2026-12-29 21:41
+  from: devin
+  text: closed by devin
+- at: 2026-12-29 21:41
+  from: chaba
+  text: session blue-meal… hidden
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (2d in done, verified)
+spec_verified: '2026-12-24'
+ansible: ansible/playbooks/jobs-units-converge.yml
+claim:
+  since: 2026-12-29 12:02
+review_kind: verify

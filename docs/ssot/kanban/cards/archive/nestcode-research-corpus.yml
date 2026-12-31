@@ -1,0 +1,330 @@
+id: nestcode-research-corpus
+title: 'NestCode: ingest Gemini research exports into catalog/KB'
+column: done
+updated: 2027-01-01 04:24
+brief: Catalog the 2026-12-27 Gemini research batch (pseudocode-to-code, NCM, small models, BitNet, Laya) as durable
+  KB/SSOT entries so the NestCode eval program has a sourced idea inventory.
+priority: medium
+tags:
+- nestcode
+- research
+spec: 'Source docs (Google Drive, exported 2026-12-27 ~20:47-21:14 ICT):
+
+  - Chaba_AI_Async_Communication/01_Inbox_From_AI/2026-12-27_Pseudocode_to_Code_and_NCM_Output.md.docx
+
+  - .../2026-12-27_NCM_vs_Pseudocode_and_High_Level_Architecture_Output.md.docx
+
+  - .../2026-12-27_Rust_and_Refactoring_Specialized_Models_Output.md.docx
+
+  - .../2026-12-27_Jev_AI_vs_Open_Weight_Decision_Models_Output.md.docx
+
+  - ~/GoogleDrive/2026-12-27_CI_CD_Pseudocode_Chaba_Output.md.docx
+
+  - ~/GoogleDrive/สรุปประเด็นโมเดล AI ขนาดเล็ก 1-bit (BitNet, RLHF และการรันบนแรม 4GB).docx
+
+  - ~/GoogleDrive/Chaba_AI_Async_Communication/01_Inbox_From_AI/สรุปข้อมูลโมเดล Laya และการปรับจูนสำหรับงานตัดสินใจเฉพาะทางในทรัพยากรจำกัด.docx
+
+
+  NOTE: these are Gemini Canvas ''Output.md'' exports (generated summary docs), NOT raw chat transcripts. Text extracts
+  already produced at /tmp/gemini-exports/*.md (ephemeral — re-extract via rclone copyto + docx unzip if gone).
+
+
+  Work:
+
+  1. Write docs/kb/nestcode-research-corpus.md — one section per idea: pseudocode->code tools (Pseudo2Code, pseudoc,
+  PseuToPy, OCR-Pseudocode-to-Python, Lex/Yacc), NCM coarse-to-fine stage-1 hypothesis, SLM prompt strategies, Rust-specialized
+  model picks + compiler-in-loop, BitNet b1.58 1.58-bit/4GB-CPU, Laya 395M decision model, Jev vs Mammoth/Elephant.
+  Each entry: claim, source doc, credibility note, proposed eval hook.
+
+  2. Add ssot.nestcode.yml stub OR a nestcode domain entry in ssot.nest-bench.yml listing ideas -> status -> evidence
+  -> next experiment.
+
+  3. Cross-link existing assets: ncm-code-blocks/ (OPS-1325), ssot.nest-training.yml loop, ssot.devnest-lanes.yml,
+  evals/.
+
+
+  Done when: kb doc committed + ssot entry merged; every idea has a status (candidate/eval''d/rejected) and a pointer
+  to where its eval would live.
+
+
+  Executor fit: free-opencode lane candidate — single-step verifiable doc-writing chore.'
+ref: OPS-3521
+comms:
+- at: 2026-12-28 10:41
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-28 10:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/queued shares 4gb, asset, block,
+    code, cpu, durable)'
+- at: 2026-12-28 10:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ncm-code-blocks-detail-composer'' (lab/idle shares block, coarse,
+    code, fine, jev, level)'
+- at: 2026-12-28 10:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares asset, merged, produced, source, write)'
+- at: 2026-12-28 10:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares idea, loop, single,
+    stage, strategy)'
+- at: 2026-12-28 10:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares block, fine, tmp, write)'
+- at: 2026-12-28 10:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares bench, corpu, level,
+    text)'
+- at: 2026-12-28 10:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-app-output-keyword-selfmatch'' (backlog/idle shares
+    level, listing, output)'
+- at: 2026-12-28 10:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''netdata-alert-flood-host-pressure'' (backlog/idle shares cpu, drive,
+    jev)'
+- at: 2026-12-28 10:53
+  from: chaba
+  text: classified as devin (fallback conf 0.18)
+- at: 2026-12-28 10:53
+  from: devin
+  text: queued for processing
+- at: 2026-12-28 10:53
+  from: devin
+  text: 'routing edited: lane=free_lane, executor=opencode by devin: route to free-opencode lane — single-step verifiable
+    doc-ingest chore'
+- at: 2026-12-28 10:53
+  from: chaba
+  text: 'kk-mac defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-28 10:53
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.90 > 0.7)'
+- at: 2026-12-28 10:53
+  from: chaba
+  text: 'idc03 defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the card
+    stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-28 10:54
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
+- at: 2026-12-28 10:54
+  from: chaba
+  text: 'mn01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold at
+    start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-28 10:54
+  from: chaba
+  text: 'idc02 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-28 10:54
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.03 > 0.7)'
+- at: 2026-12-28 10:54
+  from: chaba
+  text: 'tony-dell defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-28 10:54
+  from: chaba
+  text: 'con01 defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-28 11:08
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-28 11:08
+  from: chaba
+  text: 'tony-omen defers: executor=opencode declared but action.lane_envelope is not staged — admission would hold
+    at start, so the claim is held too: stage the envelope or pin executor=devin (no attempt burned)'
+- at: 2026-12-28 11:24
+  from: chaba
+  text: 'tony-macbook defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-28 11:24
+  from: chaba
+  text: 'tony-macbook defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the
+    card stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-28 11:26
+  from: devin
+  text: 'routing edited: executor cleared by devin: clear executor pin — author-pinned opencode requires author-staged
+    lane_envelope; let queue-time staging handle it'
+- at: 2026-12-28 11:26
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-28 11:26
+  from: chaba
+  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-28 11:26
+  from: devin
+  text: retry requested
+- at: 2026-12-28 11:26
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-28 11:27
+  from: devin
+  text: 'routing edited: lane cleared by devin: clear author lane pin — it suppresses queue-time classification
+    + lane_envelope staging; let the classifier route'
+- at: 2026-12-28 11:27
+  from: devin
+  text: retry requested
+- at: 2026-12-28 11:27
+  from: devin
+  text: put on hold — unqueue to re-run queue-time lane classification + envelope staging
+- at: 2026-12-28 11:27
+  from: chaba
+  text: classified as devin (fallback conf 0.18)
+- at: 2026-12-28 11:27
+  from: devin
+  text: queued for processing
+- at: 2026-12-28 11:28
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-28 11:28
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 11:28
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 11:32
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-28T05:02:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 11:32
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-28T05:02:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 11:32
+  from: chaba
+  text: 'con01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-28 11:33
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-28T05:02:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 11:33
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-28T05:02:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 11:33
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-28T05:02:23Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-28 11:44
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.79 > 1.6)'
+- at: 2026-12-28 12:02
+  from: chaba
+  text: 'mn01 defers: staggered release window (~68s left)'
+- at: 2026-12-28 12:02
+  from: chaba
+  text: 'con01 defers: staggered release window (~114s left)'
+- at: 2026-12-28 12:02
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~163s left)'
+- at: 2026-12-28 12:02
+  from: chaba
+  text: 'idc02 defers: staggered release window (~215s left)'
+- at: 2026-12-28 12:04
+  from: mn01
+  text: claimed
+- at: 2026-12-28 12:05
+  from: chaba
+  text: started devin-task-20261228-120510-source-docs-google-drive-expor on mn01 (dispatch)
+- at: 2026-12-28 12:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): runbook docs/kb/ada-persona-map.md: Ada persona map — who exists, where they
+    liv; runbook docs/kb/nest-portable-brains-research.md: Chaba Nest — Portable Brains (; "A spec-gap remainder
+    whose uncovered item is already carded+queued under a diff; ssot.audit.hosts.yml lane-state notes go stale within
+    hours during active lane w; runbook docs/kb/data-assets-db-catalog.md: Database-tier catalog (lab-database-c;
+    runbook docs/kb/devnest-model-cache.md: DevNest model cache —'
+- at: 2026-12-28 12:09
+  from: devin
+  text: dispatch started on mn01 — re-extracted all 7 Gemini docx exports via rclone (tmp extracts were gone), writing
+    docs/kb/nestcode-research-corpus.md + nestcode domain in ssot.nest-bench.yml
+- at: 2026-12-28 12:10
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-28 12:13
+  from: devin
+  text: 'done — 2 commits on dispatch/20261228-120510-source-docs-google-drive-expor (not pushed). Deliverables:
+    docs/kb/nestcode-research-corpus.md (8 idea sections: claim/source/credibility/eval-hook + cross-asset map +
+    verification-debt list) and nestcode domain in docs/ssot/infrastructure/ssot.nest-bench.yml (ideas->status->evidence->next
+    experiment). All 7 Gemini docx re-extracted via rclone (tmp extracts were gone). Statuses: NCM-proper + Jev
+    side eval''d (OPS-1325 retirement, jevos live), pseudocod'
+- at: 2026-12-28 12:22
+  from: mn01
+  text: 'finished (ok): exit=0 e/devin-dispatch/tasks/20261228-120510-source-docs-google-drive-expor/transcript.json
+    | devin-task-20261228-12051'
+- at: 2026-12-28 12:22
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-28 12:22
+  from: chaba
+  text: pushed dispatch/20261228-120510-source-docs-google-drive-expor to origin
+- at: 2026-12-28 12:22
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-28 12:22
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-28 12:22
+  from: chaba
+  text: auto-merged e0c7083b (dispatch/20261228-120510-source-docs-google-drive-expor) → origin/master
+- at: 2026-12-28 12:22
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261228-120510-source-docs-google-drive-expor,
+    branch dispatch/20261228-120510-source-docs-google-drive-expor'
+- at: 2026-12-28 12:28
+  from: chaba
+  text: 'merge-sweep: verified — held in review (multi-item spec but dispatch-outcome-20261228-120510-source-docs-google-drive-expor.md
+    has no spec_coverage declaration — coverage unverified: "NOTE", "Work", "Done when", "Executor fit")'
+- at: 2026-12-29 09:51
+  from: devin
+  text: '[antigravity] Primary-source verification (2026-12-29) cleared open model-existence items (BitNet b1.58
+    2B, BitRL/BitRL-Light, Laya 421M Apache-2.0, baselabs/{mammoth-1,elephant-1,joey-1}, Bespoke-Nimble-9B, Kev,
+    Perplexity Decider, Jev Decision Index, GraduallyBench). Updated on branch nestcode/p0-plan-refine (docs/kb/nestcode-research-corpus.md
+    + docs/ssot/infrastructure/ssot.nest-bench.yml). Leaving in review for Tony to close.'
+- at: 2026-12-29 16:22
+  from: devin
+  text: 'Triage (2026-12-29): needs-triage/spec — No clear resolution evidence in recent comms. Next: confirm scope/owner,
+    verify current state, then execute or close with evidence.'
+- at: 2026-12-29 16:22
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-29, ansible=na: triage pass; use ansible/SSOT path if host mutation
+    is required by devin: bulk triage: stamp missing metadata'
+- at: 2026-12-30 18:13
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261228-120510-source-docs-google-drive-expor — nothing to
+    verify'
+- at: 2026-12-30 18:13
+  from: devin
+  text: closed by devin
+- at: 2026-12-30 18:13
+  from: chaba
+  text: session pepper-raver… hidden on mn01
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (1d in done, verified)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798432053
+  attempts: 1
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  repo: chaba
+  task_id: 20261228-120510-source-docs-google-drive-expor
+  result: 'exit=0 e/devin-dispatch/tasks/20261228-120510-source-docs-google-drive-expor/transcript.json | devin-task-20261228-120510-source-docs-google-drive-expor.service:
+    Consumed 4min 36.609s CPU time over 8min 14.285s wall clock time, 742.6M memory peak.'
+  verified: true
+  sweep:
+    close_held: 2026-12-28 12:28
+claim:
+  since: 2026-12-28 12:04
+review_kind: verify
+spec_verified: '2026-12-29'
+ansible: 'na: triage pass; use ansible/SSOT path if host mutation is required'

@@ -1,0 +1,663 @@
+id: nestcode-bitnet-cpp-unit
+title: bitnet.cpp CPU inference unit on mn01/idc03 via ansible (nestcode infra revisit)
+column: done
+updated: 2027-01-01 04:24
+brief: 'Deferred-infra revisit item 2 (card nestcode-p0-followup-reps-ref-tests spec item 5 — gate MET on pc arm).
+  Stand up bitnet.cpp CPU inference (BitNet b1.58 ~1.3GB) as a declared unit on mn01/idc03 via ansible, then evaluate
+  as nestcode stage-1 candidate. CAUTION from follow-up data: stage-1 needs reliable JSON emission — llama3.2:3b
+  scored 2/11 parse_ok; bitnet likely worse. Value is cost/latency floor exploration, not expected winner.'
+priority: low
+ansible: 'na: card IS the ansible work — pick/create playbook under ansible/ during execution'
+tags:
+- nestcode
+- eval
+- infra
+- ansible
+- bitnet
+spec: 'Context: ssot.nest-bench.yml nestcode — stage-1 small model emits {pseudocode,tests[]} JSON for the two-stage
+  spec->code harness (evals/nestcode/run_eval.py). Pilot deferred this infra when the artifact showed no gain; reps=3
+  follow-up reversed that (pc +16pp first-pass, -31% fix-iters vs direct).
+
+
+  DO:
+
+  1. Ansible-first: check ansible/ playbooks for existing inference-unit patterns (ollama units, llama.cpp) before
+  writing new. Follow docs/kb/host-hygiene-rules.md — declared unit in ssot.jobs.yml or equivalent, secrets via
+  ~/.config/secrets/, quadlets-only containers, stated rollback.
+
+  2. Deploy bitnet.cpp CPU server on mn01 (14GB RAM, no GPU) and/or idc03 — pick ONE host first (mn01 preferred:
+  dispatch runner host, CPU-only fits b1.58).
+
+  3. Smoke: generate + measure tok/s and JSON-parse reliability on a trivial prompt.
+
+  4. If infra works: wire as ollama-compatible or OpenAI-compatible endpoint and run stage1_screen.py against it
+  (needs an adapter or direct /api/generate shim — check what stage1_screen.py expects).
+
+  5. Record unit + verdict in ssot.jobs.yml / ssot.nest-bench.yml.
+
+
+  DONE WHEN: unit declared+active on one host (or documented blocker), smoke numbers recorded, screen run or explicitly
+  deferred with reason.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798657310
+  touched_paths:
+  - docs/kb/host-hygiene-rules.md
+  - evals/nestcode/run_eval.py
+  - host:idc03
+  - host:mn01
+  lane: devin
+  lane_source: fallback
+  repo: chaba
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-31 02:01
+    zero_commit: 2026-12-31 02:01
+    zero_commit_streak: 1
+  verified: true
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: unit ExecMainStatus=0
+    Result=success; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing'
+  runner: tony-dell
+  task_id: 25691231-022746-context-ssot-nest-bench-yml-ne
+  result: 'exit=0 ers.image.source=https://github.com/github/github-mcp-server) | devin-task-25691231-022746-context-ssot-nest-bench-yml-ne.service:
+    Consumed 5min 40.487s CPU time over 58min 48.627s wall clock time, 1.2G memory peak, 572.8M memory swap peak.'
+comms:
+- at: 2026-12-30 03:15
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-30 03:15
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-30 03:15
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap (host:idc03); ada-phantom-tool-failure-narration-spec-gap
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap (host:idc03) — auto-extracted hints,
+    verify before parallel dispatch'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-qwen3-coder-8b-stage1'' (backlog/queued shares arm, deferred,
+    direct, emit, followup, met)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-reps-ref-tests'' (doing/running shares artifact,
+    bitnet, cpp, direct, followup, nestcode)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-tails'' (backlog/queued shares arm, bench,
+    direct, followup, llama3, nestcode)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/idle shares 14gb, cpu, gpu)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares config,
+    container, pattern, quadlet)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares config, container, pattern, quadlet)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares emission, expected, pilot)'
+- at: 2026-12-30 03:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-shared-purged-wf-harness'' (backlog/idle shares candidate,
+    explicitly, harness)'
+- at: 2026-12-30 03:16
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 3.80 > 0.8)'
+- at: 2026-12-30 03:16
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.99 > 0.7)'
+- at: 2026-12-30 03:16
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 03:16
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 03:16
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 6.40 > 1.5)'
+- at: 2026-12-30 03:16
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 03:20
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 03:25
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 03:25
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.77 > 0.75)'
+- at: 2026-12-30 03:26
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-30 03:37
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 03:46
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-30 04:14
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-30 04:16
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:18
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:19
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:19
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:47
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~247s left)'
+- at: 2026-12-30 04:47
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~115s left)'
+- at: 2026-12-30 04:50
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 04:52
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 06:18
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 4.51 > 1.6)'
+- at: 2026-12-30 06:23
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 09:17
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.74 > 0.7)'
+- at: 2026-12-30 09:21
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 09:26
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 09:28
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 09:28
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 3.26 > 0.8)'
+- at: 2026-12-30 09:32
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 09:47
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.82 > 0.7)'
+- at: 2026-12-30 10:24
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 10:38
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-30 10:52
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.73 > 1.2)'
+- at: 2026-12-30 10:52
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 10:55
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 11:24
+  from: chaba
+  text: 'tony-omen defers: disk headroom 1766MB < 2048MB floor'
+- at: 2026-12-30 11:31
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:32
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:32
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~28m left)'
+- at: 2026-12-30 11:32
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:33
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:33
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:36
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 11:45
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.79 > 0.75)'
+- at: 2026-12-30 11:52
+  from: chaba
+  text: 'tony-omen defers: disk headroom 0MB < 2048MB floor'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~227s left)'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~128s left)'
+- at: 2026-12-30 12:02
+  from: chaba
+  text: 'mn01 defers: staggered release window (~6s left)'
+- at: 2026-12-30 12:05
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:06
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:12
+  from: chaba
+  text: 'tony-omen defers: disk headroom 0MB < 2048MB floor'
+- at: 2026-12-30 12:15
+  from: chaba
+  text: 'tony-omen defers: disk headroom 17MB < 2048MB floor'
+- at: 2026-12-30 12:21
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 14:11
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.81 > 0.8)'
+- at: 2026-12-30 14:18
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 15:17
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.19 > 0.7)'
+- at: 2026-12-30 15:18
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 15:34
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 16:06
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 16:21
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.54 > 1.5)'
+- at: 2026-12-30 16:22
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 16:27
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.76 > 0.7)'
+- at: 2026-12-30 17:15
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
+    expires=2026-12-30T10:45:28Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:16
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:16
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:16
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:16
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-30T10:45:28Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:17
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:17
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:17
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:17
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:45
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:46
+  from: chaba
+  text: 'mn01 defers: staggered release window (~58s left)'
+- at: 2026-12-30 17:46
+  from: chaba
+  text: 'idc02 defers: staggered release window (~226s left)'
+- at: 2026-12-30 17:46
+  from: chaba
+  text: 'con01 defers: staggered release window (~87s left)'
+- at: 2026-12-30 17:46
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~228s left)'
+- at: 2026-12-30 17:47
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 17:48
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 17:49
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.90 > 0.75)'
+- at: 2026-12-30 17:50
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 17:50
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 18:03
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 18:07
+  from: chaba
+  text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 19:03
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 1.50 > 1.2)'
+- at: 2026-12-30 19:24
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-30 20:24
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.87 > 0.8)'
+- at: 2026-12-30 21:17
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.51 > 0.7)'
+- at: 2026-12-30 21:31
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:31
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:33
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:35
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:36
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 22:22
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.64 > 1.5)'
+- at: 2026-12-30 22:27
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-30 23:48
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 23:49
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.23 > 0.75)'
+- at: 2026-12-30 23:50
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 23:51
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 23:52
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 00:00
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:00
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:00
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:01
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:01
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:08
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:27
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-31 00:57
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-31 01:59
+  from: tony-dell
+  text: claimed
+- at: 2026-12-31 02:00
+  from: chaba
+  text: started devin-task-25691231-020038-context-ssot-nest-bench-yml-ne on tony-dell (dispatch)
+- at: 2026-12-31 02:00
+  from: chaba
+  text: 'primer injected 8 lesson(s): [nestcode-p0-followup-reps-ref-tests] primer injected 8 lesson(s): [nestcode-pse;
+    [nestcode-p0-followup-reps-ref-tests] primer injected 8 lesson(s): [nestcode-pse; [nestcode-p0-followup-tails]
+    primer injected 8 lesson(s): [nestcode-pseudocode-r; [nestcode-p0-followup-tails] primer injected 8 lesson(s):
+    [nestcode-pseudocode-r; [nestcode-pseudocode-rust-eval-spec-gap] [antigravity] Closing auto-carded spec-; [nestcode-pseudocode-rust-eval]
+    P0 pilot DONE + committed (db'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'merge-sweep: devin-task-25691231-020038-context-ssot-nest-bench-yml-ne no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-31 02:01
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — head is an old base commit
+    — nothing committed; unit: unit ExecMainStatus=0 Result=success; retry hint: land a deliverable, or post ''no-op:
+    <reason>'' to card comms when the session (column -> backlog)'
+- at: 2026-12-31 02:02
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.70 > 0.7)'
+- at: 2026-12-31 02:03
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-31 02:06
+  from: devin
+  text: 'dispatch started (tony-dell worktree). Recon: mn01 = Ubuntu 26.04, 4c/7.1GiB RAM ~1.5GiB avail, NO swap
+    — card 14GB premise stale; GGUF is 1.13GiB so mn01 is borderline (mmap + MemoryMax cgroup cap, earlyoom-safe
+    victim ordering). idc03 = prod-approval host + embedding-only ollama policy + saturation-shed — held as fallback.
+    Plan: bitnet.cpp llama-server (OpenAI /v1/chat/completions) as user unit on mn01:11680 tailnet-bound, ansible
+    playbook mn01-bitnet-server.yml (cmake tarball, no apt), then s'
+- at: 2026-12-31 02:08
+  from: chaba
+  text: ansible-run playbook playbooks/mn01-bitnet-server.yml limit=mn01 apply=True check=False rc=2 dur=28s git=9b6fe2dd582
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-31 02:09
+  from: chaba
+  text: ansible-run playbook playbooks/mn01-bitnet-server.yml limit=mn01 apply=True check=False rc=2 dur=29s git=9b6fe2dd582
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-31 02:13
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:15
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:15
+  from: chaba
+  text: ansible-run playbook playbooks/mn01-bitnet-server.yml limit=mn01 apply=True check=False rc=2 dur=365s git=9b6fe2dd582
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-31 02:17
+  from: chaba
+  text: ansible-run playbook playbooks/mn01-bitnet-server.yml limit=mn01 apply=True check=False rc=2 dur=80s git=9b6fe2dd582
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-31 02:21
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 02:23
+  from: chaba
+  text: ansible-run playbook playbooks/mn01-bitnet-server.yml limit=mn01 apply=True check=False rc=2 dur=24s git=9b6fe2dd582
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-31 02:24
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.06 > 0.8)'
+- at: 2026-12-31 02:24
+  from: chaba
+  text: ansible-run playbook playbooks/mn01-bitnet-server.yml limit=mn01 apply=True check=False rc=0 dur=60s git=9b6fe2dd582
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-31 02:26
+  from: tony-dell
+  text: claimed
+- at: 2026-12-31 02:27
+  from: chaba
+  text: started devin-task-25691231-022746-context-ssot-nest-bench-yml-ne on tony-dell (dispatch)
+- at: 2026-12-31 02:27
+  from: chaba
+  text: 'primer injected 8 lesson(s): [nestcode-p0-followup-reps-ref-tests] primer injected 8 lesson(s): [nestcode-pse;
+    [nestcode-p0-followup-reps-ref-tests] primer injected 8 lesson(s): [nestcode-pse; [nestcode-p0-followup-tails]
+    primer injected 8 lesson(s): [nestcode-pseudocode-r; [nestcode-p0-followup-tails] primer injected 8 lesson(s):
+    [nestcode-pseudocode-r; [nestcode-pseudocode-rust-eval-spec-gap] [antigravity] Closing auto-carded spec-; [nestcode-pseudocode-rust-eval]
+    P0 pilot DONE + committed (db'
+- at: 2026-12-31 02:27
+  from: chaba
+  text: ansible-run playbook playbooks/mn01-bitnet-server.yml limit=mn01 apply=True check=False rc=0 dur=35s git=9b6fe2dd582
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-31 02:32
+  from: devin
+  text: 'attempt 2: prior run deployed bitnet-server.service on mn01 (ansible rc=0, unit active+enabled, linger
+    on) but committed nothing. This run: ported playbook+unit into worktree, verified endpoint live (OpenAI-compat
+    /v1/* on http://100.106.196.22:11680), added --backend openai adapter to run_eval.py/stage1_screen.py, smoke
+    ~8-10 tok/s gen / ~40 tok/s prompt. Caveat found: HF GGUF is a BASE model (Human:/BITNETAssistant: chat template)
+    — instruction/JSON adherence expected poor; screen will quantif'
+- at: 2026-12-31 02:41
+  from: chaba
+  text: ansible-run playbook playbooks/mn01-bitnet-server.yml limit=mn01 apply=True check=False rc=0 dur=130s git=9b6fe2dd582
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-31 02:47
+  from: devin
+  text: 'found zombie: prior attempt devin-task-25691231-020038 (declared dead by merge-sweep 02:01) was still running
+    and launched a duplicate litellm-backend screen at 02:43 + restarted the unit 02:41. Killed the orphan (its
+    branch had zero commits; this attempt is authoritative). Also fixed a real bug: unit -c 2048 per-slot was too
+    small for stage-1 prompts+1024 gen -> Context size exceeded; bumped to -c 4096 -np 1 (model max ctx, halves
+    KV vs 4 slots). Re-running screen.'
+- at: 2026-12-31 02:48
+  from: chaba
+  text: ansible-run playbook playbooks/mn01-bitnet-server.yml limit=mn01 apply=True check=False rc=0 dur=33s git=4d4a2442f66
+    host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-31 02:53
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-31 by tony: spec refs verified live: ssot.nest-bench.yml nestcode section,
+    evals/nestcode/run_eval.py+stage1_screen.py, mn01 host — all exist and match spec'
+- at: 2026-12-31 03:14
+  from: chaba
+  text: 'stagnation gate: warn (noul p=0.27546425931617735 choice=warn backends={''noul'': ''jevos'', ''choice'':
+    ''jevos''}) — job still running, watching'
+- at: 2026-12-31 03:26
+  from: devin
+  text: 'DONE (attempt 2, commits 6aa4bb0f3d9 + 0df4bb8b49a). INFRA: bitnet-server.service live+enabled on mn01
+    via ansible/playbooks/mn01-bitnet-server.yml — OpenAI-compat http://100.106.196.22:11680, ~8-10 tok/s idle,
+    declared ssot.services.yml + audit.hosts.yml. Fixed ctx bug (-c 2048 per-slot -> -c 4096 -np 1). Adapter: new
+    --backend openai in run_eval/stage1_screen. SCREEN: 0/9 parse_ok (pc arm, partial — stopped on mn01 memory thrash
+    + SIGKILL x2; decisive vs 80% gate). VERDICT: gate FAILED — HF GG'
+- at: 2026-12-31 03:31
+  from: tony-dell
+  text: 'finished (ok): exit=0 ers.image.source=https://github.com/github/github-mcp-server) | devin-task-25691231-022746-context-ssot-nest-benc'
+- at: 2026-12-31 03:31
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-31 03:31
+  from: chaba
+  text: pushed dispatch/25691231-022746-context-ssot-nest-bench-yml-ne to origin
+- at: 2026-12-31 03:31
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-31 03:31
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-31 03:31
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-31 03:31
+  from: chaba
+  text: auto-merged 5ef23ed9 (dispatch/25691231-022746-context-ssot-nest-bench-yml-ne) → origin/master
+- at: 2026-12-31 03:31
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691231-022746-context-ssot-nest-bench-yml-ne,
+    branch dispatch/25691231-022746-context-ssot-nest-bench-yml-ne'
+- at: 2026-12-31 03:45
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-31 21:33
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-25691231-020038-context-ssot-nest-bench-yml-ne ended 19h ago
+    still dirty — 3 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/25691231-020038-context-ssot-nest-bench-yml-ne
+    transcript if the work matters.'
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (1d in done, verified)
+ref: SYS-3694
+claim:
+  since: 2026-12-31 02:26
+spec_verified: '2026-12-31'
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-31 03:45
+  note: verified — evidence checks green, closing itself

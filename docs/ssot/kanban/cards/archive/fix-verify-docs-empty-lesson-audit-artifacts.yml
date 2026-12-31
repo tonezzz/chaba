@@ -1,0 +1,252 @@
+id: fix-verify-docs-empty-lesson-audit-artifacts
+title: 'verify-docs fails weekly: remove 0-byte lesson-audit JSONs + harden writers'
+column: done
+updated: 2027-01-01 04:24
+priority: high
+tags:
+- timer-alert
+- follow-up
+- docs
+spec: 'Follow-up to timer-alert-tony-omen-verify-docs (diagnosis: dispatch-outcome-20261229-212142-goal-investigate-the-failing-v.md).
+
+
+  verify-docs.service on tony-omen exits 1 every Sunday because scripts/verify-docs.sh finds two git-tracked 0-byte
+  files: docs/reports/lesson-audit/lesson-audit-2026-12-17.json and lesson-audit-2026-12-18.json (empty blob e69de29,
+  added by kanban-bot commit 87a91d59520 on 2026-12-18). They propagate to every checkout; next run Sun 2027-01-03
+  02:00 +07 will fail again.
+
+
+  Do:
+
+  1. git rm both files (generated artifacts; the 12-17/18 audit data is already lost — latest.json is current).
+
+  2. Harden scripts/lessons-audit.py: write dated+latest reports via temp file + os.replace() so a kill can never
+  leave a 0-byte artifact in the kanban-commit-swept docs/reports/lesson-audit/ dir.
+
+  3. Optionally exempt docs/reports/ generated artifacts from verify-docs.sh empty-file check, or make kanban-commit
+  generated sweep skip 0-byte files — pick one, note why in outcome.
+
+
+  Verify: after merge + repo-sync, run `systemctl --user start verify-docs.service` on tony-omen (or wait for Sunday)
+  — service_result=success, rc=0; auto_done_when job_green:verify-docs@tony_omen on the parent card tracks the timer
+  going green.'
+note: Filed by devin dispatch 20261229-212142 (card timer-alert-tony-omen-verify-docs). Diagnosis-only scope on
+  parent; this card carries the fix.
+ref: AUD-3668
+comms:
+- at: 2026-12-29 21:30
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-29 21:30
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 21:30
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-29 21:30
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-29 21:30
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-29 21:30
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): chaba-phone-in-app-diagnostics-screen-ws-1b2-spec-gap-f7c265
+    (host:tony-omen); chaba-phone-in-app-diagnostics-screen-ws-1b2266-spec-gap (host:tony-omen); conformance-lib-bench-ungated-staging
+    (host:tony-omen); fleet-chronic-job-failures-triage (host:tony-omen) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-29 21:30
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-29 21:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares artifact,
+    dir, git, leave, remove)'
+- at: 2026-12-29 21:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares dated, success,
+    write)'
+- at: 2026-12-29 21:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-shadow-race-verdict'' (lab/idle shares 2027, dated)'
+- at: 2026-12-29 21:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares checkout,
+    git, lesson, wait, write, writer)'
+- at: 2026-12-29 21:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    already, because, commit, git, parent)'
+- at: 2026-12-29 21:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-merge-proposals-cms-publish-hardening'' (backlog/queued
+    shares commit, harden, two, weekly)'
+- at: 2026-12-29 21:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares checkout, write,
+    writer)'
+- at: 2026-12-29 21:30
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-29, ansible=na: repo-only change — git rm of 2 generated artifacts
+    + lessons-audit.py/verify by tony: stamp ansible disposition + spec_verified after live verification of all
+    spec refs (dispatch 20261229-212142)'
+- at: 2026-12-29 22:25
+  from: chaba
+  text: classified as codemod (kw:remove conf 1.00)
+- at: 2026-12-29 22:25
+  from: chaba
+  text: queued for processing
+- at: 2026-12-29 22:25
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): chaba-phone-in-app-diagnostics-screen-ws-1b2-spec-gap-f7c265
+    (host:tony-omen); chaba-phone-in-app-diagnostics-screen-ws-1b2266-spec-gap (host:tony-omen); conformance-lib-bench-ungated-staging
+    (host:tony-omen); fleet-chronic-job-failures-triage (host:tony-omen) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-29 22:25
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 22:25
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 22:25
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 9.05 > 0.8)'
+- at: 2026-12-29 22:25
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 22:26
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.63 > 0.7)'
+- at: 2026-12-29 22:27
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.10 > 1.6)'
+- at: 2026-12-29 22:30
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 22:31
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-29 22:31
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-29 22:36
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 23:00
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-29 23:18
+  from: mn01
+  text: claimed
+- at: 2026-12-29 23:19
+  from: chaba
+  text: started devin-task-20261229-231921-follow-up-to-timer-alert-tony- on mn01 (dispatch)
+- at: 2026-12-29 23:19
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-tony-omen-verify-docs] DONE (diagnosis-only per card scope).
+    verify; [timer-alert-tony-omen-verify-docs] Diagnosis complete (idc02 dispatch): verify-; "tony-dell exec checkout
+    ''behind N'' during merge-sweep bursts is transient (kanb; [fix-verify-docs-empty-lesson-audit-artifacts] possible
+    duplicate/overlap: live ; "A dispatch CAN land a file in the shared tier: git add -f a small artifact into;
+    [fix-verify-docs-empty-lesson-audit-artifacts] card stamped: '
+- at: 2026-12-29 23:21
+  from: devin
+  text: 'dispatch 20261229-231921 started (mn01 worktree): confirmed both 0-byte blobs e69de29 in lesson-audit dir;
+    root cause = lessons-audit.py open(w)+json.dump non-atomic write swept by kanban-commit. Plan: git rm both,
+    tmp+fsync+os.replace in lessons-audit.py, exempt kanban-commit-swept generated report dirs in verify-docs.sh
+    empty-file check.'
+- at: 2026-12-29 23:24
+  from: devin
+  text: DONE (dispatch 20261229-231921, branch dispatch/20261229-231921-follow-up-to-timer-alert-tony-, commits
+    85aa2290b22 + 9d1409fd7a0). 1) git rm both 0-byte lesson-audit JSONs. 2) lessons-audit.py now writes dated+latest
+    via tmp+fsync+os.replace (atomic_write_json). 3) Chose verify-docs.sh exemption scoped to the two kanban-commit-swept
+    generated dirs (lesson-audit/, education-maintenance/) — kanban-commit cant filter by size and skipping would
+    leave files permanently dirty/conflicting. Also .gitig
+- at: 2026-12-29 23:31
+  from: chaba
+  text: 'merge-sweep: devin-task-20261229-231921-follow-up-to-timer-alert-tony- no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-29 23:31
+  from: chaba
+  text: 'merge-sweep: merged 3eff11b9 (dispatch/20261229-231921-follow-up-to-timer-alert-tony- from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261229-231921-follow-up-to-timer-alert-tony-.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261229-231921-follow-up-to-timer-alert-tony-.md
+    declares not-done/partial: "Verify: after merge + repo-sync, verify-docs.service on tony")'
+- at: 2026-12-29 23:31
+  from: local
+  text: 'pub milestone: card verified: fix-verify-docs-empty-lesson-audit-artifacts on idc03 — merged 3eff11b9 (dispatch/20261229-231921-follow-up-to-timer-alert-tony-
+    from mn01) -> origin/master — verified — held i — merged 3eff11b9 (dispatch/20261229-231921-follow-up-to-timer-alert-tony-
+    from mn01) -> origin/master — verified — held in review (spec coverage incomplete — dis [evt-50df4bdf6848c26b]'
+- at: 2026-12-29 23:31
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261229-231921-follow-up-to-timer-alert-tony-,
+    branch dispatch/20261229-231921-follow-up-to-timer-alert-tony- on mn01'
+- at: 2026-12-29 23:33
+  from: chaba
+  text: pushed dispatch/20261229-231921-follow-up-to-timer-alert-tony- to origin
+- at: 2026-12-29 23:33
+  from: chaba
+  text: dispatch/20261229-231921-follow-up-to-timer-alert-tony- already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-29 23:33
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-29 23:46
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261229-231921-follow-up-to-timer-alert-tony-.md
+    declares not-done/partial: "Verify: after merge + repo-sync, verify-docs.service on tony")'
+- at: 2026-12-29 23:47
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on fix-verify-docs-empty-lesson-audit-artifacts — auto-card fix-verify-docs-empty-lesson-audit-artifacts-spec-gap
+    failed (TimeoutError: timed out); card the remainder by hand'
+- at: 2026-12-30 00:00
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; identical remainder already carded as fix-verify-docs-empty-lesson-audit-artifacts-spec-gap
+    (1 item(s)) — not re-carded'
+- at: 2026-12-30 14:02
+  from: devin
+  text: 'spec-gap remainder verified (dispatch 20261230-140025): verify-docs.service on tony-omen run manually post-merge+repo-sync
+    -> Result=success, ExecMainStatus=0, MDDB envelope rc=0 at 2026-12-30T14:01+07 (job-runs: scripts/ops/job-runs.py
+    list --job verify-docs --host tony_omen). Note for auto_done_when: job_green needs trailing-3 envelopes all
+    non-failure; current tail is [2026-12-20 rc1, 2026-12-27 rc1, 2026-12-30 rc0] so it flips green only after the
+    2027-01-03 and 2027-01-10 weekly runs — expe'
+- at: 2026-12-30 17:34
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261229-231921-follow-up-to-timer-alert-tony- — nothing to
+    verify'
+- at: 2026-12-30 17:34
+  from: tony
+  text: closed by tony
+- at: 2026-12-30 17:34
+  from: chaba
+  text: session candle-meado… hidden on mn01
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (1d in done, verified)
+spec_verified: '2026-12-29'
+ansible: 'na: repo-only change — git rm of 2 generated artifacts + lessons-audit.py/verify-docs.sh hardening in
+  chaba; no host mutation beyond normal repo-sync + one manual systemctl --user start verify-docs.service on tony-omen
+  for early verification'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798557906
+  lane: codemod
+  lane_source: kw
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261229-231921-follow-up-to-timer-alert-tony-
+  sweep:
+    stale_running: 2026-12-29 23:31
+    close_held: 2026-12-29 23:46
+    spec_cov_carded: fix-verify-docs-empty-lesson-audit-artifacts-spec-gap
+  verified: true
+claim:
+  since: 2026-12-29 23:18
+review_kind: verify

@@ -1,0 +1,458 @@
+id: mddb-ref-artifact-landing-audit
+title: 'Audit: mddb */ref/* docs whose meta.path is missing from repo (artifact-landing gap)'
+column: done
+updated: 2027-01-01 04:24
+brief: '2026-12-30 incident: OpenChamber wrote benchnest/ref/2026-12-30-devin-assessment pointing at docs/reports/nestbot-kanban-processing-assessment-ref-2026-12-30.md
+  which never landed in git — stranded uncommitted on idc02 for ~12h until manual rescue (PR #530). Session-start
+  memory never saw it.'
+priority: medium
+program: chaba-ci
+ansible: 'na: read-only audit script + ssot.jobs.yml registry; rides render-jobs/converge path'
+tags:
+- dispatch
+- audit
+spec: 'Build a check (extend devin-session-audit skill or a small sweep job) that lists mddb documents whose meta
+  carries a repo path (meta.path / content ''Path:'' line) and verifies the file exists on origin/master. Collections
+  to scan: benchnest (kind=benchnest.ref), ada-ha-bank-devin-handoff, ada-cms-pages. Missing path -> focus-inbox
+  entry or card comment naming collection+key+path. Run daily via ssot.jobs.yml on idc03 (served checkout has mddb
+  access). Fail-soft: unreachable mddb = skip, not fail. Done when: first run reports and the benchnest ref resolves
+  post-#530.'
+ref: OPS-3732
+comms:
+- at: 2026-12-30 10:21
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'spec-refs: 3 refs — 2 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-opencode-approval-probe (host:idc02); ada-persona-split-leftovers-spec-gap (host:idc03); ada-phantom-tool-failure-narration-spec-gap
+    (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/queued shares content,
+    extend, handoff, skip)'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares list, saw, scan, unreachable, until)'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bench-triage-live-corpus-safe-close'' (backlog/idle shares assessment,
+    handoff, openchamber)'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/idle shares checkout,
+    served, stranded)'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gemini-key-material-exposed-tmp-opencode-20261229'' (backlog/idle
+    shares artifact, processing)'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''weaviate-ssotdocument-corpus-expansion-i-72f11d'' (doing/idle shares
+    focu, inbox)'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''intraday-chirp-tier-microstructure-match-4bb729'' (backlog/idle
+    shares processing)'
+- at: 2026-12-30 10:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-reversible-near-dup-merge-job-for-j-f3f614'' (review/done
+    shares handoff)'
+- at: 2026-12-30 12:20
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-30 12:20
+  from: chaba
+  text: queued for processing
+- at: 2026-12-30 12:20
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-opencode-approval-probe (host:idc02); ada-persona-split-leftovers-spec-gap (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7
+    (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-30 12:20
+  from: chaba
+  text: 'tony-omen defers: disk headroom 16MB < 2048MB floor'
+- at: 2026-12-30 12:21
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.06 > 0.7)'
+- at: 2026-12-30 12:21
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:21
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 4.63 > 1.5)'
+- at: 2026-12-30 12:21
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:21
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-30 12:21
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:26
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 12:27
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 13:01
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 13:05
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-30 13:58
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-30 14:11
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.81 > 0.8)'
+- at: 2026-12-30 14:18
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 15:18
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 16:05
+  from: devin
+  text: 'routing edited: lane=free_lane, executor cleared by devin: opencode pilot reroute — claude lane billing-dead
+    (OPS-3768)'
+- at: 2026-12-30 16:05
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 16:05
+  from: devin
+  text: put on hold — re-route to opencode staged lane
+- at: 2026-12-30 16:05
+  from: chaba
+  text: lane_envelope not staged (task-class-rejected) — fell back to executor=devin
+- at: 2026-12-30 16:05
+  from: devin
+  text: queued for processing
+- at: 2026-12-30 16:05
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap-spec-gap (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-30 16:05
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-30 16:07
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 17:15
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
+    expires=2026-12-30T10:45:28Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:16
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:16
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-30T10:45:28Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:16
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:16
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:17
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:17
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:17
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:17
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:45
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:46
+  from: chaba
+  text: 'mn01 defers: staggered release window (~55s left)'
+- at: 2026-12-30 17:46
+  from: chaba
+  text: 'idc02 defers: staggered release window (~222s left)'
+- at: 2026-12-30 17:46
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~222s left)'
+- at: 2026-12-30 17:47
+  from: chaba
+  text: 'con01 defers: staggered release window (~64s left)'
+- at: 2026-12-30 17:47
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 17:49
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 17:49
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.90 > 0.75)'
+- at: 2026-12-30 17:50
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 17:50
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 18:03
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 18:10
+  from: chaba
+  text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 18:21
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.78 > 0.7)'
+- at: 2026-12-30 18:21
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.56 > 1.5)'
+- at: 2026-12-30 19:03
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 1.50 > 1.2)'
+- at: 2026-12-30 19:05
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.85 > 0.7)'
+- at: 2026-12-30 19:24
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-30 20:15
+  from: devin
+  text: 'routing edited: executor cleared, agent_profile=ops-bounded-report, artifact_contract set (missing_paths,collections_scanned)
+    by devin: OPS-3770/KNB-3778 canary: author-pin report_triage card to ops-bounded-report (read-only mddb audit
+    fits; build/schedule part stays for follow-up)'
+- at: 2026-12-30 20:15
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 20:15
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-30 20:16
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-30 20:16
+  from: chaba
+  text: 'mn01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-30 20:16
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-30 20:16
+  from: chaba
+  text: 'tony-omen defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-30 20:17
+  from: chaba
+  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-30 20:19
+  from: devin
+  text: retry requested
+- at: 2026-12-30 20:21
+  from: devin
+  text: put on hold — restage lane_envelope for ops-bounded-report pin
+- at: 2026-12-30 20:21
+  from: chaba
+  text: staged lane_envelope (profile=ops-bounded-report model=litellm/gemini-3.5-flash-lite stage=S1 lane_pool=con01/idc02/mn01/tony-dell/tony-omen
+    executor=opencode)
+- at: 2026-12-30 20:21
+  from: devin
+  text: queued for processing
+- at: 2026-12-30 20:21
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap-spec-gap (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7
+    (host:idc03); ada-voice-land-chaba-mode-summary-deploy (host:idc03) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2026-12-30 20:22
+  from: chaba
+  text: 'tony-macbook defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the
+    card stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-30 20:22
+  from: tony-omen
+  text: claimed
+- at: 2026-12-30 20:22
+  from: tony-omen
+  text: 'finished (failed): start failed: staged profile admission contract: lane envelope differs from the declared
+    executor/card/host/model/class — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-30 20:22
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-30 20:52'
+- at: 2026-12-30 20:22
+  from: con01
+  text: claimed
+- at: 2026-12-30 20:22
+  from: con01
+  text: 'finished (failed): start failed: staged profile admission contract: lane envelope differs from the declared
+    executor/card/host/model/class — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-30 20:22
+  from: chaba
+  text: 'con01 retry backoff: fail 1/3 — next claim not before 12-30 20:52'
+- at: 2026-12-30 20:22
+  from: chaba
+  text: 'idc02 defers: {"error": "not claimable (status=failed)"}'
+- at: 2026-12-30 20:30
+  from: devin
+  text: retry requested
+- at: 2026-12-30 20:31
+  from: tony-omen
+  text: claimed
+- at: 2026-12-30 20:31
+  from: tony-omen
+  text: 'finished (failed): start failed: staged profile admission contract: lane envelope differs from the declared
+    executor/card/host/model/class — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-30 20:31
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-30 21:01'
+- at: 2026-12-30 20:31
+  from: idc02
+  text: claimed
+- at: 2026-12-30 20:31
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: lane envelope differs from the declared
+    executor/card/host/model/class — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-30 20:31
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-30 21:01'
+- at: 2026-12-30 21:04
+  from: devin
+  text: retry requested
+- at: 2026-12-30 21:04
+  from: idc02
+  text: claimed
+- at: 2026-12-30 21:04
+  from: chaba
+  text: 'tony-omen defers: {"error": "not claimable (status=running)"}'
+- at: 2026-12-30 21:05
+  from: chaba
+  text: started devin-task-mddb-ref-artifact-landing-audit-1798639491 on idc02 (dispatch executor=opencode profile=ops-bounded-report)
+- at: 2026-12-30 21:06
+  from: idc02
+  text: 'finished (ok): exit=0 Started devin-task-mddb-ref-artifact-landing-audit-1798639491.service - runner mddb-ref-artifact-landing-audit
+    st'
+- at: 2026-12-30 21:06
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/mddb-ref-artifact-landing-audit-1798639491/artifact.out
+    sha256=c3cdc7add3b7b408504436d34431d532cbaeb5f1fa8154cccf278d1a57f3885a; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2026-12-30 21:06
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/mddb-ref-artifact-landing-audit-1798639491/artifact.out
+    sha256=c3cdc7add3b7b408504436d34431d532cbaeb5f1fa8154cccf278d1a57f3885a; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-mddb-ref-artifact-landing-audit-1798639491'',
+    ''commit'', ''-q'', ''-m'', ''artifact: mddb-ref-artifact-landing-audit verified opencode profile-run output'',
+    ''--'', ''evals/openco'
+- at: 2026-12-30 21:15
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (1d in done, verified)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798639477
+  task_class: report_triage
+  lane: free_lane
+  agent_profile: ops-bounded-report
+  artifact_contract:
+    format: json
+    required_fields:
+    - missing_paths
+    - collections_scanned
+  attempts: 1
+  executor: opencode
+  artifact: evals/opencode-lane/out/mddb-ref-artifact-landing-audit.json
+  lane_envelope:
+    id: mddb-ref-artifact-landing-audit
+    card: mddb-ref-artifact-landing-audit
+    task_class: report
+    stage: S1
+    target_host: idc02
+    executor: opencode
+    profile: ops-bounded-report
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_debug
+    - mcp_health
+    - mcp_get_file
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/mddb-ref-artifact-landing-audit.json
+      schema: 'evals/opencode-lane/profiles/ops-bounded-report/fixture/task.yaml #contract.required_fields'
+      contract:
+        format: json
+        required_fields:
+        - missing_paths
+        - collections_scanned
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/verifiers/contract_check.py
+    escalation:
+      on_fail: retry_then_manual
+      allowed_on_fail:
+      - retry_then_manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  repo: chaba
+  last_failure: 'start failed: staged profile admission contract: lane envelope differs from the declared executor/card/host/model/class'
+  runner: idc02
+  task_id: mddb-ref-artifact-landing-audit-1798639491
+  result: 'exit=0 Started devin-task-mddb-ref-artifact-landing-audit-1798639491.service - runner mddb-ref-artifact-landing-audit
+    staged read-only profile. | devin-task-mddb-ref-artifact-landing-audit-1798639491.service: Consumed 26.625s
+    CPU time.'
+  verified: true
+claim:
+  since: 2026-12-30 21:04
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-30 21:15
+  note: verified — evidence checks green, closing itself

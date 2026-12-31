@@ -1,0 +1,369 @@
+id: fleet-status-phone-vitals-lane-spec-gap
+title: 'fleet-status-phone-vitals-lane: spec-gap remainder (1 item(s))'
+column: done
+updated: 2027-01-01 04:24
+brief: 'Auto-carded by merge-sweep: dispatch 20261230-143417-scripts-chaba-fleet-status-py- covered only part of
+  fleet-status-phone-vitals-lane''s spec — these items were declared not-done/partial in its outcome doc.'
+ansible: 'na: fleet-status.py producer change, not an ansible playbook'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of fleet-status-phone-vitals-lane — spec_coverage gap declared by dispatch 20261230-143417-scripts-chaba-fleet-status-py-
+  (outcome doc dispatch-outcome-20261230-143417-scripts-chaba-fleet-status-py-.md).
+
+  Parent card: docs/ssot/kanban/cards/fleet-status-phone-vitals-lane.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=fleet-status-phone-vitals-lane sig=cbdd0af57f6ab67e run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Surface battery_pct, battery_temp_c, wifi_rssi, mem_avail_mb, storage_free, net_type
+
+
+  --- parent spec (context) ---
+
+  scripts/chaba/fleet-status.py VITALS_HOSTS probes via ssh+linux commands — phone can''t join that lane. Add a
+  separate phone lane: http://100.92.65.6:8000/status.json (tailnet, reachable from tony-dell/idc03 when unfrozen;
+  CachedFreezerManager blackholes it when locked+asleep — treat unreachable/stale telemetry as data, never a crash,
+  same fail-soft contract as VITALS_HOSTS). Surface battery_pct, battery_temp_c, wifi_rssi, mem_avail_mb, storage_free,
+  net_type, and telemetry age in the host-vitals table or a phone line. Watchdog already covers freeze recovery
+  on idc03 — this lane is observability, not alerting. Canonical phone SSOT: docs/ssot/apps/ssot.apps.android-node.yml.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/apps/ssot.apps.android-node.yml
+  - docs/ssot/kanban/cards/fleet-status-phone-vitals-lane.yml
+  - host:idc03
+  - host:tony-dell
+  - scripts/chaba/fleet-status.py
+  status: done
+  queued_at: 1798617618
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  attempts: 1
+  task_id: 20261231-002646-remainder-of-fleet-status-phon
+  result: 'exit=0 re/devin-dispatch/tasks/20261231-002646-remainder-of-fleet-status-phon/transcript.json | devin-task-20261231-002646-remainder-of-fleet-status-phon.service:
+    Consumed 1min 36.450s CPU time over 9min 6.202s wall clock time, 574.8M memory peak.'
+  verified: true
+comms:
+- at: 2026-12-30 15:00
+  from: chaba
+  text: classified as devin (fallback conf 0.20)
+- at: 2026-12-30 15:00
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-30 15:00
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-30 15:00
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-30 15:00
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers-spec-gap-spec-gap (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7
+    (host:idc03, host:tony-dell); ada-voice-land-chaba-mode-summary-deploy (host:idc03, host:tony-dell) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2026-12-30 15:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-phone-vitals-lane'' (review/done shares 8000, cover,
+    linux, mem, ssh, storage)'
+- at: 2026-12-30 15:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    already, net, parent)'
+- at: 2026-12-30 15:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-in-app-diagnostics-screen-ws-1b2266'' (review/done
+    shares android, observability)'
+- at: 2026-12-30 15:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-debug-plane-v2'' (backlog/idle shares 100, already,
+    reachable, tailnet)'
+- at: 2026-12-30 15:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares 100, coverage, linux,
+    ssh)'
+- at: 2026-12-30 15:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board4-fleet-dock-add-per-host-vitals-co-390753'' (backlog/queued
+    shares mem, telemetry, vital)'
+- at: 2026-12-30 15:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/queued shares 100,
+    android, ssh)'
+- at: 2026-12-30 15:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
+    shares 100, root, wifi)'
+- at: 2026-12-30 15:00
+  from: chaba
+  text: auto-carded from fleet-status-phone-vitals-lane's spec_coverage gap — dispatch 20261230-143417-scripts-chaba-fleet-status-py-
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261230-143417-scripts-chaba-fleet-status-py-.md)
+    carry the context
+- at: 2026-12-30 15:00
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.03 > 0.8)'
+- at: 2026-12-30 15:00
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.59 > 0.7)'
+- at: 2026-12-30 15:00
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 15:01
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.46 > 0.7)'
+- at: 2026-12-30 15:01
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 15:01
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 15:01
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 15:14
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 15:18
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 15:23
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 16:11
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 16:21
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.54 > 1.5)'
+- at: 2026-12-30 16:22
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 17:15
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
+    expires=2026-12-30T10:45:28Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:16
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:16
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-30T10:45:28Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:16
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:16
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:17
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:17
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:17
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:17
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:45
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-30T10:45:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 17:46
+  from: chaba
+  text: 'mn01 defers: staggered release window (~51s left)'
+- at: 2026-12-30 17:46
+  from: chaba
+  text: 'idc02 defers: staggered release window (~219s left)'
+- at: 2026-12-30 17:46
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~219s left)'
+- at: 2026-12-30 17:47
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 17:47
+  from: chaba
+  text: 'con01 defers: staggered release window (~37s left)'
+- at: 2026-12-30 17:49
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.90 > 0.75)'
+- at: 2026-12-30 17:49
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 17:50
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 17:50
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 18:03
+  from: chaba
+  text: 'tony-dell defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 18:14
+  from: chaba
+  text: 'tony-omen defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 19:03
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 1.50 > 1.2)'
+- at: 2026-12-30 19:24
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-30 21:01
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.61 > 0.7)'
+- at: 2026-12-30 21:06
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.74 > 0.7)'
+- at: 2026-12-30 21:06
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.94 > 0.8)'
+- at: 2026-12-30 21:31
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:32
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:33
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:35
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 21:36
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-30 22:22
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.64 > 1.5)'
+- at: 2026-12-30 22:47
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 23:49
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.23 > 0.75)'
+- at: 2026-12-30 23:50
+  from: chaba
+  text: 'con01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 23:51
+  from: chaba
+  text: 'tony-macbook defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 23:51
+  from: chaba
+  text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-30 23:52
+  from: chaba
+  text: 'mn01 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 00:00
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:00
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:00
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:01
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:02
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-31 00:25
+  from: mn01
+  text: claimed
+- at: 2026-12-31 00:26
+  from: chaba
+  text: started devin-task-20261231-002646-remainder-of-fleet-status-phon on mn01 (dispatch)
+- at: 2026-12-31 00:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): [chaba-phone-adaptive-heartbeat-cadence-d-316910-spec-gap] primer injected
+    8 les; [chaba-phone-termux-offload-spec-gap-spec-gap-spec-gap] primer injected 8 lesson; [chaba-phone-termux-offload-spec-gap-spec-gap]
+    primer injected 8 lesson(s): Spec; [vi-turnover-target-spec-gap] primer injected 8 lesson(s): "A spec-gap remainder;
+    [mddb-fork-route-http-v1-delete-batch-thr-904ac2-spec-gap] primer injected 8 les; "Gen-N spec-gap cards go stale
+    fast: this gen-2 card was auto'
+- at: 2026-12-31 00:31
+  from: devin
+  text: 'progress: verified state — fleet-status.py already parses+renders all 6 spec fields, but :8000/status.json
+    is a FROZEN snapshot (telemetry.py retired OPS-3149) so 4/6 fields have no live source. Root-cause fix in this
+    repo: phoneapp.py (canonical copy here) will synthesize live vitals on GET via termux-api+/proc+statvfs, merged
+    over the static file — fleet-status needs zero changes. Deploy via phone-node.yml app-deploy once phone unfrozen
+    (currently Termux frozen ~3h, app heartbeat still fresh).'
+- at: 2026-12-31 00:35
+  from: devin
+  text: 'DONE (mn01). Commit 9f0d06ea48e on dispatch/20261231-002646-remainder-of-fleet-status-phon (+ outcome doc
+    ea45a82d5f3). Root-cause fix in-repo: phoneapp.py status_doc() now synthesizes LIVE vitals on GET /status.json
+    — termux-api battery/wifi/telephony + /proc/meminfo + statvfs + /proc/uptime merged over the frozen telemetry.py
+    snapshot; refreshable fields purged pre-overlay so stale values never render under fresh ts; fleet-status.py
+    needed zero changes (already reads these names). Verified: 8 '
+- at: 2026-12-31 00:40
+  from: mn01
+  text: 'finished (ok): exit=0 re/devin-dispatch/tasks/20261231-002646-remainder-of-fleet-status-phon/transcript.json
+    | devin-task-20261231-0026'
+- at: 2026-12-31 00:40
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-31 00:40
+  from: chaba
+  text: pushed dispatch/20261231-002646-remainder-of-fleet-status-phon to origin
+- at: 2026-12-31 00:40
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-31 00:40
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-31 00:46
+  from: chaba
+  text: 'merge-sweep: merged ff465739 (dispatch/20261231-002646-remainder-of-fleet-status-phon from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261231-002646-remainder-of-fleet-status-phon.md)
+    — auto-closed'
+- at: 2026-12-31 00:46
+  from: local
+  text: 'pub milestone: card verified: fleet-status-phone-vitals-lane-spec-gap on idc03 — merged ff465739 (dispatch/20261231-002646-remainder-of-fleet-status-phon
+    from mn01) -> origin/master — verified — auto-c — merged ff465739 (dispatch/20261231-002646-remainder-of-fleet-status-phon
+    from mn01) -> origin/master — verified — auto-closed [evt-dcf17892be913aeb]'
+- at: 2026-12-31 00:46
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261231-002646-remainder-of-fleet-status-phon,
+    branch dispatch/20261231-002646-remainder-of-fleet-status-phon on mn01'
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (1d in done, verified)
+ref: OPS-3764
+claim:
+  since: 2026-12-31 00:25
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-31 00:46
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261231-002646-remainder-of-fleet-status-phon.md

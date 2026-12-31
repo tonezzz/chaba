@@ -1,0 +1,319 @@
+id: mddb-cms-stats-ttl-live-canonical-drift
+title: 'mddb-cms: reconcile MDDB_STATS_TTL live(86400) vs canonical(3600) drift'
+column: done
+updated: 2027-01-01 04:24
+priority: low
+tags:
+- mddb
+- config-drift
+- idc03
+spec: 'Found during mddb-fork-vector-skip deploy (dispatch 20261221-194344). Live quadlet idc03:~/.config/containers/systemd/mddb-cms.container
+  has MDDB_STATS_TTL=86400; canonical stacks/idc03/mddb-cms/mddb-cms.container has MDDB_STATS_TTL=3600 since commit
+  0f270a6ff02 (2026-12-18, "stats walk was a ~100% CPU duty cycle"). Live file was hand-touched 2026-12-21 19:15
+  — unclear if 86400 was deliberate. Decide intended value: if 3600 stands, edit live quadlet + daemon-reload +
+  restart mddb-cms (prod mutation — quiet window); if 86400 is intended, fix canonical to match. Evidence: diff
+  in dispatch-outcome-20261221-194344-remainder-of-mddb-fork-vector-.md; backup of pre-edit live quadlet at idc03:/tmp/mddb-cms.container.bak-20261221.'
+ref: MEM-2943
+comms:
+- at: 2026-12-21 19:59
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 19:59
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 19:59
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 19:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares fork, restart,
+    stat, ttl, vector, walk)'
+- at: 2026-12-21 19:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares cycle,
+    hand, match)'
+- at: 2026-12-21 19:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares edit,
+    mutation)'
+- at: 2026-12-21 19:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/idle shares canonical,
+    stand)'
+- at: 2026-12-21 19:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares daemon, during)'
+- at: 2026-12-21 19:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares container)'
+- at: 2026-12-21 19:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''intraday-chirp-tier-microstructure-match-4bb729'' (backlog/idle
+    shares match)'
+- at: 2026-12-21 19:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-revert-fix-loss-detector'' (review/done shares touched)'
+- at: 2026-12-22 12:32
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 1 refs, 1 ok, 0 stale, 0 missing
+
+    card mddb-cms-stats-ttl-live-canonical-drift (backlog, MEM-2943) — judge, then stamp spec_verified via /card-set
+    {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:55
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 1 refs, 1 ok, 0 stale, 0 missing
+
+    card mddb-cms-stats-ttl-live-canonical-drift (backlog, MEM-2943) — judge, then stamp spec_verified via /card-set
+    {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-24 22:16
+  from: devin
+  text: 'card stamped: ansible=na: predates OPS-3150 gate — triaged on next touch by devin: OPS-3150 ansible-first
+    backfill (strict-flip)'
+- at: 2026-12-24 22:16
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-28 06:33
+  from: chaba
+  text: 'spec-refs-verify 2026-12-28: 1 refs, 1 ok, 0 stale, 0 missing
+
+    card mddb-cms-stats-ttl-live-canonical-drift (backlog, MEM-2943) — judge, then stamp spec_verified via /card-set
+    {set:{spec_verified:"2026-12-28"}}'
+- at: 2026-12-29 15:31
+  from: devin
+  text: 'Triage (2026-12-29): ready (small conformance fix) — live MDDB_STATS_TTL=86400 vs canonical 3600 drift.
+    spec_verified missing. Next: reconcile via Ansible/SSOT-canonical path and verify live==canonical.'
+- at: 2026-12-29 15:31
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-29 by devin: triage: stamp obvious missing metadata'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-12-29 20:53
+  from: chaba
+  text: queued for processing
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers (host:idc03); ada-phantom-tool-failure-narration (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap
+    (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.32 > 0.7)'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.90 > 0.7)'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 20:53
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:54
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 20:56
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 21:02
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.74 > 1.6)'
+- at: 2026-12-29 21:26
+  from: chaba
+  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-29 21:40
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-29 21:42
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.07 > 0.8)'
+- at: 2026-12-29 22:13
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 22:13
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 23:22
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-29 23:48
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
+- at: 2026-12-30 01:59
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-30 02:07
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-30 02:12
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 02:53
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.39 > 0.7)'
+- at: 2026-12-30 02:53
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.82 > 0.7)'
+- at: 2026-12-30 02:54
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-30 02:54
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 02:57
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 03:05
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-30 03:40
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.51 > 1.5)'
+- at: 2026-12-30 03:43
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 13.16 > 0.8)'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:17
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:18
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:19
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:19
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:47
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~248s left)'
+- at: 2026-12-30 04:47
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~115s left)'
+- at: 2026-12-30 04:50
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 04:52
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 06:18
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 4.51 > 1.6)'
+- at: 2026-12-30 06:23
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 06:31
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.87 > 0.75)'
+- at: 2026-12-30 07:03
+  from: idc02
+  text: claimed
+- at: 2026-12-30 07:05
+  from: chaba
+  text: started devin-task-20261230-070457-found-during-mddb-fork-vector- on idc02 (dispatch)
+- at: 2026-12-30 07:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): quadlet containers: env must live in the .container file — systemd drop-in
+    `Envi; [config-drift-audit] [config-drift-audit 2026-12-21 06:48] drift signature chang; [mddb-embed-throughput-idc03-spec-gap]
+    dispatch 25691226-005808: armed window fo; [timer-alert-tony-dell-chaba-services-regen] Root cause found: publish
+    target is; [timer-alert-tony-dell-runner-tools-converge] 10xx wave evidence (runner-tooling; [timer-alert-tony-dell-runner-tools-converge]
+    14xx wave evide'
+- at: 2026-12-30 07:06
+  from: devin
+  text: 'Verified on idc03: drift already resolved — commit 5b2943400a1 (2026-12-21 19:16) deliberately set canonical
+    AND live to MDDB_STATS_TTL=86400; live quadlet + running container (podman inspect) + canonical all agree. Card
+    spec premise was stale. No prod mutation needed; writing trail + outcome.'
+- at: 2026-12-30 07:17
+  from: devin
+  text: 'DONE (verified no-op): MDDB_STATS_TTL drift already resolved — commit 5b2943400a1 (2026-12-21 19:16, Tony+Devin)
+    deliberately set canonical AND live to 86400 with a consumer audit (hourly ~6.5min stats walk was the top :11027
+    wedge co-factor). Verified 2026-12-30 on idc03: live quadlet=86400, podman inspect running container=86400,
+    canonical@HEAD=86400; full quadlet diff = comment-only. Kept 86400 — reverting to 3600 would re-add ~2h/day
+    walk CPU for no consumer benefit. Deliverables on dispatch'
+- at: 2026-12-30 07:31
+  from: chaba
+  text: 'merge-sweep: devin-task-20261230-070457-found-during-mddb-fork-vector- no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-30 07:31
+  from: chaba
+  text: 'merge-sweep: merged 3408631c (dispatch/20261230-070457-found-during-mddb-fork-vector- from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261230-070457-found-during-mddb-fork-vector-.md)
+    — auto-closed'
+- at: 2026-12-30 07:31
+  from: local
+  text: 'pub milestone: card verified: mddb-cms-stats-ttl-live-canonical-drift on idc03 — merged 3408631c (dispatch/20261230-070457-found-during-mddb-fork-vector-
+    from idc02) -> origin/master — verified — auto- — merged 3408631c (dispatch/20261230-070457-found-during-mddb-fork-vector-
+    from idc02) -> origin/master — verified — auto-closed [evt-d0f9d304ced7c04e]'
+- at: 2026-12-30 07:32
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261230-070457-found-during-mddb-fork-vector-,
+    branch dispatch/20261230-070457-found-during-mddb-fork-vector- on idc02'
+- at: 2026-12-30 07:35
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-30 07:35
+  from: chaba
+  text: pushed dispatch/20261230-070457-found-during-mddb-fork-vector- to origin
+- at: 2026-12-30 07:35
+  from: chaba
+  text: dispatch/20261230-070457-found-during-mddb-fork-vector- already in origin/master (ancestor check after merge
+    failure)
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (1d in done, verified)
+ansible: 'na: predates OPS-3150 gate — triaged on next touch'
+spec_verified: '2026-12-29'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798552384
+  lane: codemod
+  lane_source: kw
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261230-070457-found-during-mddb-fork-vector-
+  sweep:
+    stale_running: 2026-12-30 07:31
+  verified: true
+claim:
+  since: 2026-12-30 07:03
+auto_close:
+  by: merge-sweep
+  at: 2026-12-30 07:31
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261230-070457-found-during-mddb-fork-vector-.md

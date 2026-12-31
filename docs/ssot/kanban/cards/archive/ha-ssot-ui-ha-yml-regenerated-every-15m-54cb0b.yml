@@ -1,0 +1,826 @@
+id: ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b
+title: ha ssot.ui.ha.yml regenerated every 15m on tony-dell exec checkout has no commit path — perpetually dirty
+  tracked file
+column: done
+updated: 2027-01-01 04:24
+tags:
+- ops
+- data-freshness
+- exec-checkout
+- ha
+spec: 'Found during etoro-catalog-refresh-has-no-commit-path-2da7b2 audit (runbook docs/ssot/jobs/lab/2026-12-25-etoro-catalog-data-commit.yml).
+  stacks/web/public/apps/ha/ssot.ui.ha.yml is git-tracked and rewritten every 15m by network-scan-tony (network-scan.py
+  --push -> build-ha-devices-ui.py) on the tony-dell exec checkout ~/CascadeProjects/chaba. The file diffs EVERY
+  run (per-device last_seen = scan discovered_at timestamp), so it is perpetually dirty; confirmed as ''unrelated
+  local mod'' in the 2026-12-25 gold-lab install-verify doc. It has had no commit path since the manual rescue commit
+  26b8848fb29 — origin/master copy is stale, and every git-mediated consumer (tony-dell readonly mirror, idc03 served
+  checkout, dispatch worktrees) sees the last committed snapshot. repo-sync-recover preserve_paths keeps the live
+  diff alive across recover pulls, which masks the staleness. DECISION NEEDED (not mechanical): (a) commit it on
+  a cadence via a *-commit.sh ExecStart twin — but that is ~96 tiny timestamp-churn commits/day unless the generator
+  stops writing last_seen into the UI file; (b) untrack it (generated UI snapshot — but it was deliberately committed,
+  check consumers first: ha-common.js fetches /apps/ha/ssot.ui.ha.yml from whatever checkout Caddy serves); (c)
+  strip volatile fields (last_seen/discovered_at) from the committed artifact so it only diffs on real topology
+  changes, then commit-cadence it; (d) accept staleness and document it. Verify-by-surface first: open the live
+  /apps/ha/ page and compare a device last_seen/IP against the exec checkout file — if the served copy is hours/days
+  stale the exposure is real, not theoretical.'
+ref: OPS-3253
+comms:
+- at: 2026-12-28 08:27
+  from: chaba
+  text: 'mn01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 08:27
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-28 08:27
+  from: chaba
+  text: 'tony-omen defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 09:45
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.88 > 0.75)'
+- at: 2026-12-28 10:34
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 2.34 > 1.2)'
+- at: 2026-12-28 10:34
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-28 11:41
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.86 > 0.8)'
+- at: 2026-12-28 11:44
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.79 > 1.6)'
+- at: 2026-12-28 14:23
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-28 14:23
+  from: chaba
+  text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 14:24
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-28 14:24
+  from: chaba
+  text: 'tony-dell defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 14:27
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.32 > 0.7)'
+- at: 2026-12-28 14:27
+  from: chaba
+  text: 'idc03 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 14:27
+  from: chaba
+  text: 'mn01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-28 14:27
+  from: chaba
+  text: 'mn01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 14:27
+  from: chaba
+  text: 'tony-macbook defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-28 14:27
+  from: chaba
+  text: 'tony-macbook defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 14:27
+  from: chaba
+  text: 'con01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-28 14:27
+  from: chaba
+  text: 'con01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 14:39
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:chaba label and `git push --dry-run` fails in /home/tony/CascadeProjects/chaba
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-28 14:39
+  from: chaba
+  text: 'tony-omen defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 14:47
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
+- at: 2026-12-28 15:39
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 16:00
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 16:01
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 16:01
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 16:17
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 16:34
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-28 16:42
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.89 > 0.75)'
+- at: 2026-12-28 16:49
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 10.02 > 1.2)'
+- at: 2026-12-28 17:42
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.91 > 0.8)'
+- at: 2026-12-28 17:55
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.51 > 1.5)'
+- at: 2026-12-28 18:22
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.79 > 1.6)'
+- at: 2026-12-28 20:17
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-28 20:24
+  from: chaba
+  text: 'tony-dell defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 20:27
+  from: chaba
+  text: 'mn01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 20:27
+  from: chaba
+  text: 'tony-macbook defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 20:27
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.98 > 0.7)'
+- at: 2026-12-28 20:53
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.74 > 0.7)'
+- at: 2026-12-28 21:02
+  from: chaba
+  text: 'con01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 21:05
+  from: chaba
+  text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 21:05
+  from: chaba
+  text: 'tony-omen defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 21:18
+  from: chaba
+  text: 'kk-mac defers: disk headroom 1222MB < 2048MB floor'
+- at: 2026-12-28 21:46
+  from: chaba
+  text: 'kk-mac defers: host overloaded (5m load/core 1.64 > 1.2)'
+- at: 2026-12-28 21:52
+  from: chaba
+  text: 'kk-mac defers: disk headroom 2020MB < 2048MB floor'
+- at: 2026-12-28 22:09
+  from: chaba
+  text: 'idc03 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>`'
+- at: 2026-12-28 22:35
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-28 23:42
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.75 > 0.75)'
+- at: 2026-12-29 01:04
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.71 > 1.6)'
+- at: 2026-12-29 02:25
+  from: chaba
+  text: 'tony-dell defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>` [starvation: 355 consecutive defers — needs a human look]'
+- at: 2026-12-29 02:27
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 5.72 > 0.7)'
+- at: 2026-12-29 02:28
+  from: chaba
+  text: 'tony-macbook defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or
+    not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)
+    — set ansible: <playbook path> or `na: <reason>` [starvation: 331 consecutive defers — needs a human look]'
+- at: 2026-12-29 02:28
+  from: chaba
+  text: 'mn01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>` [starvation: 287 consecutive defers — needs a human look]'
+- at: 2026-12-29 03:02
+  from: chaba
+  text: 'con01 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>` [starvation: 298 consecutive defers — needs a human look]'
+- at: 2026-12-29 03:06
+  from: chaba
+  text: 'idc02 defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not a
+    valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) — set
+    ansible: <playbook path> or `na: <reason>` [starvation: 351 consecutive defers — needs a human look]'
+- at: 2026-12-29 03:06
+  from: chaba
+  text: 'tony-omen defers: ansible-first gate: spec/brief/action cites live infra but `ansible:` is missing or not
+    a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150) —
+    set ansible: <playbook path> or `na: <reason>` [starvation: 332 consecutive defers — needs a human look]'
+- at: 2026-12-29 03:07
+  from: devin
+  text: 'card stamped: ansible=na: repo script/job commit-path change for regenerated ha ui file; rides existin
+    by devin: OPS-3530 ph.6 producer hygiene — ansible-first gate was blocking this card fleet-wide; disposition
+    triaged (spec-gap children inherit parent)'
+- at: 2026-12-29 03:07
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-29 03:08
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 03:08
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 03:08
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 03:08
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 03:08
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 03:11
+  from: tony-omen
+  text: claimed
+- at: 2026-12-29 03:11
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.54 > 1.5)'
+- at: 2026-12-29 03:12
+  from: chaba
+  text: started devin-task-20261229-031239-found-during-etoro-catalog-ref on tony-omen (dispatch executor=claude)
+- at: 2026-12-29 03:12
+  from: chaba
+  text: 'primer injected 8 lesson(s): "A tracked file regenerated every 15m with volatile timestamps (last_seen)
+    is a ; "/phone-heartbeat was merged to origin/master but board-api only picks it up whe; repo-sync-recover wip-behind
+    rescue commits ALL tracked WIP to rescue/<host>-wip; runbook docs/kb/auto-kb-20261212-tony-dell-exec-checkout-fetch-refspec-was.md:
+    t; "A dispatch CAN land a file in the shared tier: git add -f a small artifact into; "Exec-checkout dirty tracked
+    files are a loss surface, not ju'
+- at: 2026-12-29 03:12
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261229-031239-found-during-etoro-catalog-ref.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-29 03:12
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-29 03:42'
+- at: 2026-12-29 03:42
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 03:42
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 03:42
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 03:42
+  from: chaba
+  text: 'mn01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 03:43
+  from: chaba
+  text: 'con01 defers: fleet devin rate-limit hold active (~28m left)'
+- at: 2026-12-29 03:43
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 03:43
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 03:44
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 03:44
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-28T21:11:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 03:44
+  from: tony-omen
+  text: claimed
+- at: 2026-12-29 03:45
+  from: chaba
+  text: started devin-task-20261229-034549-found-during-etoro-catalog-ref on tony-omen (dispatch executor=claude)
+- at: 2026-12-29 03:45
+  from: chaba
+  text: 'primer injected 8 lesson(s): "A tracked file regenerated every 15m with volatile timestamps (last_seen)
+    is a ; "/phone-heartbeat was merged to origin/master but board-api only picks it up whe; repo-sync-recover wip-behind
+    rescue commits ALL tracked WIP to rescue/<host>-wip; runbook docs/kb/auto-kb-20261212-tony-dell-exec-checkout-fetch-refspec-was.md:
+    t; "A dispatch CAN land a file in the shared tier: git add -f a small artifact into; "Exec-checkout dirty tracked
+    files are a loss surface, not ju'
+- at: 2026-12-29 03:47
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261229-034549-found-during-etoro-catalog-ref.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-29 03:47
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-29 04:47'
+- at: 2026-12-29 04:06
+  from: chaba
+  text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-29 07:06
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-29 07:06
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 07:06
+  from: tony-omen
+  text: claimed
+- at: 2026-12-29 07:07
+  from: chaba
+  text: started devin-task-20261229-070735-found-during-etoro-catalog-ref on tony-omen (dispatch executor=claude)
+- at: 2026-12-29 07:07
+  from: chaba
+  text: 'primer injected 8 lesson(s): "A tracked file regenerated every 15m with volatile timestamps (last_seen)
+    is a ; [ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b] primer injected 8 lesson(s): "A; "/phone-heartbeat was
+    merged to origin/master but board-api only picks it up whe; repo-sync-recover wip-behind rescue commits ALL
+    tracked WIP to rescue/<host>-wip; runbook docs/kb/auto-kb-20261212-tony-dell-exec-checkout-fetch-refspec-was.md:
+    t; "A dispatch CAN land a file in the shared tier: git add -f a '
+- at: 2026-12-29 07:08
+  from: chaba
+  text: 'merge-sweep: devin-task-20261229-034549-found-during-etoro-catalog-ref no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-29 07:08
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261229-070735-found-during-etoro-catalog-ref.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-29 07:08
+  from: chaba
+  text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-29 07:08
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — head is an old base commit
+    — nothing committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced no'
+- at: 2026-12-29 07:08
+  from: chaba
+  text: 'tony-omen defers: retry cap: 3 consecutive failures on this host — held; a manual ↺ retry re-arms'
+- at: 2026-12-29 07:09
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 07:09
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 07:48
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 07:48
+  from: chaba
+  text: 'mn01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 07:48
+  from: chaba
+  text: 'con01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 07:49
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-29T01:19:08Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 07:49
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-29T01:19:08Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 07:50
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-29T01:19:08Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 07:50
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-29T01:19:08Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 07:50
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-29T01:19:08Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 07:50
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-29T01:19:08Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 08:07
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
+- at: 2026-12-29 08:11
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.71 > 0.7)'
+- at: 2026-12-29 08:24
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 08:28
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.40 > 0.7)'
+- at: 2026-12-29 08:35
+  from: chaba
+  text: 'idc02 defers: staggered release window (~224s left)'
+- at: 2026-12-29 08:35
+  from: chaba
+  text: 'mn01 defers: staggered release window (~20s left)'
+- at: 2026-12-29 08:35
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~216s left)'
+- at: 2026-12-29 08:36
+  from: chaba
+  text: 'con01 defers: staggered release window (~53s left)'
+- at: 2026-12-29 08:37
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 08:38
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 08:39
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 08:40
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 08:44
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 09:00
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 09:05
+  from: chaba
+  text: 'tony-macbook defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 09:05
+  from: chaba
+  text: 'mn01 defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 09:05
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-29T02:34:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 09:05
+  from: chaba
+  text: 'tony-dell defers: fleet devin rate-limit hold active (~29m left)'
+- at: 2026-12-29 09:05
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-29T02:34:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 09:06
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-29T02:34:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 09:06
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-29T02:34:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 09:06
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-29T02:34:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 09:07
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-29T02:34:55Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-29 09:34
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~182s left)'
+- at: 2026-12-29 09:35
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~263s left)'
+- at: 2026-12-29 09:35
+  from: chaba
+  text: 'con01 defers: staggered release window (~101s left)'
+- at: 2026-12-29 09:35
+  from: chaba
+  text: 'idc02 defers: staggered release window (~214s left)'
+- at: 2026-12-29 09:35
+  from: chaba
+  text: 'mn01 defers: staggered release window (~40s left)'
+- at: 2026-12-29 09:37
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 09:38
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 09:39
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 09:40
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 09:47
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 10:01
+  from: devin
+  text: 'Triage (2026-12-29): ready/needs-implementation — owner answered option (c): strip volatile fields then
+    commit-cadence. Currently dirty regenerated file on tony-dell exec checkout. Next: implement strip+commit-cadence
+    path (Ansible/systemd where applicable), verify no churn and clean checkout.'
+- at: 2026-12-29 10:04
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.51 > 1.5)'
+- at: 2026-12-29 10:10
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 10:14
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 10:37
+  from: chaba
+  text: tony-omen auto re-arm 1/2 after 3h retry-cap cooldown — failure ledger forgiven on this host (a manual ↺
+    retry still re-arms)
+- at: 2026-12-29 10:37
+  from: tony-omen
+  text: claimed
+- at: 2026-12-29 10:39
+  from: chaba
+  text: started devin-task-20261229-103920-found-during-etoro-catalog-ref on tony-omen (dispatch executor=claude)
+- at: 2026-12-29 10:39
+  from: chaba
+  text: 'primer injected 8 lesson(s): "A tracked file regenerated every 15m with volatile timestamps (last_seen)
+    is a ; [ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b] primer injected 8 lesson(s): "A; "/phone-heartbeat was
+    merged to origin/master but board-api only picks it up whe; repo-sync-recover wip-behind rescue commits ALL
+    tracked WIP to rescue/<host>-wip; runbook docs/kb/auto-kb-20261212-tony-dell-exec-checkout-fetch-refspec-was.md:
+    t; "A dispatch CAN land a file in the shared tier: git add -f a '
+- at: 2026-12-29 10:39
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261229-103920-found-during-etoro-catalog-ref.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-29 10:39
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-29 11:09'
+- at: 2026-12-29 11:06
+  from: chaba
+  text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-29 11:17
+  from: tony
+  text: retry requested
+- at: 2026-12-29 11:17
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
+- at: 2026-12-29 11:22
+  from: tony-omen
+  text: claimed
+- at: 2026-12-29 11:23
+  from: chaba
+  text: started devin-task-20261229-112335-found-during-etoro-catalog-ref on tony-omen (dispatch executor=claude)
+- at: 2026-12-29 11:23
+  from: chaba
+  text: 'primer injected 8 lesson(s): "A tracked file regenerated every 15m with volatile timestamps (last_seen)
+    is a ; [ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b] primer injected 8 lesson(s): "A; "/phone-heartbeat was
+    merged to origin/master but board-api only picks it up whe; repo-sync-recover wip-behind rescue commits ALL
+    tracked WIP to rescue/<host>-wip; runbook docs/kb/auto-kb-20261212-tony-dell-exec-checkout-fetch-refspec-was.md:
+    t; "A dispatch CAN land a file in the shared tier: git add -f a '
+- at: 2026-12-29 11:24
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261229-112335-found-during-etoro-catalog-ref.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-29 11:24
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 12-29 11:54'
+- at: 2026-12-29 11:24
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.92 > 0.8)'
+- at: 2026-12-29 11:48
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 11:51
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 1.73 > 1.6)'
+- at: 2026-12-29 12:01
+  from: tony-omen
+  text: claimed
+- at: 2026-12-29 12:03
+  from: chaba
+  text: started devin-task-20261229-120251-found-during-etoro-catalog-ref on tony-omen (dispatch executor=claude)
+- at: 2026-12-29 12:03
+  from: chaba
+  text: 'primer injected 8 lesson(s): "A tracked file regenerated every 15m with volatile timestamps (last_seen)
+    is a ; [ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b] primer injected 8 lesson(s): "A; "/phone-heartbeat was
+    merged to origin/master but board-api only picks it up whe; repo-sync-recover wip-behind rescue commits ALL
+    tracked WIP to rescue/<host>-wip; runbook docs/kb/auto-kb-20261212-tony-dell-exec-checkout-fetch-refspec-was.md:
+    t; "A dispatch CAN land a file in the shared tier: git add -f a '
+- at: 2026-12-29 12:03
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261229-120251-found-during-etoro-catalog-ref.service: Failed with
+    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-29 12:03
+  from: chaba
+  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-29 13:03'
+- at: 2026-12-29 12:21
+  from: chaba
+  text: 'answer-sweep: dead-letter consume deferred — attempt cap reached (2/2) — /action do=retry re-arms it'
+- at: 2026-12-29 15:21
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-29 15:22
+  from: tony-omen
+  text: claimed
+- at: 2026-12-29 15:24
+  from: chaba
+  text: started devin-task-20261229-152356-found-during-etoro-catalog-ref on tony-omen (dispatch executor=claude)
+- at: 2026-12-29 15:24
+  from: chaba
+  text: 'primer injected 8 lesson(s): "A tracked file regenerated every 15m with volatile timestamps (last_seen)
+    is a ; [ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b] primer injected 8 lesson(s): "A; "/phone-heartbeat was
+    merged to origin/master but board-api only picks it up whe; repo-sync-recover wip-behind rescue commits ALL
+    tracked WIP to rescue/<host>-wip; runbook docs/kb/auto-kb-20261212-tony-dell-exec-checkout-fetch-refspec-was.md:
+    t; "A dispatch CAN land a file in the shared tier: git add -f a '
+- at: 2026-12-29 15:25
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20261229-152356-found-during-etoro-catalog-ref.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-29 15:25
+  from: chaba
+  text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
+- at: 2026-12-29 15:25
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.11 > 0.7)'
+- at: 2026-12-29 15:25
+  from: chaba
+  text: 'tony-omen defers: retry cap: 3 consecutive failures on this host — held; a manual ↺ retry re-arms'
+- at: 2026-12-29 15:28
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-29 15:34
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-29 15:39
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 15:40
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 15:42
+  from: chaba
+  text: 'idc03 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-29 15:43
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 15:44
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 15:48
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 15:52
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.82 > 0.8)'
+- at: 2026-12-29 16:18
+  from: devin
+  text: 'Triage (2026-12-29): needs-triage/spec — No clear resolution evidence in recent comms. Next: confirm scope/owner,
+    verify current state, then execute or close with evidence.'
+- at: 2026-12-29 16:18
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-29 by devin: bulk triage: stamp missing metadata'
+- at: 2026-12-29 16:34
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-29 16:45
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-29 16:52
+  from: tony-dell
+  text: claimed
+- at: 2026-12-29 16:52
+  from: chaba
+  text: claude auto-route not servable on this host — falling back to devin
+- at: 2026-12-29 16:53
+  from: chaba
+  text: started devin-task-25691229-165311-found-during-etoro-catalog-ref on tony-dell (dispatch executor=claude)
+- at: 2026-12-29 16:53
+  from: chaba
+  text: 'primer injected 8 lesson(s): "A tracked file regenerated every 15m with volatile timestamps (last_seen)
+    is a ; [ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b] primer injected 8 lesson(s): "A; "/phone-heartbeat was
+    merged to origin/master but board-api only picks it up whe; repo-sync-recover wip-behind rescue commits ALL
+    tracked WIP to rescue/<host>-wip; runbook docs/kb/auto-kb-20261212-tony-dell-exec-checkout-fetch-refspec-was.md:
+    t; "A dispatch CAN land a file in the shared tier: git add -f a '
+- at: 2026-12-29 16:54
+  from: devin
+  text: 'attempt 2: prior run died in 4s (infra exit-code, no work done). Decision already answered on card: option
+    (c) strip volatile fields then commit-cadence. Exploring generator + consumers now.'
+- at: 2026-12-29 17:05
+  from: devin
+  text: 'DONE (option c implemented, commit 68791c1 on dispatch/25691229-165311-found-during-etoro-catalog-ref):
+    build-ha-devices-ui.py strips last_seen/first_seen/last_updated from the tracked UI artifact (UI_DROP_KEYS —
+    they stay in the gitignored data/ SSOT feeding the HA dossier; ha-common.js never read them); new scripts/ha-ui-commit.sh
+    (lab-data-commit.sh twin, LAB_COMMIT_PREFIX=ha ui) wired as ExecStart[1] of network-scan-tony in ssot.jobs.yml
+    + re-rendered unit; .gitignore inert line removed; sso'
+- at: 2026-12-29 17:08
+  from: chaba
+  text: 'merge-sweep: merged ed3d88eb (dispatch/25691229-165311-found-during-etoro-catalog-ref from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691229-165311-found-during-etoro-catalog-ref.md)
+    — auto-closed'
+- at: 2026-12-29 17:08
+  from: local
+  text: 'pub milestone: card verified: ha-ssot-ui-ha-yml-regenerated-every-15m-54cb0b on idc03 — merged ed3d88eb
+    (dispatch/25691229-165311-found-during-etoro-catalog-ref from tony-dell) -> origin/master — verified — a — merged
+    ed3d88eb (dispatch/25691229-165311-found-during-etoro-catalog-ref from tony-dell) -> origin/master — verified
+    — auto-closed [evt-d1e0f9dd963f7917]'
+- at: 2026-12-29 17:08
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691229-165311-found-during-etoro-catalog-ref,
+    branch dispatch/25691229-165311-found-during-etoro-catalog-ref on tony-dell'
+- at: 2026-12-29 17:09
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-29 17:09
+  from: chaba
+  text: pushed dispatch/25691229-165311-found-during-etoro-catalog-ref to origin
+- at: 2026-12-29 17:09
+  from: chaba
+  text: dispatch/25691229-165311-found-during-etoro-catalog-ref already in origin/master (ancestor check after merge
+    failure)
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (2d in done, verified)
+requests:
+- id: ssot-ui-ha-yml-is-regenerated-every-15m-bc0030
+  ask: ssot.ui.ha.yml is regenerated every 15m on the tony-dell exec checkout and diffs every run (last_seen timestamps),
+    but has no commit path — origin/master copy is stale. Which fix do you want?
+  status: answered
+  at: 2026-12-25 01:26
+  from: devin
+  options:
+  - (c) strip volatile fields then commit-cadence — keep git-shipped snapshot, kill the churn
+  - (a) commit-cadence as-is via a commit.sh twin — ~96 tiny commits/day
+  - (b) untrack it and ship via scp/rsync like system-report
+  - (d) accept staleness, document it
+  suggested: (c) strip volatile fields then commit-cadence — keep git-shipped snapshot, kill the churn
+  answer: (c) strip volatile fields then commit-cadence — keep git-shipped snapshot, kill the churn
+action:
+  type: dispatch
+  status: done
+  queued_at: 1798532737
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 2
+  last_failure: 'exit=1 evin-task-20261229-152356-found-during-etoro-catalog-ref.service: Failed with result ''exit-code''.
+    | devin-task-20261229-152356-found-during-etoro-catalog-ref.service: Consumed 3.637s CPU time over 4.015s wall
+    clock time, 292.1M memory peak.'
+  sweep:
+    stale_running: 2026-12-29 07:08
+    zero_commit: 2026-12-29 07:08
+  result: 'exit=1 evin-task-20261229-152356-found-during-etoro-catalog-ref.service: Failed with result ''exit-code''.
+    | devin-task-20261229-152356-found-during-etoro-catalog-ref.service: Consumed 3.637s CPU time over 4.015s wall
+    clock time, 292.1M memory peak.'
+  runner: tony-dell
+  task_id: 25691229-165311-found-during-etoro-catalog-ref
+  verified: true
+claim:
+  since: 2026-12-29 16:52
+ansible: 'na: repo script/job commit-path change for regenerated ha ui file; rides existing jobs — no unit/env config'
+spec_verified: '2026-12-29'
+auto_close:
+  by: merge-sweep
+  at: 2026-12-29 17:08
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691229-165311-found-during-etoro-catalog-ref.md

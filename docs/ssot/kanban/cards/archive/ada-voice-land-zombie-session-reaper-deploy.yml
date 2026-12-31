@@ -1,0 +1,454 @@
+id: ada-voice-land-zombie-session-reaper-deploy
+title: 'ada-voice: land stranded zombie-session-reaper branch + prod deploy gate'
+column: done
+updated: 2027-01-01 04:24
+priority: medium
+spec_verified: '2026-12-25'
+ansible: 'na: git patch application + pytest gates only; deploy execution is owned by deploy-preflight after Tony
+  approves (OPS-1116), no host/service config by the dispatch'
+tags:
+- ada-voice
+- deploy
+- ops
+- reliability
+spec: 'LAND+DEPLOY dispatch — carries deploy:{target: ada-voice-prod} (OPS-1116 lane).
+
+
+  Context: card ada-voice-zombie-session-reaper-kill-ws-f21998 implemented the /ws idle-session reaper in ada-voice
+  — pwa_server.py _session_idle_reaper + _idle_reap_blocker + ADA_SESSION_IDLE_REAP_S (default 900, 0 disables),
+  realtime_provider.py _notify_queued_at, .env.example docs, 16 tests in tests/test_session_idle_reaper.py, job
+  trail docs/ssot/jobs/ada/2026-12-25-zombie-session-reaper.yml. The work is commit 051c228 on branch dispatch/20261225-193316-problem-half-dead-ws-sessions-,
+  stranded LOCAL-ONLY in con01''s ada-voice clone (con01 has no ada-voice push creds; dispatch-guard blocks session
+  pushes — same shape as the speaker-gate strand earlier today).
+
+
+  Delivery material, in order of preference:
+
+  1. PRIMARY: git am the attached patch — docs/ssot/kanban/attachments/ada-voice-zombie-session-reaper-kill-ws-f21998/reaper-051c228.patch.txt
+  (git format-patch of 051c228, parent = origin/main 6bddca1). It lands on chaba master via board-api attach; read
+  it from your chaba exec checkout (git -C ~/CascadeProjects/chaba fetch origin master && git -C ~/CascadeProjects/chaba
+  show origin/master:docs/ssot/kanban/attachments/ada-voice-zombie-session-reaper-kill-ws-f21998/reaper-051c228.patch.txt
+  > /tmp/reaper.patch) — if your chaba clone is stale, ssh idc03 cat ~/CascadeProjects/chaba-tony-dell/docs/ssot/kanban/attachments/ada-voice-zombie-session-reaper-kill-ws-f21998/reaper-051c228.patch.txt
+  works too.
+
+  2. FALLBACK: fetch the original branch — git -c core.sshCommand=ssh fetch con01:/home/tony/CascadeProjects/ada-voice
+  refs/heads/dispatch/20261225-193316-problem-half-dead-ws-sessions- then cherry-pick 051c228 (only if ssh con01
+  reaches from your host).
+
+
+  Your job:
+
+  1. In your ada-voice dispatch worktree (cut from origin/main): apply via `git am --3way /tmp/reaper.patch` (or
+  the fallback fetch+cherry-pick). If origin/main moved past 6bddca1 and the patch needs fuzz, sanity-check the
+  result: python3 -c "import ast; ast.parse(open(''pwa_server.py'').read())".
+
+  2. Verify scope: `git show --stat HEAD` lists pwa_server.py, backend/realtime_provider.py, .env.example, tests/test_session_idle_reaper.py,
+  docs/ssot/jobs/ada/2026-12-25-zombie-session-reaper.yml — nothing else.
+
+  3. Gates: `python3 scripts/tool-lint.py`; `.venv/bin/python -m pytest tests/test_session_idle_reaper.py -q` (expect
+  16 pass). Do NOT chase unrelated suite flakes — the full suite already ran on con01; note any failure honestly
+  in the outcome.
+
+  4. Write your dispatch outcome doc inside the ada-voice worktree per dispatch protocol (repo=ada-voice dispatches
+  carry the outcome doc on the session branch — it merges to ada-voice main). spec_coverage: patch-apply=done, gates=done,
+  deploy=not-done (the deploy: gate on THIS card fires at review — deploy-preflight owns it).
+
+
+  HARD RULES: do NOT run deploy-ada.sh or any deploy-* script (dispatch-guard blocks it by design — promotion needs
+  the operator gate); do NOT git push (close-out pushes your session branch — that IS the delivery); do NOT systemctl/restart
+  anything on idc03; do NOT edit other cards'' YAML. Work only inside your dispatch worktree.
+
+
+  Done-when: your session branch carries the reaper commit on top of origin/main; merge-sweep lands it on ada-voice
+  main; deploy-preflight raises the ada-voice-prod approve request when this card hits review.'
+action:
+  type: dispatch
+  repo: ada-voice
+  executor: devin
+  status: done
+  queued_at: 1798579717
+  attempts: 1
+  result: 'exit=0 587395b3e1a04b5386b2611252cd1, org.opencontainers.image.licenses=MIT) | devin-task-25691230-053639-land-deploy-dispatch-carries-d.service:
+    Consumed 39.150s CPU time over 1min 37.340s wall clock time, 1.8G memory peak, 468M memory swap peak.'
+  sweep:
+    close_held: 2026-12-29 23:45
+    spec_cov_carded: ada-voice-land-zombie-session-reaper-deploy-spec-gap
+  runner: tony-dell
+  task_id: 25691230-053639-land-deploy-dispatch-carries-d
+  verified: true
+deploy:
+  target: ada-voice-prod
+  note: 'Carries the deploy: gate for the zombie-session-reaper landing (card ada-voice-zombie-session-reaper-kill-ws-f21998
+    remainder). On approve deploy-preflight runs ~/.local/bin/deploy-ada.sh on idc03: ff-merge origin/main (reaper
+    commit), mass-delete/tool-lint/pytest gates, /ws drain ADA_DRAIN_S=45, re'
+  status: failed
+  preflight:
+    at: 2026-12-29 23:51
+    merge_sha: null
+    files: '?'
+    tests: see card comms (close-out gate)
+    comms_tail:
+    - pushed dispatch/25691229-233439-land-deploy-dispatch-carries-d to origin
+    - test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x -q,
+      257.8s)
+    - auto-merged f3088482 (dispatch/25691229-233439-land-deploy-dispatch-carries-d) → origin/main
+    - 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691229-233439-land-deploy-dispatch-carries-d,
+      bra'
+    - 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-25691229-233439-land-deploy-dispatch'
+    - 'merge-sweep: spec coverage gap on ada-voice-land-zombie-session-reaper-deploy — auto-card ada-voice-land-zombie-session-'
+  request_id: deploy-ada-voice-land-zombie-session-reaper-deploy
+  deployed_at: 2026-12-30 04:41
+  failed_at: 2026-12-30 04:41
+  deploy_rc: 28
+  verify:
+    ok: false
+    skipped: deploy failed
+ref: OPS-3372
+comms:
+- at: 2026-12-25 19:51
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-25 19:51
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-25 19:51
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-25 19:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-zombie-session-reaper-kill-ws-f21998'' (doing/running
+    shares f21998, kill, reaper, reliability, zombie)'
+- at: 2026-12-25 19:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares env, fetch, import, scope, worktree, write)'
+- at: 2026-12-25 19:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-prose-smell-ci-red'' (backlog/idle shares head, list, master,
+    unrelated)'
+- at: 2026-12-25 19:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-publish-main-guard'' (backlog/idle shares branch, fetch,
+    guard, head, main, origin)'
+- at: 2026-12-25 19:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares checkout, edit,
+    order, today, write, yaml)'
+- at: 2026-12-25 19:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares apply, else, list,
+    ran)'
+- at: 2026-12-25 19:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares coverage, fetch, format,
+    trail)'
+- at: 2026-12-29 08:53
+  from: devin
+  text: 'Triage (2026-12-29): ready/blocked-by-approval-gate — spec is clear (land ada-voice zombie-session-reaper
+    patch/commit 05e66ae + gates; carries deploy:{target:ada-voice-prod} with Tony approval/deploy-preflight ownership).
+    No landing/deploy outcome recorded. Next: dispatch land+gate flow when approved; do not run deploy without operator
+    gate.'
+- at: 2026-12-29 20:38
+  from: tony
+  text: queued for processing
+- at: 2026-12-29 20:38
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-persona-split-leftovers (host:idc03); ada-phantom-tool-failure-narration (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7
+    (host:idc03, host:tony-dell) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-29 20:38
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.09 > 0.7)'
+- at: 2026-12-29 20:38
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.79 > 0.7)'
+- at: 2026-12-29 20:38
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.38 > 1.6)'
+- at: 2026-12-29 20:38
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:39
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-29 20:39
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 20:39
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-29 20:42
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:42
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:42
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-29 20:43
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 20:46
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.86 > 0.8)'
+- at: 2026-12-29 20:47
+  from: chaba
+  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
+- at: 2026-12-29 21:23
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 21:40
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-29 22:12
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 22:13
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-29 22:14
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-29 23:33
+  from: tony-dell
+  text: claimed
+- at: 2026-12-29 23:34
+  from: chaba
+  text: started devin-task-25691229-233439-land-deploy-dispatch-carries-d on tony-dell (dispatch executor=devin)
+- at: 2026-12-29 23:34
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ada-voice-land-zombie-session-reaper-deploy] Triage (2026-12-29): ready/blocked;
+    "dispatch-guard blocks git push AND board-api mutations vary by session — chaba-; "dispatch-guard blocks `git
+    push` even for foreign-repo dispatch branches — dura; [ada-guest-lane-phone-reachability] primer injected 8
+    lesson(s): "dispatch-guard; "`git clone --filter=blob:none` + `git ls-tree`/`git show FETCH_HEAD:` gives ful;
+    "dispatch-guard blocks any exec containing the literal `git p'
+- at: 2026-12-29 23:35
+  from: devin
+  text: 'dispatch started: fetched reaper-051c228.patch.txt from chaba origin/master; applying via git am on dispatch/25691229-233439-land-deploy-dispatch-carries-d'
+- at: 2026-12-29 23:37
+  from: devin
+  text: 'no-op: zombie-session reaper already on ada-voice origin/main as 197ce764 (tony-dell attempt-2 re-application,
+    merged earlier); git am of reaper-051c228.patch.txt conflicted only on the job-trail YAML (main copy is a superset)
+    so am aborted — no code delta needed'
+- at: 2026-12-29 23:37
+  from: devin
+  text: 'DONE (verification pass): reaper content confirmed on HEAD 3579cb55 — pwa_server.py _session_idle_reaper/_idle_reap_blocker/SESSION_IDLE_REAP_S,
+    realtime_provider.py _notify_queued_at, .env.example ADA_SESSION_IDLE_REAP_S, tests/test_session_idle_reaper.py,
+    job yml all present; git show --stat 197ce764 = exact spec scope (5 files). Gates re-run on merged HEAD: tool-lint
+    clean (68 warnings), pytest tests/test_session_idle_reaper.py = 16/16 pass in 18.4s (sibling checkout .venv,
+    read-only). Sessio'
+- at: 2026-12-29 23:43
+  from: tony-dell
+  text: 'finished (ok): exit=0 encontainers.image.url=https://github.com/github/github-mcp-server) | devin-task-25691229-233439-land-deploy-disp'
+- at: 2026-12-29 23:43
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-29 23:43
+  from: chaba
+  text: pushed dispatch/25691229-233439-land-deploy-dispatch-carries-d to origin
+- at: 2026-12-29 23:43
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 257.8s)
+- at: 2026-12-29 23:43
+  from: chaba
+  text: auto-merged f3088482 (dispatch/25691229-233439-land-deploy-dispatch-carries-d) → origin/main
+- at: 2026-12-29 23:43
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691229-233439-land-deploy-dispatch-carries-d,
+    branch dispatch/25691229-233439-land-deploy-dispatch-carries-d'
+- at: 2026-12-29 23:45
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-25691229-233439-land-deploy-dispatch-carries-d.md
+    declares not-done/partial: "FALLBACK: fetch con01 branch + cherry-pick 051c228", "done-when: session branch
+    carries reaper commit; merge-sweep", "deploy:{target: ada-voice-prod}")'
+- at: 2026-12-29 23:46
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on ada-voice-land-zombie-session-reaper-deploy — auto-card ada-voice-land-zombie-session-reaper-deploy-spec-gap
+    failed (TimeoutError: timed out); card the remainder by hand'
+- at: 2026-12-29 23:51
+  from: chaba
+  text: 'raised request deploy-ada-voice-land-zombie-session-reaper-deploy: Deploy ada-voice-land-zombie-session-reaper-deploy
+    to ada-voice-prod?
+
+    repo: ada-voice on idc03
+
+    command: ~/.local/bin/dep'
+- at: 2026-12-29 23:51
+  from: chaba
+  text: 'deploy gate: preflight done — approval request deploy-ada-voice-land-zombie-session-reaper-deploy raised
+    (default hold)'
+- at: 2026-12-29 23:59
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; identical remainder already carded as ada-voice-land-zombie-session-reaper-deploy-spec-gap
+    (3 item(s)) — not re-carded'
+- at: 2026-12-30 04:21
+  from: tony
+  text: 'answered deploy-ada-voice-land-zombie-session-reaper-deploy: approve — run the deploy now'
+- at: 2026-12-30 04:21
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-30 04:24
+  from: chaba
+  text: 'deploy gate: approved — running ~/.local/bin/deploy-ada.sh on idc03'
+- at: 2026-12-30 04:28
+  from: chaba
+  text: 'answer-sweep: executed ''approve — run the deploy now'' -> queued for processing'
+- at: 2026-12-30 04:28
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:29
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 6.01 > 1.5)'
+- at: 2026-12-30 04:29
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 5.45 > 0.8)'
+- at: 2026-12-30 04:29
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:29
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:29
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)
+    [starvation: 127 consecutive defers — needs a human look]'
+- at: 2026-12-30 04:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.10 > 0.7)'
+- at: 2026-12-30 04:29
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.82 > 0.7)'
+- at: 2026-12-30 04:29
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:29
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-omen expires=2026-12-29T21:46:35Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-30 04:30
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)
+    [starvation: 75 consecutive defers — needs a human look]'
+- at: 2026-12-30 04:41
+  from: chaba
+  text: "deploy gate: FAILED — rc=28 verify=False\n   File \"/home/tony/CascadeProjects/ada-voice/backend/tool_runner/devin.py\",
+    line 282, in devin_job_report\n      pub = await self.cms_publish_page(\n    File \"/home/tony/CascadeProjects/ada-voice/backend/tool_runner/cms.py\",
+    line 634, in cms_publish_page\n      stored_md = ((stored or {}).get(\"contentMd\")\n    File \"/usr/lib/python3.12/unittest/mock.py\",
+    line 1134, in __call__\n      return self._mock_call(*args, **kwargs)\n    File \"/usr/lib/python3.12/unitte"
+- at: 2026-12-30 04:47
+  from: chaba
+  text: 'tony-macbook defers: staggered release window (~252s left)'
+- at: 2026-12-30 04:47
+  from: chaba
+  text: 'tony-dell defers: staggered release window (~123s left)'
+- at: 2026-12-30 04:50
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 04:52
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-30 05:35
+  from: tony-dell
+  text: claimed
+- at: 2026-12-30 05:36
+  from: chaba
+  text: started devin-task-25691230-053639-land-deploy-dispatch-carries-d on tony-dell (dispatch executor=devin)
+- at: 2026-12-30 05:36
+  from: chaba
+  text: 'primer injected 8 lesson(s): [ada-voice-land-zombie-session-reaper-deploy] Triage (2026-12-29): ready/blocked;
+    "dispatch-guard blocks git push AND board-api mutations vary by session — chaba-; "dispatch-guard blocks `git
+    push` even for foreign-repo dispatch branches — dura; [ada-guest-lane-phone-reachability] primer injected 8
+    lesson(s): "dispatch-guard; "`git clone --filter=blob:none` + `git ls-tree`/`git show FETCH_HEAD:` gives ful;
+    "dispatch-guard blocks any exec containing the literal `git p'
+- at: 2026-12-30 05:37
+  from: devin
+  text: 'attempt 4: patch fetched from chaba origin/master; reverse-apply check confirms all 4 code/test files byte-identical
+    to patch post-state on origin/main @f3088482 (reaper landed as 197ce764 via attempt-2); job-trail yml on main
+    is a superset. Running gates now.'
+- at: 2026-12-30 05:38
+  from: devin
+  text: 'attempt 4 DONE — no-op for code, verified: reaper-051c228.patch.txt reverse-applies cleanly against origin/main
+    @f3088482 for all 4 code/test files (byte-identical to patch post-state); landed earlier as 197ce764 (ancestor
+    of main). Job-trail yml on main is a superset — am not attempted. Gates on HEAD: tool-lint clean (68 warn/0
+    err), pytest tests/test_session_idle_reaper.py 16/16 in 11.8s. Outcome doc committed as 1451757a on dispatch/25691230-053639-land-deploy-dispatch-carries-d.
+    Deploy stays'
+- at: 2026-12-30 05:43
+  from: tony-dell
+  text: 'finished (ok): exit=0 587395b3e1a04b5386b2611252cd1, org.opencontainers.image.licenses=MIT) | devin-task-25691230-053639-land-deploy-di'
+- at: 2026-12-30 05:43
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-30 05:43
+  from: chaba
+  text: pushed dispatch/25691230-053639-land-deploy-dispatch-carries-d to origin
+- at: 2026-12-30 05:43
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 248.4s)
+- at: 2026-12-30 05:43
+  from: chaba
+  text: auto-merged e4f36c60 (dispatch/25691230-053639-land-deploy-dispatch-carries-d) → origin/main
+- at: 2026-12-30 05:43
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691230-053639-land-deploy-dispatch-carries-d,
+    branch dispatch/25691230-053639-land-deploy-dispatch-carries-d'
+- at: 2026-12-30 10:11
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 25691230-053639-land-deploy-dispatch-carries-d — nothing to
+    verify'
+- at: 2026-12-30 10:11
+  from: tony
+  text: closed by tony
+- at: 2026-12-30 10:11
+  from: chaba
+  text: session arrow-hombur… hidden on tony-dell
+- at: 2027-01-01 04:24
+  from: tony
+  text: archived (1d in done, verified)
+claim:
+  since: 2026-12-30 05:35
+review_kind: verify
+requests:
+- id: deploy-ada-voice-land-zombie-session-reaper-deploy
+  ask: 'Deploy ada-voice-land-zombie-session-reaper-deploy to ada-voice-prod?
+
+    repo: ada-voice on idc03
+
+    command: ~/.local/bin/deploy-ada.sh
+
+    rollback: git revert the merge commit on ada-voice (see comms)
+
+    verify: GET http://127.0.0.1:8002/api/health must return ok
+
+
+    Preflight: merge=? files=? tests=see card comms (close-out gate)'
+  status: answered
+  at: 2026-12-29 23:51
+  from: chaba
+  options:
+  - approve — run the deploy now
+  - hold — keep merged, do not deploy
+  - abort — do not deploy
+  suggested: hold — keep merged, do not deploy
+  answer: approve — run the deploy now
+  executed: 2026-12-30 queue
