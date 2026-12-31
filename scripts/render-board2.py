@@ -823,11 +823,17 @@ function toggleTicker() {
   applyTicker();
 }
 
+// per-column render signatures — renderBoard swaps only the columns whose
+// markup actually changed instead of rebuilding all of #board every poll
+// (board5 flash fix: full-board innerHTML swaps on every card change
+// blinked the whole page and reset every column's scroll/focus/drag state)
+const colSig = {};
 function renderBoard() {
   if (document.getElementById('q').value !== q) document.getElementById('q').value = q;
   const visCols = COLS.filter(c => !hiddenCols.has(c.id));
   const bel = document.getElementById('board');
-  const bhtml = visCols.map(colHtml).join('')
+  const parts = visCols.map(c => ({id: c.id, html: colHtml(c)}));
+  const bhtml = parts.map(p => p.html).join('')
     || '<div class="text-slate-500 text-sm p-4 italic">all columns hidden — use the ▦ columns menu</div>';
   // markup IS the signature; identical string => skip the DOM swap
   // entirely (same trick as renderNeedsYou's nysig / renderTicker's
@@ -837,7 +843,25 @@ function renderBoard() {
   // merged upstream with KNB-2976).
   if (bel.dataset.bsig !== bhtml) {
     bel.dataset.bsig = bhtml;
-    bel.innerHTML = bhtml;
+    const existing = [...bel.children]
+      .filter(el => el.classList.contains('col'));
+    // per-column patch when the column set + order is unchanged; any
+    // structural change (hidden column toggled, empty-state) falls back
+    // to a full rebuild
+    const orderOk = parts.length > 0 && existing.length === parts.length &&
+      existing.every((el, i) => el.dataset.col === parts[i].id);
+    if (!orderOk) {
+      bel.innerHTML = bhtml;
+      for (const k in colSig) delete colSig[k];
+      for (const p of parts) colSig[p.id] = p.html;
+    } else {
+      for (const p of parts) {
+        if (colSig[p.id] === p.html) continue;
+        const el = bel.querySelector('.col[data-col="' + p.id + '"]');
+        colSig[p.id] = p.html;
+        if (el) el.outerHTML = p.html;
+      }
+    }
     wireBoard();
     // re-apply the j/k focus ring — innerHTML swaps wipe the classes
     if (kbId) {
