@@ -2957,6 +2957,9 @@ def executor_defer_reason(card: dict) -> str:
             missing.append("CLAUDE_LANES=0")
         if not Path(CLAUDE_DISPATCH).exists():
             missing.append("no claude-dispatch on host")
+        hold = claude_billing_hold()
+        if hold:
+            missing.append(hold)
         if missing:
             return (f"executor=claude declared but this runner can't "
                     f"serve it ({', '.join(missing)}) — the card stays "
@@ -3131,15 +3134,42 @@ def claude_auth_ok() -> bool:
     return ok
 
 
+CLAUDE_BILLING_HOLD = Path(os.environ.get(
+    "CLAUDE_BILLING_HOLD",
+    str(Path.home() / ".local/state/chaba/claude-billing-hold")))
+CLAUDE_BILLING_HOLD_S = float(os.environ.get(
+    "CLAUDE_BILLING_HOLD_S", "21600"))  # 6h — claude-dispatch stamps
+# the file on billing_error; a clean run clears it, TTL is the backstop
+
+
+def claude_billing_hold() -> str:
+    """Board-visible hold reason while a fresh billing-dead stamp sits
+    in CLAUDE_BILLING_HOLD, else "". claude auth status stays green
+    with empty credits (OPS-3768) — the stamp is the only honest
+    signal, written by claude-dispatch from the run transcript."""
+    try:
+        ts = float(CLAUDE_BILLING_HOLD.read_text().split()[0])
+    except Exception:
+        return ""
+    age = time.time() - ts
+    if age < 0 or age > CLAUDE_BILLING_HOLD_S:
+        return ""
+    left = int((CLAUDE_BILLING_HOLD_S - age) / 3600)
+    return (f"claude billing hold ({int(age / 3600)}h old — credits "
+            f"exhausted, auto-lifts in ~{left}h or on a clean run; "
+            f"rm {CLAUDE_BILLING_HOLD} to clear early)")
+
+
 def claude_lane_ready() -> bool:
     """May this host serve executor=claude RIGHT NOW — the full gate
     the auto-route needs: CLAUDE_LANES=1 + the claude-dispatch
-    wrapper + a resolvable authed claude install. Stricter than the
-    declared-executor claim gate (env+wrapper only): an auto-routed
-    card declared nothing, so it must not burn a claim on a host
-    whose claude can't authenticate — it takes the normal lanes."""
+    wrapper + a resolvable authed claude install + no fresh billing
+    hold. Stricter than the declared-executor claim gate (env+wrapper
+    only): an auto-routed card declared nothing, so it must not burn
+    a claim on a host whose claude can't authenticate — it takes the
+    normal lanes."""
     return bool(CLAUDE_LANES) and Path(CLAUDE_DISPATCH).exists() \
-        and claude_auth_ok()
+        and claude_auth_ok() and not claude_billing_hold()
 
 
 def executor_auto(a: dict) -> bool:
