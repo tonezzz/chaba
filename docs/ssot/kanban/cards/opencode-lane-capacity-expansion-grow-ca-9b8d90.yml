@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
 column: backlog
-updated: 2026-12-31 08:40
+updated: 2026-12-31 08:44
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -63,9 +63,6 @@ action:
     Consumed 37.319s CPU time over 8min 13.228s wall clock time, 649.6M memory peak.'
 ref: OPS-3725
 comms:
-- at: 2026-12-29 20:04
-  from: chaba
-  text: 'mn01 defers: host overloaded (5m load/core 0.79 > 0.75)'
 - at: 2026-12-29 20:07
   from: tony-omen
   text: claimed
@@ -797,6 +794,11 @@ comms:
 - at: 2026-12-31 08:40
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.61 > 1.5)'
+- at: 2026-12-31 08:44
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
