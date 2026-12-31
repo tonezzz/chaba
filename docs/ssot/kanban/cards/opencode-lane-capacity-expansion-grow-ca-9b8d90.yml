@@ -1,7 +1,7 @@
 id: opencode-lane-capacity-expansion-grow-ca-9b8d90
 title: opencode lane capacity expansion — grow card throughput off the Devin quota
-column: review
-updated: 2026-12-31 00:15
+column: backlog
+updated: 2026-12-31 07:51
 brief: 'Context (verified 2026-12-28): Devin quota is the scarce resource (~300-350 session-equivalents/WEEK incl.
   interactive use; see OPS-3336 comment). The opencode lane is the $0 offload but is throttled to ~4 concurrent
   jobs on 2 hosts serving only read_only/report cards. Phased expansion below. Sibling constraint: OPS-3336 adds
@@ -47,9 +47,9 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: done
-  queued_at: 1798595578
-  attempts: 1
+  status: queued
+  queued_at: 1798678269
+  attempts: 0
   sweep:
     conflict_sig: 8b0a9951273d|scripts/devin/runner-tooling.manifest.json
     stale_running: 2026-12-29 03:24
@@ -59,20 +59,10 @@ action:
     spec_cov_carded: opencode-lane-capacity-expansion-grow-ca-9b8d90-spec-gap
     zero_commit_streak: 0
   last_failure: unit did not exit 0 (finish report 'failed') — unmerged partial work isn't auto-merged
-  runner: tony-macbook
-  task_id: 20261231-000101-phase-1-pool-expansion-no-code
   result: 'exit=0 /share/devin-dispatch/tasks/20261231-000101-phase-1-pool-expansion-no-code/transcript.json | devin-task-20261231-000101-phase-1-pool-expansion-no-code.service:
     Consumed 37.319s CPU time over 8min 13.228s wall clock time, 649.6M memory peak.'
-  verified: true
 ref: OPS-3725
 comms:
-- at: 2026-12-29 16:00
-  from: chaba
-  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-29 16:03
-  from: devin
-  text: 'Triage (2026-12-29): blocked/queued (capacity) — queued but deferred by fleet devin concurrency cap. spec_verified
-    2026-12-28. Next: retry when cap clears; keep as capacity plan driver.'
 - at: 2026-12-29 16:04
   from: chaba
   text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
@@ -813,6 +803,15 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261231-000101-phase-1-pool-expansion-no-code,
     branch dispatch/20261231-000101-phase-1-pool-expansion-no-code'
+- at: 2026-12-31 07:51
+  from: tony
+  text: queued for processing
+- at: 2026-12-31 07:51
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): bench-v2-recurring-event-qrel-staleness (host:idc02);
+    chaba-pytest-suite-tony-omen-44-failures (host:tony-omen); checkout-untracked-artifact-hygiene (host:idc02,
+    host:mn01); claude-lane-billing-dead-queue-keeps-rou-918b44 (host:idc02, host:tony-omen) — auto-extracted hints,
+    verify before parallel dispatch'
 spec_verified: '2026-12-28'
 ansible: 'na: capacity/routing analysis + staged env changes; host OPENCODE_LANES groundwork already covered by
   ansible/playbooks/runner-lane.yml'
@@ -949,4 +948,3 @@ requests:
 claim:
   since: 2026-12-31 00:00
 review_kind: verify
-awaiting_action: true
