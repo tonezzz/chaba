@@ -1,7 +1,7 @@
 id: trading-daily-loop-split
 title: Decompose daily_loop.py (150KB) into per-strategy adapters
-column: backlog
-updated: 2027-01-01 01:04
+column: doing
+updated: 2027-01-01 01:06
 brief: Split the monolithic experiments/trading-strategy-eval/daily_loop.py into a strategies/ adapter layout —
   one module per registry strategy — without changing journal/plan/reconcile semantics.
 priority: medium
@@ -36,10 +36,6 @@ spec: 'Depends on trading-core-library (OPS-3707) — queue after it merges.
   a dry-run of trading-daily-brief produces byte-identical plan records vs pre-refactor baseline.'
 ref: OPS-3709
 comms:
-- at: 2026-12-30 11:33
-  from: chaba
-  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2026-12-30 11:35
   from: chaba
   text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-30T05:01:18Z)
@@ -722,19 +718,23 @@ comms:
 - at: 2027-01-01 01:04
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2027-01-01 01:06
+  from: tony-macbook
+  text: claimed
 spec_verified: '2026-12-30'
 ansible: 'na: repo code refactor, no host/service/inventory change'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798623241
   lane: devin
   lane_source: kw
   repo: chaba
-  attempts: 1
+  attempts: 2
   result: 'zombie claim: restart failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
     session holds the slot'
   last_failure: 'zombie claim: restart failed: devin-lane gate: fleet devin concurrency cap reached — another host''s
     session holds the slot'
+  runner: tony-macbook
 claim:
-  since: 2026-12-30 16:29
+  since: 2027-01-01 01:06
