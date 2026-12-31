@@ -1,7 +1,7 @@
 id: board-api-ref-allocator-collision-guard
 title: 'board-api: ref allocator collision — explicit-ref + git-merge paths bypass uniqueness'
-column: backlog
-updated: 2026-12-31 12:10
+column: review
+updated: 2026-12-31 12:38
 tags:
 - board-api
 - kanban
@@ -189,6 +189,16 @@ comms:
 - at: 2026-12-31 12:10
   from: chaba
   text: 'idc02 defers: devin-lane gate: daily_cap'
+- at: 2026-12-31 12:38
+  from: devin
+  text: 'IMPLEMENTED — PR #607 merged. do_create now refuses an explicit ref already carried by another card file
+    (live or archive/, naming the holders — same uniqueness /card-set enforces on edits). _ref_floor re-seeds every
+    BOARD_API_REF_SEED_TTL_S=300s so refs minted via git merge (dispatch worktrees, kanban-commit pulls, card-union
+    driver) become visible to the allocator; seed now scans archive/ too and stays monotonic. Regression tests cover
+    dup-ref rejection, post-TTL re-seed, monotonic floor (13 p'
+- at: 2026-12-31 12:38
+  from: devin
+  text: moved backlog -> review
 action:
   type: dispatch
   status: queued
@@ -196,3 +206,4 @@ action:
   lane: devin
   lane_source: fallback
 claim: {}
+review_kind: verify
