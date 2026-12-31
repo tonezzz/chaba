@@ -1,0 +1,49 @@
+id: memory-access-probe-emit-inbox
+title: 'memory-access-probe: emit inbox signals on regression (iteration-loop bridge)'
+column: doing
+updated: 2026-12-31 21:23
+brief: Probe detects regressions but only writes local reports — nobody sees them until a human reads. Add --emit-inbox
+  (bench-kanban-triage precedent, OPS-3866) so hit->miss/canary/structural anomalies POST to board-api /inbox and
+  enter the dispatch-iteration COLLECT phase as work items.
+priority: medium
+tags:
+- memory
+- iteration-loop
+spec: 'scripts/chaba/memory-access-probe.py: add emit_inbox_signals() + --emit-inbox/--board-api flags, modeled
+  on bench-kanban-triage.py emit_inbox_signals (silent on healthy runs; never raises). Signals: (1) any regression
+  (hit->miss or canary pass->miss) -> high, label memory-probe-regression, list the cases; (2) structural over_hard/stale
+  context.md or memory-report errors -> medium, label memory-probe-structural; (3) ablation/canary run error ->
+  medium, label memory-probe-error. Update ssot.jobs.yml memory-access-probe exec line to pass --emit-inbox. Deploy:
+  merge + repo-sync on tony_dell + render-jobs --install.'
+ref: MEM-3888
+comms:
+- at: 2026-12-31 21:23
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 21:23
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-31 21:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''iteration-stage-1-ansible-dry-run-actuat-9c7e39'' (review/idle
+    shares 3866, iteration)'
+- at: 2026-12-31 21:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares high, line,
+    medium)'
+- at: 2026-12-31 21:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-iteration-control'' (doing/idle shares iteration)'
+- at: 2026-12-31 21:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-golden-miss-watch'' (backlog/idle shares miss)'
+- at: 2026-12-31 21:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares iteration)'
+- at: 2026-12-31 21:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-pairs-hedged-groups-explore'' (backlog/queued shares precedent)'
+- at: 2026-12-31 21:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares flag, signal, them,
+    until)'
