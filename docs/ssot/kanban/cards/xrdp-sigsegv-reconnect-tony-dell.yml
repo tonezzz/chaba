@@ -1,7 +1,7 @@
 id: xrdp-sigsegv-reconnect-tony-dell
 title: xrdp child SIGSEGV on session reconnect (tony-dell, intermittent)
-column: doing
-updated: 2026-12-31 16:03
+column: backlog
+updated: 2026-12-31 16:27
 priority: medium
 tags:
 - xrdp
@@ -548,21 +548,29 @@ comms:
   from: devin
   text: 'raised request applied-enable-dynamic-resizing-false-un-ac0271: Applied enable_dynamic_resizing=false under
     [Xorg] in /etc/xrdp/xrdp.ini on tony-dell and restarted xrdp.service (idempo'
+- at: 2026-12-31 16:27
+  from: con01
+  text: 'finished (failed): exit=3 devin-task-20261231-155620-intermittent-xrdp-0-10-1-4-1ub.service: Failed with
+    result ''exit-code''. | devin-task-2 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-31 16:27
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261231-155620-intermittent-xrdp-0-10-1-4-1ub (429) — con01
+    holds antigravity-lane claims ~30m; other lanes keep flowing
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: running
-  queued_at: 1798705087
+  status: queued
+  queued_at: 1798709249
   task_class: verify_only
   repo: chaba
   attempts: 1
-  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261229-184734-intermittent-xrdp-0-10-1-4-1ub/transcript.json
-    | devin-task-20261229-184734-intermittent-xrdp-0-10-1-4-1ub.service: Consumed 7min 29.081s CPU time, 494.9M
+  result: 'exit=3 devin-task-20261231-155620-intermittent-xrdp-0-10-1-4-1ub.service: Failed with result ''exit-code''.
+    | devin-task-20261231-155620-intermittent-xrdp-0-10-1-4-1ub.service: Consumed 2min 54.182s CPU time, 633.6M
     memory peak, 0B memory swap peak.'
-  last_failure: 'exit=1  devin-task-20261229-175653-intermittent-xrdp-0-10-1-4-1ub.service: Failed with result ''exit-code''.
-    | devin-task-20261229-175653-intermittent-xrdp-0-10-1-4-1ub.service: Consumed 3.948s CPU time over 5.554s wall
-    clock time, 254M memory peak.'
+  last_failure: 'exit=3 devin-task-20261231-155620-intermittent-xrdp-0-10-1-4-1ub.service: Failed with result ''exit-code''.
+    | devin-task-20261231-155620-intermittent-xrdp-0-10-1-4-1ub.service: Consumed 2min 54.182s CPU time, 633.6M
+    memory peak, 0B memory swap peak.'
   sweep:
     close_held: 2026-12-29 19:09
     spec_cov_carded: xrdp-sigsegv-reconnect-tony-dell-spec-gap
@@ -571,11 +579,8 @@ action:
     verify_hold: 2026-12-31 14:47
   executor: antigravity
   executor_source: queue
-  runner: con01
-  task_id: 20261231-155620-intermittent-xrdp-0-10-1-4-1ub
 claim:
   since: 2026-12-31 15:55
-  session: 20261231-155620-intermittent-xrdp-0-10-1-4-1ub
 requests:
 - id: xrdp-sigsegv-eval-done-job-doc-docs-ssot-56e190
   ask: 'xrdp SIGSEGV eval done (job doc docs/ssot/jobs/infrastructure/2026-12-29-xrdp-sigsegv-reconnect-eval.yml):
