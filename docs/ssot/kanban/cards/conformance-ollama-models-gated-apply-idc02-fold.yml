@@ -1,7 +1,7 @@
 id: conformance-ollama-models-gated-apply-idc02-fold
 title: 'ollama-models.yml: gated-apply card traceability + idc02 litellm fold bug'
 column: doing
-updated: 2026-12-31 14:31
+updated: 2026-12-31 14:32
 brief: 'Conformance drift from sweep 20261229: model-pull apply lacks card_id/approval gate and the LiteLLM leg
   check is folded on the wrong host.'
 priority: medium
@@ -59,6 +59,7 @@ action:
   executor: antigravity
   executor_source: queue
   runner: tony-dell
+  task_id: 25691231-143153-context-conformance-audit-of-a
 ref: AUD-3734
 comms:
 - at: 2026-12-30 10:22
@@ -733,7 +734,18 @@ comms:
   from: chaba
   text: 'con01 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
     queued for an Antigravity-capable runner; it will never silently fall back to devin'
+- at: 2026-12-31 14:32
+  from: chaba
+  text: started devin-task-25691231-143153-context-conformance-audit-of-a on tony-dell (dispatch executor=antigravity)
+- at: 2026-12-31 14:32
+  from: chaba
+  text: 'primer injected 8 lesson(s): "card_id/card_ref asserts for gated applies must carry `not ansible_check_mode`
+    ; Gated-apply conformance pattern that audits accept: `<name>_apply` bool var + pr; "ansible-playbook exists
+    on con01 (~/.local/bin, core 2.21.7) and ~/.config/secr; "converge-check passes the pair''s apply var=true under
+    --check --diff: any `when; Mutating ansible playbooks in this repo converge on a gated-apply pattern (`*_ap;
+    ollama-models'' litellm fold checks `inventory_hostname == ''id'
 spec_verified: '2026-12-30'
 ansible: 'na: repo-only conformance fix; no live host mutation in this card'
 claim:
   since: 2026-12-31 14:30
+  session: 25691231-143153-context-conformance-audit-of-a
