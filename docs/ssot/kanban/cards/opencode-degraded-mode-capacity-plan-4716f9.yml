@@ -1,0 +1,85 @@
+id: opencode-degraded-mode-capacity-plan-4716f9
+title: opencode-degraded-mode-capacity-plan
+column: backlog
+updated: 2026-12-31 18:27
+brief: While devin/antigravity/claude executor lanes are fleet-braked, plan which queued card classes can be re-staged
+  onto opencode lane envelopes (lane=free_lane / paid_frontier) and execute the safe subset inline.
+priority: high
+tags:
+- opencode-lane
+- capacity
+- dispatch
+spec: 'Context 2026-12-31 ~18:40+07: board /attention shows 63 queued_blocked cards, 0 claimed. Fleet brakes active:
+  devin RateLimit (tony-dell), antigravity 429x3 (con01), claude BillingHold (tony-omen, ~2.7h TTL). Queue composition:
+  53 devin-class, 9 antigravity, 1 claude; zero cards on unbraked lanes (opencode/script/container/nlm/hermes).
+
+
+  Lane reality (verified): opencode staged pool = 7 hosts OPENCODE_LANES=1; stage.json con01=S5, idc02/mn01/tony-omen/tony-dell=S3;
+  concurrency_cap=2/host; free_lane->litellm/gemini-3.5-flash-lite (paid alias - prefer -free leg or Zen free brains
+  for true $0); S5 branch-code supervised-only (unattended:false); known open defects: runtime-admission-refusal
+  burns attempts + circular closeout reverify, review-hold permanent (needs Tony decision), S4 write-job envelopes
+  dead-lettered on artifact.path template mismatch, research-profile gap (ops-readonly ignores spec), 3 MCP profiles
+  unadmitted. ALL opencode-lane control cards frozen under OPS-3866 consolidation hold.
+
+
+  Deliverable: (1) classify all 63 queued cards against opencode-admissible task classes (single-step verifiable
+  chores / report_triage / S4 artifact-write / bounded repo_fix); (2) produce the re-stage list with per-card lane=free_lane|paid_frontier
+  recommendation and blockers; (3) execute the clearly-safe subset via /card-set lane pins (envelope-bound rules:
+  never pin executor=opencode directly, pin lane and let queue-time staging derive the envelope); (4) report coverage
+  % and what remains devin-only.
+
+
+  Constraints: do NOT touch OPS-3866-frozen lane-control cards; do NOT mass-edit cards whose spec needs multi-step
+  diagnosis or repo writes beyond S5-supervised scope; every /card-set needs from+reason; verify each re-staged
+  card actually claims on next runner pass.'
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3869
+comms:
+- at: 2026-12-31 18:27
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 18:27
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 18:27
+  from: chaba
+  text: 'spec-refs: 6 refs — 5 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 18:27
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    ada-voice-land-chaba-mode-summary-deploy-spec-gap (host:tony-dell); ada-voice-land-chaba-mode-summary-deploy
+    (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2026-12-31 18:27
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-31 18:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-runtime-admission-refusal-burns-attempts'' (backlog/idle
+    shares admission, attempt, burn, concurrency, refusal, runtime)'
+- at: 2026-12-31 18:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares degraded,
+    directly, edit, mode, safe)'
+- at: 2026-12-31 18:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-fleet-wide-daily-budget-cap-d-55ecb0'' (backlog/idle
+    shares actually, constraint, defect, hold)'
+- at: 2026-12-31 18:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-selfcontained-corpus'' (doing/idle shares chore, context,
+    subset, task)'
+- at: 2026-12-31 18:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-s5-branch-pilot-con01'' (backlog/failed shares branch,
+    flash, profile, supervised)'
+- at: 2026-12-31 18:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares edit, paid)'
+- at: 2026-12-31 18:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares container,
+    touch)'
