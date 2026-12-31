@@ -35,6 +35,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import sys
 import time
 import urllib.error
@@ -71,6 +72,44 @@ ATTEMPT_ESCALATION = 5      # +5 per prior attempt on failed cards (cap 15)
 BLOCKED_BONUS = 10          # open requests/awaiting -> someone must act
 QUEUE_FLOOR = 20            # minimum urgency to propose queueing
 METERED_FLOOR_BONUS = 10    # metered lanes must clear floor+10 — spend is scarce
+
+# Drift-remediation sub-line (OPS-3866): open infra-drift findings are
+# their own work kind — assess -> converge -> verify, not agent dispatch.
+# Detection = the monitor/audit cards the feedback loop already emits.
+DRIFT_CARD_RES = [
+    re.compile(r"^runner-auto-"),                    # bootstrap violations
+    re.compile(r"^runner-tool-drift"),
+    re.compile(r"^ansible-fleet-service-drift"),
+    re.compile(r"^ansible-network-drift"),
+    re.compile(r"^ansible-runner-tools-drift"),
+    re.compile(r"^ansible-log-shipper"),
+    re.compile(r"^ansible-worktree-audit"),
+    re.compile(r"^ansible-host-software"),
+    re.compile(r"^config-drift"),
+]
+# card-id prefix -> converge playbook hint for the assess report
+DRIFT_CONVERGE_HINT = {
+    "runner-auto-": "deploy-runner-tools.yml",
+    "runner-tool-drift": "deploy-runner-tools.yml",
+    "ansible-fleet-service-drift": "fleet-converge (check -> apply)",
+    "ansible-network-drift": "network-drift-audit remediation playbook",
+    "ansible-runner-tools-drift": "deploy-runner-tools.yml",
+    "ansible-log-shipper": "log-shipper converge playbook",
+    "ansible-worktree-audit": "worktree-audit remediation",
+    "ansible-host-software": "host-software converge playbook",
+    "config-drift": "config-drift remediation playbook",
+}
+
+
+def _is_drift_card(cid: str) -> bool:
+    return any(r.match(cid or "") for r in DRIFT_CARD_RES)
+
+
+def _drift_converge_hint(cid: str) -> str:
+    for prefix, hint in DRIFT_CONVERGE_HINT.items():
+        if (cid or "").startswith(prefix):
+            return hint
+    return "declared converge playbook for the finding class"
 
 # Phase-3 resource model: per-line activation slots. devin is live
 # (devin_lane inflight vs effective_cap); the rest are declared
@@ -229,8 +268,15 @@ def catalog(payloads: dict, now: datetime) -> list[dict]:
         status = a.get("status") or ""
         awaiting = bool(c.get("awaiting_action"))
 
+        drift = _is_drift_card(cid) and col != "done"
+        if drift:
+            add("drift-finding", c,
+                executor=a.get("executor") or "",
+                priority=c.get("priority") or "",
+                age_days=round(_age_days(c.get("updated"), now), 2))
         if col == "backlog" and (c.get("spec") or c.get("brief")) \
-                and not awaiting and status not in ("queued", "failed"):
+                and not awaiting and status not in ("queued", "failed") \
+                and not drift:
             # timer-alert-* are machine-generated findings — they need
             # triage/spec work before dispatch, not blind queueing
             # (auto_dispatch_batch.py excludes them for the same reason).
@@ -480,6 +526,8 @@ def decide(items: list[dict], payloads: dict,
         card = card_by_id.get(it.get("id")) or {}
         executor = it.get("executor") or _act(card).get("executor") or "devin"
         line = EXECUTOR_LINE.get(executor, "agent-work/devin")
+        if kind == "drift-finding":
+            executor, line = "ansible", "infra-actuation/drift-remediation"
         urgency = _urgency(it, card)
         floor = QUEUE_FLOOR + (METERED_FLOOR_BONUS
                                if executor in METERED_EXECUTORS else 0)
@@ -517,6 +565,10 @@ def decide(items: list[dict], payloads: dict,
             verdict, reason = "would-flag", "stale review — close-assess candidate"
         elif kind == "stale-claim":
             verdict, reason = "would-flag", "stale claim — runner-fleet candidate"
+        elif kind == "drift-finding":
+            verdict, reason = "would-assess-drift", \
+                f"open infra drift — assess via audit transcript, " \
+                f"converge via {_drift_converge_hint(it.get('id') or '')}"
         elif kind == "alert-triage":
             verdict, reason = "would-triage", \
                 "machine alert — needs spec/triage before dispatch"
@@ -532,9 +584,10 @@ def decide(items: list[dict], payloads: dict,
                      "carried": carried,
                      "verdict": verdict, "reason": reason})
 
-    order = {"would-queue": 0, "would-run-playbook": 1, "would-retry": 2,
-             "would-answer": 3, "would-card": 4, "would-triage": 5,
-             "would-flag": 6, "would-hold": 7, "observe": 8, "skip": 9}
+    order = {"would-queue": 0, "would-run-playbook": 1,
+             "would-assess-drift": 2, "would-retry": 3, "would-answer": 4,
+             "would-card": 5, "would-triage": 6, "would-flag": 7,
+             "would-hold": 8, "observe": 9, "skip": 10}
     plan.sort(key=lambda p: (order.get(p["verdict"], 9), -p["urgency"]))
 
     # Capacity pass: would-queue proposals are only as real as the
