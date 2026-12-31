@@ -565,13 +565,16 @@ def main():
         "mddb": summarize([], "mddb"), "weaviate": summarize([], "weaviate")}
     cm = result["by_subset"].get("cms") or {
         "mddb": summarize([], "mddb"), "weaviate": summarize([], "weaviate")}
+    cms_scored = cm["weaviate"]["n"] > 0 and cm["mddb"]["n"] > 0
     wv_beats = (
-        cm["weaviate"]["n"] > 0 and cm["mddb"]["n"] > 0
+        cms_scored
         and ((cm["weaviate"]["recall@5"] or 0) > (cm["mddb"]["recall@5"] or 0)
              or ((cm["weaviate"]["recall@5"] or 0) == (cm["mddb"]["recall@5"] or 0)
                  and (cm["weaviate"]["mrr"] or 0) > (cm["mddb"]["mrr"] or 0)))
     )
     verdict_label = (
+        "NO VERDICT — cms subset empty (n=0); the a/b decision rule is not evaluable on this fixture"
+        if not cms_scored else
         "OPTION (a): weaviate-cms beats mddb-semantic on cms subset — file recurring CMSPage sync job"
         if wv_beats else
         "OPTION (b): weaviate-cms does NOT beat mddb-semantic on cms subset — delete CMSPage, mddb keeps ada-cms-pages"
