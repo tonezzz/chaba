@@ -618,28 +618,38 @@ function actChip(c) {
     ? (claimAge(c) ? ` <span class="ex-lane">${claimAge(c)}</span>` : '') : '';
   const extra = exBadge(a) + lane + att + qpb + ehb + age;
   if (st === 'queued')
-    return `<span class="badge bg-amber-800/80 text-amber-100" title="queued for dispatch${hh}"><span class="act-dot"></span>⏳ queued</span>${extra} `;
+    return `<span class="badge bg-amber-800/80 text-amber-100" title="queued for dispatch${hh}"><span class="act-dot"${pulseDelay(c.id)}></span>⏳ queued</span>${extra} `;
   if (['running', 'claimed', 'starting', 'verifying'].includes(st))
-    return `<span class="badge bg-sky-800/80 text-sky-100" title="${esc(st)}${hh}${tid}"><span class="act-dot"></span>⚙ ${esc(st)}${hh}${tid}</span>${extra} `;
+    return `<span class="badge bg-sky-800/80 text-sky-100" title="${esc(st)}${hh}${tid}"><span class="act-dot"${pulseDelay(c.id)}></span>⚙ ${esc(st)}${hh}${tid}</span>${extra} `;
   if (st === 'stalled')
-    return `<span class="badge bg-red-800/80 text-red-100" title="stalled — attempt cap${hh}"><span class="act-dot"></span>✗ stalled</span>${extra} `;
+    return `<span class="badge bg-red-800/80 text-red-100" title="stalled — attempt cap${hh}"><span class="act-dot"${pulseDelay(c.id)}></span>✗ stalled</span>${extra} `;
   if (st === 'failed')
     return `<span class="badge bg-red-900/70 text-red-200" title="last run failed${a.last_failure ? ': ' + esc(String(a.last_failure).slice(0, 120)) : ''}">✗ failed</span>${extra} `;
   return extra ? extra + ' ' : '';
 }
 function _actChipBase(c, a, st, tid, hh) {
   if (st === 'queued')
-    return `<span class="badge bg-amber-800/80 text-amber-100" title="queued for dispatch${hh}"><span class="act-dot"></span>⏳ queued</span> `;
+    return `<span class="badge bg-amber-800/80 text-amber-100" title="queued for dispatch${hh}"><span class="act-dot"${pulseDelay(c.id)}></span>⏳ queued</span> `;
   if (['running', 'claimed', 'starting', 'verifying'].includes(st))
-    return `<span class="badge bg-sky-800/80 text-sky-100" title="${esc(st)}${hh}${tid}"><span class="act-dot"></span>⚙ ${esc(st)}${hh}${tid}</span> `;
+    return `<span class="badge bg-sky-800/80 text-sky-100" title="${esc(st)}${hh}${tid}"><span class="act-dot"${pulseDelay(c.id)}></span>⚙ ${esc(st)}${hh}${tid}</span> `;
   if (st === 'stalled')
-    return `<span class="badge bg-red-800/80 text-red-100" title="stalled — attempt cap${hh}"><span class="act-dot"></span>✗ stalled</span> `;
+    return `<span class="badge bg-red-800/80 text-red-100" title="stalled — attempt cap${hh}"><span class="act-dot"${pulseDelay(c.id)}></span>✗ stalled</span> `;
   if (st === 'failed')
     return `<span class="badge bg-red-900/70 text-red-200" title="last run failed${a.last_failure ? ': ' + esc(String(a.last_failure).slice(0, 120)) : ''}">✗ failed</span> `;
   return '';
 }
 function actLive(c) {
   return ACT_LIVE.includes(((c.action || {}).status) || 'idle');
+}
+// desynchronize the shared 1.6s pulse animations — identical start times
+// made every live dot / fleet dot / doing-hot count breathe in unison
+// (the whole-board shimmer). A stable per-key negative delay spreads
+// phases across the cycle; inline style beats the class animation.
+function pulseDelay(key) {
+  let h = 0;
+  const s = String(key || '');
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return ` style="animation-delay:-${(h % 160) / 100}s"`;
 }
 
 // tight row: title + label chips + comment/request affordances
@@ -717,7 +727,7 @@ function colModel(col) {
   const cl = collapsedCols.has(col.id) ? ' collapsed' : '';
   // board3: informative column head — total chip + status sub-counts +
   // health tint. Computed from action.status / autonomy / auto_done_when.
-  let countHtml = `<span class="col-count">${q ? nVis + '/' + all.length : all.length}</span>`;
+  let countHtml = `<span class="col-count"${pulseDelay(col.id)}>${q ? nVis + '/' + all.length : all.length}</span>`;
   let subHtml = '';
   if (B3 && !q) {
     const st = id => ((id.action || {}).status) || 'idle';
@@ -2214,13 +2224,23 @@ function renderTicker() {
   if (!top.length) {
     html = '<span class="tk-item" style="opacity:.5">— no events —</span>';
   } else {
-    html = top.map(it =>
-      `<span class="tk-item"><b>${esc(it.at)}</b> ${esc(it.id)} · ${esc(it.from)} · ${esc(it.text)}</span><span class="tk-sep">◆</span>`).join('');
+    html = top.map(it => {
+      // comm texts can be paragraphs — untruncated they made a ~49k px
+      // marquee whose px/s speed grew silently with content length (the
+      // duration scaled with item COUNT, not width). Cap the text and
+      // drive duration off measured pixels for a constant calm drift.
+      const txt = String(it.text || '').replace(/\s+/g, ' ').slice(0, 90);
+      return `<span class="tk-item" title="${esc(it.text || '').replace(/"/g, '&quot;')}"><b>${esc(it.at)}</b> ${esc(it.id)} · ${esc(it.from)} · ${esc(txt)}</span><span class="tk-sep">◆</span>`;
+    }).join('');
   }
   if (track.dataset.sig === html) return;
   track.dataset.sig = html;
   track.innerHTML = top.length ? html + html : html;
-  track.style.animationDuration = Math.max(120, top.length * 10) + 's';
+  // constant ~40px/s regardless of content growth: duration = half the
+  // (duplicated) track width / speed, clamped so tiny feeds still drift
+  const half = track.scrollWidth / 2;
+  track.style.animationDuration =
+    Math.min(900, Math.max(90, Math.round(half / 40))) + 's';
 }
 
 // slim poll (KNB-2976): GET /cards?fields=…&comms_tail=3 returns the
@@ -2769,7 +2789,7 @@ function renderFleet() {
         unr[h] ? `${unr[h]} queued with no verdict from this host` : '',
       ].filter(Boolean).join('\n');
       body += `<tr class="border-t border-slate-800/60" title="${esc(tip)}">` +
-        `<td class="pr-2 py-px whitespace-nowrap"><span class="${dotc}">●</span> <b class="${unavail ? 'text-slate-500 line-through' : 'text-slate-200'} font-normal">${esc(hostShort(h))}</b>${unavail ? ' <span class="text-orange-300" title="' + esc(unavail + (hb.avail_reason ? ' — ' + hb.avail_reason : '')) + '">⊘</span>' : ''}</td>` +
+        `<td class="pr-2 py-px whitespace-nowrap"><span class="${dotc}"${act ? pulseDelay(h) : ''}>●</span> <b class="${unavail ? 'text-slate-500 line-through' : 'text-slate-200'} font-normal">${esc(hostShort(h))}</b>${unavail ? ' <span class="text-orange-300" title="' + esc(unavail + (hb.avail_reason ? ' — ' + hb.avail_reason : '')) + '">⊘</span>' : ''}</td>` +
         `<td class="pr-2 py-px ${stale ? 'text-red-400' : 'text-slate-600'}">${stale ? 'STALE' : agoS(hb.age_s)}</td>` +
         laneCell(h) +
         vitCell(h) +
