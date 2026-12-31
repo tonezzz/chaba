@@ -29,8 +29,8 @@ spec: 'Follow-up from retrieval bench (docs/reports/bench-retrieval-mddb-vs-weav
   now.'
 action:
   type: dispatch
-  status: idle
-  queued_at: 1798718172
+  status: queued
+  queued_at: 1798718181
   touched_paths:
   - docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md
   - host:kk-dev
@@ -46,16 +46,50 @@ action:
     verify_hold: 2026-12-31 04:32
   lane: free_lane
   task_class: report_triage
+  executor: opencode
+  agent_profile: ops-bounded-report
+  artifact: evals/opencode-lane/out/weaviate-ada-cms-pages-coverage-dual-sto-5c5a49.json
+  lane_envelope:
+    id: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49
+    card: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49
+    task_class: report
+    stage: S1
+    target_host: idc02
+    executor: opencode
+    profile: ops-bounded-report
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_debug
+    - mcp_health
+    - mcp_get_file
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/weaviate-ada-cms-pages-coverage-dual-sto-5c5a49.json
+      schema: 'evals/opencode-lane/profiles/ops-bounded-report/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/verifiers/contract_check.py
+    escalation:
+      on_fail: retry_then_manual
+      allowed_on_fail:
+      - retry_then_manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
 comms:
-- at: 2026-12-30 03:24
-  from: tony-dell
-  text: 'finished (ok): exit=0 ners.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691230-030502-follow-up-from-retriev'
-- at: 2026-12-30 03:24
-  from: chaba
-  text: ran under executor=devin provider=devin
-- at: 2026-12-30 03:24
-  from: chaba
-  text: pushed dispatch/25691230-030502-follow-up-from-retrieval-bench to origin
 - at: 2026-12-30 03:24
   from: chaba
   text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
@@ -775,6 +809,18 @@ comms:
 - at: 2026-12-31 18:56
   from: devin
   text: 'put on hold — OPS-3869: restage envelope for ops-bounded-report'
+- at: 2026-12-31 18:56
+  from: chaba
+  text: staged lane_envelope (profile=ops-bounded-report model=litellm/gemini-3.5-flash-lite stage=S1 lane_pool=con01/idc02/idc03/mn01/tony-dell/tony-macbook/tony-omen
+    executor=opencode)
+- at: 2026-12-31 18:56
+  from: devin
+  text: queued for processing
+- at: 2026-12-31 18:56
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): weaviate-ada-cms-pages-coverage-dual-sto-5c5-spec-gap-474bbd
+    (docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md, host:kk-dev); weaviate-cms-pages-bench-arm-mddb-export
+    (host:kk-dev) — auto-extracted hints, verify before parallel dispatch'
 ref: MEM-3665
 claim:
   since: 2026-12-31 18:36
