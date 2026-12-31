@@ -495,6 +495,9 @@ ARCHIVE_MIN_DAYS = float(os.environ.get("BOARD_API_ARCHIVE_DAYS", "7"))
 # no author pin needed; strict executors stay explicit-only.
 BOARD_CLASSIFY_AT_QUEUE = \
     os.environ.get("BOARD_CLASSIFY_AT_QUEUE", "1") == "1"
+# Keep Antigravity reserved for explicit quick-fix pins by default.
+# Set BOARD_AGY_AUTO_ROUTE=1 to allow queue-time auto-routing/spillover.
+BOARD_AGY_AUTO_ROUTE = os.environ.get("BOARD_AGY_AUTO_ROUTE", "0") == "1"
 COLUMNS = {"lab", "backlog", "doing", "review", "done"}
 
 # /card spawn fields (report-session-loop §1a)
@@ -2434,7 +2437,7 @@ def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
                           f"auto-routed to executor=claude "
                           f"(task_class={ct})")
                 return None
-            if _executor_pool_live("antigravity"):
+            if BOARD_AGY_AUTO_ROUTE and _executor_pool_live("antigravity"):
                 a["task_class"] = ct
                 a["executor"] = "antigravity"
                 a["executor_source"] = "queue"
@@ -2482,7 +2485,9 @@ def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
                       "executor=opencode)")
         else:
             fb_fn = getattr(dr, "lane_envelope_fallback", None)
-            def_ex = "antigravity" if _executor_pool_live("antigravity") \
+            def_ex = "antigravity" \
+                if (BOARD_AGY_AUTO_ROUTE
+                    and _executor_pool_live("antigravity")) \
                 else "devin"
             try:
                 fb = fb_fn(card, lane, REPO,
@@ -3071,6 +3076,80 @@ def _claim_blocker_released(bid) -> bool:
     return dr.blocker_released(load(p))
 
 
+def _agy_ict_day(now_ts: float | None = None) -> str:
+    ts = time.time() if now_ts is None else now_ts
+    return datetime.fromtimestamp(
+        ts, timezone(timedelta(hours=7))).strftime("%Y-%m-%d")
+
+
+def _agy_quota_load(now_ts: float | None = None) -> dict:
+    day = _agy_ict_day(now_ts)
+    try:
+        d = json.loads(AGY_QUOTA_FILE.read_text())
+    except Exception:
+        d = {}
+    if not isinstance(d, dict) or d.get("day") != day:
+        return {"day": day, "claims": 0}
+    try:
+        claims = max(0, int(d.get("claims") or 0))
+    except (TypeError, ValueError):
+        claims = 0
+    return {"day": day, "claims": claims}
+
+
+def _agy_lane_gate_check(cards: list,
+                         now_ts: float | None = None) -> tuple[str, dict]:
+    """Fleet concurrency + daily claim cap for executor=antigravity.
+    Returns ('', meta) when allowed, else (reason, meta)."""
+    q = _agy_quota_load(now_ts)
+    active_ids = set()
+    for c in cards or []:
+        ca = _act(c)
+        if str(ca.get("executor") or "") == "antigravity" \
+                and str(ca.get("status") or "") in ("claimed", "starting", "running"):
+            cid = str(c.get("id") or "")
+            if cid:
+                active_ids.add(cid)
+    try:
+        hosts_in = (_ready_load().get("hosts") or {})
+        ts = time.time() if now_ts is None else now_ts
+        for hb in hosts_in.values():
+            if not isinstance(hb, dict):
+                continue
+            if ts - float(hb.get("at") or 0) > READY_STALE_S:
+                continue
+            for act in (hb.get("active") or []):
+                if isinstance(act, dict) and str(act.get("ex") or "") == "antigravity":
+                    cid = str(act.get("id") or "")
+                    if cid:
+                        active_ids.add(cid)
+    except Exception:
+        pass
+    inflight = len(active_ids)
+    meta = {"day": q["day"], "claims": q["claims"], "inflight": inflight,
+            "concurrency_cap": AGY_LANE_CONCURRENCY_CAP,
+            "daily_cap": AGY_LANE_DAILY_CAP}
+    if AGY_LANE_CONCURRENCY_CAP > 0 and inflight >= AGY_LANE_CONCURRENCY_CAP:
+        return (f"agy-lane gate: concurrency_cap "
+                f"({inflight}/{AGY_LANE_CONCURRENCY_CAP})", meta)
+    if AGY_LANE_DAILY_CAP > 0 and q["claims"] >= AGY_LANE_DAILY_CAP:
+        return (f"agy-lane gate: daily_cap "
+                f"({q['claims']}/{AGY_LANE_DAILY_CAP})", meta)
+    return ("", meta)
+
+
+def _agy_lane_record_claim(now_ts: float | None = None) -> None:
+    q = _agy_quota_load(now_ts)
+    q["claims"] = int(q["claims"]) + 1
+    try:
+        READY_STATE_DIR.mkdir(parents=True, exist_ok=True)
+        tmp = READY_STATE_DIR / "agy-lane-quota.json.tmp"
+        tmp.write_text(json.dumps(q))
+        tmp.replace(AGY_QUOTA_FILE)
+    except OSError:
+        pass
+
+
 def do_claim(card: dict, body: dict) -> str:
     """Atomic first-wins claim for multi-host dispatch — runs under the
     request flock so two hosts can't both grab a queued card."""
@@ -3280,6 +3359,17 @@ def do_claim(card: dict, body: dict) -> str:
         if not dr.HOST_ID_RE.match(th):
             raise ValueError("invalid action target_host")
         a["target_host"] = th
+    # Antigravity fleet throttle: keep headroom for quick fixes
+    # (concurrency cap + daily ICT claim cap; refuses without burning attempts).
+    resolved_ex = str(body.get("executor") or a.get("executor") or "").strip()
+    if resolved_ex == "antigravity":
+        try:
+            all_cards = (load_cards().get("cards") or [])
+        except Exception:
+            all_cards = []
+        agy_why, _agy_meta = _agy_lane_gate_check(all_cards)
+        if agy_why:
+            raise ValueError(f"not claimable — {agy_why}")
     a["runner"] = host
     # action.repo is merge-sweep's landing key — the dispatch lanes
     # default it to chaba but never wrote it back, so a repo-less
@@ -3302,6 +3392,8 @@ def do_claim(card: dict, body: dict) -> str:
     if card.get("column") not in ("doing", "done"):
         card["column"] = "doing"
     card.pop("awaiting_action", None)
+    if str(a.get("executor") or "") == "antigravity":
+        _agy_lane_record_claim()
     comms_add(card, host, "claimed")
     return "claimed"
 
@@ -5952,6 +6044,9 @@ FLEET_VITALS_STALE_S = int(os.environ.get(
 # files, no render). Server caps TTL so a bad/forgotten brake cannot
 # stall the fleet forever; manual clear via POST clear/clear_all.
 BRAKE_FILE = READY_STATE_DIR / "fleet-brake.json"
+AGY_LANE_CONCURRENCY_CAP = int(os.environ.get("AGY_LANE_CONCURRENCY_CAP", "2"))
+AGY_LANE_DAILY_CAP = int(os.environ.get("AGY_LANE_DAILY_CAP", "10"))
+AGY_QUOTA_FILE = READY_STATE_DIR / "agy-lane-quota.json"
 FLEET_BRAKE_DEFAULT_TTL_S = int(os.environ.get(
     "BOARD_API_FLEET_BRAKE_DEFAULT_TTL_S", "1800"))
 FLEET_BRAKE_MAX_TTL_S = int(os.environ.get(

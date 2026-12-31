@@ -120,7 +120,7 @@ class AgyDispatchTest(unittest.TestCase):
                     **base, "DISPATCH_MODEL": bad})
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertIn("not valid for agy auth_mode=api_key", r.stderr)
-                self.assertIn("model=gemini-4-hydrogen-high", r.stdout)
+                self.assertIn("model=gemini-4-hydrogen-low", r.stdout)
 
             r_acct = self._run("preflight", env_extra={
                 "AGY_BIN": str(fake),

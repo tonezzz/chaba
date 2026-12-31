@@ -38,7 +38,7 @@
 #   AGY_GEMINI_BASE_URL   optional override for GOOGLE_GEMINI_BASE_URL;
 #                         when unset, GOOGLE_GEMINI_BASE_URL is unset inside
 #                         the unit so stray proxy vars cannot redirect agy.
-#   AGY_MODEL             default model slug (default: gemini-4-hydrogen-high)
+#   AGY_MODEL             default model slug (default: gemini-4-hydrogen-low)
 #   DISPATCH_MODEL        kanban action.model -> `agy --model`.
 #                         api_key mode accepts bare gemini-* ids;
 #                         account mode accepts bare gemini-* or claude-* ids.
@@ -61,7 +61,7 @@ fi
 
 DISPATCH_DIR="${DISPATCH_DIR:-$HOME/.local/share/devin-dispatch}"
 AUTH_MODE="${AGY_AUTH_MODE:-api_key}"
-DEFAULT_MODEL="${AGY_MODEL:-gemini-4-hydrogen-high}"
+DEFAULT_MODEL="${AGY_MODEL:-gemini-4-hydrogen-low}"
 PERMISSION_MODE="${AGY_PERMISSION_MODE:-bypassPermissions}"
 AGY_SANDBOX="${AGY_SANDBOX:-0}"
 AGY_TIMEOUT="${AGY_TIMEOUT:-30m}"

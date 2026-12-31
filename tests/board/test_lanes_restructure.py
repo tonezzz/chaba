@@ -125,7 +125,7 @@ class LanesRestructureTest(unittest.TestCase):
             "column": "backlog",
             "action": {"type": "dispatch"},
         }
-        with patch.object(
+        with patch.object(self.api, "BOARD_AGY_AUTO_ROUTE", True), patch.object(
             self.api, "_executor_pool_live",
             side_effect=lambda ex: ex == "antigravity",
         ):
@@ -145,7 +145,7 @@ class LanesRestructureTest(unittest.TestCase):
             "column": "backlog",
             "action": {"type": "dispatch", "lane": "free_lane"},
         }
-        with patch.object(
+        with patch.object(self.api, "BOARD_AGY_AUTO_ROUTE", True), patch.object(
             self.api, "_executor_pool_live",
             side_effect=lambda ex: ex == "antigravity",
         ):
@@ -167,10 +167,65 @@ class LanesRestructureTest(unittest.TestCase):
             "column": "backlog",
             "action": {"type": "dispatch"},
         }
-        ex, why = self.sweep.resolved_executor(
-            card, ready_pools={"antigravity": 1, "claude": 0}, brakes=set())
+        with patch.object(self.sweep, "AGY_AUTO", True):
+            ex, why = self.sweep.resolved_executor(
+                card, ready_pools={"antigravity": 1, "claude": 0}, brakes=set())
         self.assertEqual(ex, "antigravity")
         self.assertIn("claude-divert", why)
+
+    def test_agy_auto_route_disabled_by_default(self):
+        card = {
+            "id": "ag-off",
+            "title": "Fix flaky parser bug",
+            "spec": "fix the bug in scripts/x.py and run pytest tests/test_x.py",
+            "column": "backlog",
+            "action": {"type": "dispatch"},
+        }
+        with patch.object(self.api, "BOARD_AGY_AUTO_ROUTE", False), patch.object(
+            self.api, "_executor_pool_live",
+            side_effect=lambda ex: ex == "antigravity",
+        ):
+            res = self.api.do_action(card, "queue", "devin")
+        self.assertTrue(res.startswith("queued"), res)
+        self.assertNotEqual(card["action"].get("executor"), "antigravity")
+
+    def test_agy_explicit_pin_still_queues(self):
+        card = {
+            "id": "ag-pin",
+            "title": "Quick fix",
+            "spec": "fix one bug",
+            "column": "backlog",
+            "action": {"type": "dispatch", "executor": "antigravity"},
+        }
+        with patch.object(self.api, "BOARD_AGY_AUTO_ROUTE", False):
+            res = self.api.do_action(card, "queue", "devin")
+        self.assertTrue(res.startswith("queued"), res)
+        self.assertEqual(card["action"]["executor"], "antigravity")
+
+    def test_agy_lane_gate_concurrency_and_daily_cap(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as td:
+            qf = Path(td) / "agy-lane-quota.json"
+            with patch.object(self.api, "READY_STATE_DIR", Path(td)), \
+                 patch.object(self.api, "AGY_QUOTA_FILE", qf), \
+                 patch.object(self.api, "AGY_LANE_CONCURRENCY_CAP", 2), \
+                 patch.object(self.api, "AGY_LANE_DAILY_CAP", 2), \
+                 patch.object(self.api, "_ready_load", return_value={"hosts": {}}):
+                why, _ = self.api._agy_lane_gate_check([], now_ts=1798700000)
+                self.assertEqual(why, "")
+                cards = [
+                    {"id": "a1", "action": {"executor": "antigravity", "status": "running"}},
+                    {"id": "a2", "action": {"executor": "antigravity", "status": "running"}},
+                ]
+                why, _ = self.api._agy_lane_gate_check(cards, now_ts=1798700000)
+                self.assertIn("concurrency_cap", why)
+                self.api._agy_lane_record_claim(now_ts=1798700000)
+                self.api._agy_lane_record_claim(now_ts=1798700000)
+                why, _ = self.api._agy_lane_gate_check([], now_ts=1798700000)
+                self.assertIn("daily_cap", why)
+                # Next ICT day resets daily counter
+                why, _ = self.api._agy_lane_gate_check([], now_ts=1798700000 + 86400)
+                self.assertEqual(why, "")
 
 
 if __name__ == "__main__":
