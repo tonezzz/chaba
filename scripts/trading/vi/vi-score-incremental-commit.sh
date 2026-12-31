@@ -18,7 +18,7 @@
 # Exit 0 when there is nothing to commit (coverage already complete).
 set -euo pipefail
 
-REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 cd "$REPO"
 
 shopt -s nullglob

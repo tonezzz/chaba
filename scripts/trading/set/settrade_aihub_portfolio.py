@@ -1389,7 +1389,7 @@ def mddb_push(live: dict, catalog: dict) -> dict:
         "· fills/latest · snapshot/<YYYY-MM-DD> · catalog/index",
         "",
         "source SETtrade WMA streaming + apigw REST via AI Hub "
-        "(scripts/settrade_aihub_portfolio.py)",
+        "(scripts/trading/set/settrade_aihub_portfolio.py)",
     ]
     put("catalog/index", "\n".join(idx_md),
         {"kind": ["index"], "as_of": [as_of],

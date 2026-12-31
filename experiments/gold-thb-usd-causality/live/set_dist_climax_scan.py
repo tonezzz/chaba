@@ -35,7 +35,7 @@ only (state-deduped), tracker card heartbeat every run.
 
 Outputs:
   docs/reports/set-dist-climax-<date>.{json,md}  (committed via
-     scripts/set-dist-climax-commit.sh in the job chain)
+     scripts/trading/set/set-dist-climax-commit.sh in the job chain)
   board-api /comment on tracker card set-dist-climax-tracker
 
 State: data/set_dist_climax/state.json (gitignored, exec checkout only).

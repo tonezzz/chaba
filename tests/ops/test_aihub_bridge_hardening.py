@@ -26,7 +26,7 @@ MANIFEST = EXT / "manifest.json"
 SWEEP = REPO / "scripts" / "ops" / "aihub-credit-usage-sweep.py"
 AICMD = REPO / "scripts" / "ops" / "aihub-cmd.py"
 CAPTURE = REPO / "infra" / "scripts" / "devin" / "capture_aihub_dump.py"
-SETTRADE = REPO / "scripts" / "settrade_aihub_portfolio.py"
+SETTRADE = REPO / "scripts" / "trading" / "set" / "settrade_aihub_portfolio.py"
 PLAYBOOK = REPO / "ansible" / "playbooks" / "aihub-bridge.yml"
 
 

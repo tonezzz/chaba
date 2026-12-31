@@ -3,7 +3,7 @@
 # ExecStart[1] of set-pump-watch.service; twin of set-dist-climax-commit.sh.
 set -euo pipefail
 
-REPO="$(cd "$(dirname "$0")/.." && pwd)"
+REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 cd "$REPO"
 
 shopt -s nullglob
