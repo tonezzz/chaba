@@ -1,7 +1,7 @@
 id: devin-lane-fleet-wide-daily-budget-cap-d-55ecb0
 title: 'Devin lane: fleet-wide daily budget + cap-denial backoff'
-column: backlog
-updated: 2026-12-31 19:26
+column: done
+updated: 2026-12-31 19:28
 brief: 'Which limit actually bites (verified 2026-12-25 via /devin-lane status): the fleet semaphore, not per-host
   budgets. effective_cap is decayed-pinned at 1 (static BOARD_API_DEVIN_CAP=3) by 8-11 rate-limit holds/day (~2h
   fleet hold/day); throughput ~1 concurrent devin session. sessions_per_day=12 is per-host and only enforced in
@@ -57,7 +57,7 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: idle
+  status: done
   queued_at: 1798702918
 ref: OPS-3336
 comms:
@@ -200,4 +200,14 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc03 apply=True check=False rc=0 dur=7s git=6d60a2cc95d
     host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-31 19:28
+  from: devin
+  text: '[antigravity] Implemented, deployed & verified (commit 6d60a2cc95d): Part A (poll-storm fix): board-api.py
+    _devin_lane_gate returns deterministic jittered cap retry_after_s (BOARD_API_DEVIN_CAP_RETRY_S=60 + [0,30)s
+    per host) and records claims_by_owner, claims_by_host, and denied_by_owner dict counters; runner-agent.py and
+    kanban-dispatch.py add local denial caching (<=300s, cleared on grant/cap release/brake lapse) plus a 60s status
+    debounce floor in kanban-dispatch.py. Part B (day_cap reconcil'
+- at: 2026-12-31 19:28
+  from: devin
+  text: closed by devin
 claim: {}
