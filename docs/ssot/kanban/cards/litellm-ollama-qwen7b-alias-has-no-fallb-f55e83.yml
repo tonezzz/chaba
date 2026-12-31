@@ -1,7 +1,7 @@
 id: litellm-ollama-qwen7b-alias-has-no-fallb-f55e83
 title: 'litellm: ollama-qwen7b alias has no fallback group — terminal fails on ollama busy bursts'
-column: backlog
-updated: 2026-12-31 16:02
+column: done
+updated: 2026-12-31 18:12
 priority: low
 tags:
 - litellm
@@ -24,6 +24,7 @@ action:
   - ansible/playbooks/litellm-idc02-migration.yml
   - host:idc02
   - stacks/idc02/litellm/config.yaml
+  status: done
 ansible: 'na: uncategorized — triage on first touch'
 ref: OPS-3798
 comms:
@@ -84,4 +85,13 @@ comms:
     -> CF -> or-free pins -> llama3.2) absorbs ollama busy 503s. Verified: YAML parses, 0 dangling refs, name set
     identical to live idc02 config. PENDING: deploy via litellm-idc02-migration.yml --limit idc02 + litellm restart
     — awaiting approval.'
+- at: 2026-12-31 18:12
+  from: devin
+  text: 'DEPLOYED + VERIFIED 2026-12-31 ~18:10 +07: config converged via litellm-idc02-migration.yml (drift_ack
+    — only delta was this change), litellm restarted 16:06 +07, healthy 2h. Live probe: ollama-qwen7b served by
+    nvidia/nemotron-3.5-lightning:free via the new chat-local fallback chain — ollama was busy, exactly the failure
+    mode this fixes. Closing.'
+- at: 2026-12-31 18:12
+  from: tony
+  text: closed by tony
 spec_verified: '2026-12-31'
