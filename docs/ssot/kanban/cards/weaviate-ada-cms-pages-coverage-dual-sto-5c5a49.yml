@@ -1,7 +1,7 @@
 id: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49
 title: weaviate ada-cms-pages coverage — dual-store decision (mddb canonical vs weaviate hybrid)
-column: done
-updated: 2026-12-31 18:46
+column: backlog
+updated: 2026-12-31 18:56
 brief: 'Decide whether Weaviate should carry ada-cms-pages (~2.4k docs currently mddb-only). Recommend bench-first:
   after the corpus-expansion indexer lands, re-run retrieval bench with a cms-pages arm, then decide sync-job vs
   stay-mddb.'
@@ -29,13 +29,13 @@ spec: 'Follow-up from retrieval bench (docs/reports/bench-retrieval-mddb-vs-weav
   now.'
 action:
   type: dispatch
-  status: done
-  queued_at: 1798716940
+  status: queued
+  queued_at: 1798718172
   touched_paths:
   - docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md
   - host:kk-dev
   repo: chaba
-  attempts: 1
+  attempts: 0
   last_failure: 'exit=1 evin-task-20261231-083514-follow-up-from-retrieval-bench.service: Failed with result ''exit-code''.
     | devin-task-20261231-083514-follow-up-from-retrieval-bench.service: Consumed 3.887s CPU time over 4.151s wall
     clock time, 243.9M memory peak.'
@@ -89,20 +89,7 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  runner: con01
-  task_id: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49-17987
-  result: 'exit=0 e-ada-cms-pages-coverage-dual-sto-5c5a49-17987.service - runner weaviate-ada-cms-pages-coverage-dual-sto-5c5a49
-    staged read-only profile. | devin-task-weaviate-ada-cms-pages-coverage-dual-sto-5c5a49-17987.service: Consumed
-    11.738s CPU time.'
-  verified: true
 comms:
-- at: 2026-12-30 03:08
-  from: devin
-  text: 'attempt 2 (tony-dell) underway: prior run died in ~15s (infra crash, no work product). Verified state:
-    KNB-3664 PRs #508/#511/#517 merged to master; first incremental index run launched 12-29 ~21:38 (14,362 docs/~100k
-    chunks, ETA hours — SSOTDocument now 47,317 objects). Weaviate still has NO cms class (classes: SSOTDocument,
-    TradingVerdict, GeminiTest, YomiMessage). mddb :11027 healthy; ada-cms-pages exportable via /v1/search pagination.
-    Decision analysis in progress -> decision doc + follow-up'
 - at: 2026-12-30 03:11
   from: devin
   text: 'raised request dual-store-decision-for-weaviate-ada-cms-5f6034: Dual-store decision for weaviate ada-cms-pages
@@ -831,6 +818,9 @@ comms:
 - at: 2026-12-31 18:46
   from: chaba
   text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-31 18:56
+  from: devin
+  text: retry requested
 ref: MEM-3665
 claim:
   since: 2026-12-31 18:36
@@ -851,7 +841,6 @@ requests:
   suggested: (c) confirm bench-first — MEM-3691 runs the cms-pages bench arm, a/b decided on numbers
   answer: (c) confirm bench-first — MEM-3691 runs the cms-pages bench arm, a/b decided on numbers
 review_kind: verify
-awaiting_action: true
 auto_close:
   by: merge-sweep
   at: 2026-12-31 18:46
