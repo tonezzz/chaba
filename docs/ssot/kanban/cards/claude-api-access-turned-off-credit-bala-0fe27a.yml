@@ -1,6 +1,6 @@
 id: claude-api-access-turned-off-credit-bala-0fe27a
 title: Claude API access turned off + credit balance low
-column: backlog
+column: doing
 updated: 2026-12-31 19:13
 priority: medium
 tags:
@@ -42,11 +42,21 @@ comms:
 - at: 2026-12-31 19:13
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 1.04 > 0.7)'
+- at: 2026-12-31 19:13
+  from: devin
+  text: 'SPEC-SPLIT (OPS-3869 degraded-mode, 2026-12-31): Phase 1 — lane-by-lane Anthropic API dependency audit
+    routed to opencode ops-bounded-report (lane=free_lane, task_class=report_triage, auto_done_when narrowed to
+    the audit deliverable). Phase 2 — the fund/re-enable-vs-retire decision stays with Tony, informed by the audit''s
+    recommendation; a follow-up request/card will carry it after the report lands. Prevents a hollow auto-close
+    on the full original done-condition.'
+- at: 2026-12-31 19:13
+  from: mn01
+  text: claimed
 action:
   type: dispatch
   task_class: report_triage
   lane: free_lane
-  status: queued
+  status: running
   queued_at: 1798719165
   executor: opencode
   agent_profile: ops-bounded-report
@@ -91,7 +101,11 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-claim: {}
+  runner: mn01
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-31 19:13
 auto_done_when:
 - lane-by-lane Anthropic API dependency audit recorded
 - which fleet lanes/routes/keys touch the Anthropic API (litellm claude routes, subagent models, secrets refs)
