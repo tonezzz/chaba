@@ -1,7 +1,7 @@
 id: os-update-scheduled-cadence-20261222
 title: 'Decide cadence for os-update.yml: scheduled fleet apt dist-upgrade vs manual-only'
 column: backlog
-updated: 2026-12-31 14:26
+updated: 2026-12-31 14:30
 brief: 'unattended-upgrades covers security-only; the non-security backlog grew to 233 pkgs on mn01 before the first
   manual os-update.yml run (2026-12-22). Options: (a) monthly systemd timer running playbooks/os-update.yml via
   ansible-run.sh with reboot reporting only; (b) weekly report-only run that files a card when backlog >N; (c) keep
@@ -12,12 +12,6 @@ spec: 'Playbook: ansible/playbooks/os-update.yml (added 2026-12-22, card OPS-297
   + render-jobs.py --install. Reboot stays a separate gated decision either way.'
 ref: OPS-2975
 comms:
-- at: 2026-12-29 18:54
-  from: chaba
-  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-29 18:55
-  from: chaba
-  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-29 20:04
   from: chaba
   text: 'mn01 defers: host overloaded (5m load/core 0.79 > 0.75)'
@@ -697,15 +691,19 @@ comms:
   text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
     an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-31 14:30
+  from: devin
+  text: 'routing edited: lane cleared, executor cleared by devin: lanes-restructure: re-route free_lane+devin via
+    PR #612 rules'
+- at: 2026-12-31 14:30
+  from: devin
+  text: 'put on hold — lanes-restructure: unqueue for fresh routing'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: queued
+  status: idle
   queued_at: 1798621949
-  lane: free_lane
-  lane_source: kw
-  executor: devin
   repo: chaba
   attempts: 0
   sweep:
@@ -745,4 +743,3 @@ requests:
   escalated_at: 2026-12-30 14:28
   answer: 'Decided on the sibling request: monthly auto-apply job on tony_dell (first Sunday 03:00, reboot report-only).
     First run = pilot (--check or single-host limit) before fleet-wide.'
-awaiting_action: true
