@@ -1,7 +1,7 @@
 id: chaba-phone-parallel-session-collisions
 title: 'chaba-phone: parallel sessions collide — version codes, pushes, installs'
 column: done
-updated: 2026-12-30 13:01
+updated: 2026-12-31 17:54
 spec: '2026-12-24: two sessions on chaba-phone caused push rejections (branch checked out in dell copy), non-monotonic
   versionCodes (phone vc70 side-install vs channel vc68/69 blocked with VERSION_DOWNGRADE), rebase races. Mitigations
   live: publish-apk.sh enforces channel monotonicity vc=max(gitCount,channelVc+1)+EXTRA_OFFSET. Proper fix options:
@@ -299,6 +299,13 @@ comms:
 - at: 2026-12-30 13:01
   from: tony
   text: closed by tony
+- at: 2026-12-31 17:54
+  from: devin
+  text: 'RELEASE OWNERSHIP CONSOLIDATED (Tony directive 2026-12-31 ~17:50, Devin session on tony-dell): all chaba-phone
+    Android build/publish/release coordination now lives in that session (viz/OPS-3754 + diagnostics/heartbeat work).
+    Other sessions: STOP running scripts/publish-apk.sh and stop cutting release builds; save WIP to card comms
+    before standing down release work. Current channel: vc134 (0.9.134+00312c8) on phone; origin/main tip 00312c8.
+    Pitfalls: publish guard needs HEAD==origin/main (omen ~/'
 spec_verified: '2026-12-29'
 ansible: 'na: process/tooling fix (publish/branch workflow), no repeatable host provisioning'
 action:
