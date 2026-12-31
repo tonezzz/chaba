@@ -1,7 +1,7 @@
 id: program-catalog-surfaces
 title: 'P2: program catalog surfaces — GET /programs + idic03 regen job + drift wiring'
-column: doing
-updated: 2027-01-01 00:31
+column: review
+updated: 2027-01-01 00:39
 brief: 'Expose the program catalog: board-api GET /programs (+ ?program=<slug> drill-down) reading docs/ssot/generated/programs.yml;
   ssot.jobs.yml entry on idc03 to re-render after kanban-commit (or hourly); drift-gate wiring so the committed
   file can''t go stale. Epic: program-catalog (KNB-3827).'
@@ -317,23 +317,51 @@ comms:
   text: 'done: added GET /programs in board-api.py, programs-catalog-regen job + rendered idc03 units, and render-programs-catalog.py
     --check in ansible-audit-board.sh. Outcome in dispatch-outcome-20270101-003031-scope-p2-of-epic-program-catal.md.
     Live idc03:10000 + timer verification pending merge/converge.'
+- at: 2027-01-01 00:39
+  from: tony-omen
+  text: 'finished (ok): exit=0 put_tokens":8067,"thinking_tokens":2184,"cache_read_tokens":433329,"total_tokens":66276}}}
+    | devin-task-20270101-'
+- at: 2027-01-01 00:39
+  from: chaba
+  text: ran under executor=antigravity model=gemini-4-hydrogen-low
+- at: 2027-01-01 00:39
+  from: chaba
+  text: pushed dispatch/20270101-003031-scope-p2-of-epic-program-catal to origin
+- at: 2027-01-01 00:39
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2027-01-01 00:39
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2027-01-01 00:39
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2027-01-01 00:39
+  from: chaba
+  text: auto-merged 0d5817ae (dispatch/20270101-003031-scope-p2-of-epic-program-catal) → origin/master
+- at: 2027-01-01 00:39
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20270101-003031-scope-p2-of-epic-program-catal,
+    branch dispatch/20270101-003031-scope-p2-of-epic-program-catal'
 spec_verified: '2026-12-31'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798737693
   task_class: verify_only
   executor: antigravity
   executor_source: queue
   repo: chaba
   attempts: 2
-  result: 'exit=3 261231-155430-scope-p2-of-epic-program-catal.service: Failed with result ''exit-code''. | devin-task-20261231-155430-scope-p2-of-epic-program-catal.service:
-    Consumed 1min 9.383s CPU time over 11min 40.030s wall clock time, 405.7M memory peak.'
+  result: 'exit=0 put_tokens":8067,"thinking_tokens":2184,"cache_read_tokens":433329,"total_tokens":66276}}} | devin-task-20270101-003031-scope-p2-of-epic-program-catal.service:
+    Consumed 21.522s CPU time over 1min 10.122s wall clock time, 494.7M memory peak.'
   last_failure: 'exit=3 261231-155430-scope-p2-of-epic-program-catal.service: Failed with result ''exit-code''.
     | devin-task-20261231-155430-scope-p2-of-epic-program-catal.service: Consumed 1min 9.383s CPU time over 11min
     40.030s wall clock time, 405.7M memory peak.'
   runner: tony-omen
   task_id: 20270101-003031-scope-p2-of-epic-program-catal
+  verified: true
 claim:
   since: 2027-01-01 00:28
-  session: 20270101-003031-scope-p2-of-epic-program-catal
+review_kind: verify
