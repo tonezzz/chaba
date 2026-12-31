@@ -1,6 +1,6 @@
 {
  "schema_version": "strategy-registry/v1",
- "updated": "2026-12-28",
+ "updated": "2026-12-31",
  "program": "trading-strategy-evaluation-program",
  "canonical_review_brief": "Reports:Trading-Strategy-Evaluation-Program",
  "wave_1": [
@@ -1942,6 +1942,164 @@
     "Clear subtype separation: court_ruling (n=6) +8.44% net 30bps (hit 100%, p=0.012) and crisis+court_ruling (n=11) +6.33% (hit 91%, p=0.0115) vs election (n=7) +0.05% (p=0.9095).",
     "Held at candidate/marginal pending larger forward sample — cannot trade statistically on n=18 deduped macro events."
    ]
+  },
+  {
+   "id": "tfex-options-sentiment",
+   "name": "TFEX SET50 Options Sentiment Regime Filter",
+   "wave": 3,
+   "status": "candidate",
+   "registered": "2026-12-31",
+   "asset_class": "thai-equity-index",
+   "primary_horizon": "H1-week-to-H1-month",
+   "data_ready_after": "2027-02-01",
+   "edge_hypothesis": "SET50 index options positioning and pricing — put/call open-interest ratio, call-vs-put IV skew, and front-month futures basis — reflect institutional hedging and risk appetite; extremes act as a SET50 regime filter (risk-off veto or sizing modifier) for equity sleeves.",
+   "universe": {
+    "primary": "SET50 index (^SET50 / set50.csv) + TFEX SET50 index options chain (SET50_OEC/SET50_OEP) + SET50 futures front-month (SET50_FC)",
+    "data_sources": [
+     "experiments/gold-thb-usd-causality/data/tfex/options/<YYYY-MM-DD>/chain.json",
+     "experiments/gold-thb-usd-causality/data/tfex/options/series/*.jsonl",
+     "experiments/gold-thb-usd-causality/data/tfex/options/s50_front_month.csv"
+    ],
+    "collector": "experiments/trading-strategy-eval/collect_tfex_options.py (job tfex-options-collect, daily ~18:40 ICT)",
+    "data_accumulation": "accumulating since 2026-12-25 (chain snapshots w/ IV + Greeks forward-only; per-series EOD OHLCV+OI has ~2y rolling floor ~2024-12-25; front-month futures 2025-06-27+); eval-eligible ~2027-02 once >=1 month of chain IV/skew snapshots accrue",
+    "benchmarks": "set50.csv buy-and-hold; overlay vs sector-mom12 / trend-donchian-index"
+   },
+   "exact_rules": {
+    "status": "pre-registered wave-3 candidate awaiting chain accumulation (data_ready_after 2027-02-01); freeze feature thresholds before first score",
+    "signals_to_test": [
+     "put/call OI ratio (total putOI / callOI across near-term liquid strikes)",
+     "OTM put vs call IV skew (from chain.json daily IV/delta snapshots)",
+     "front-month SET50 futures basis (s50_front_month settlement/close vs SET50 spot close)"
+    ],
+    "cost_model": "0.15%/side on equity sleeve transitions (or TFEX futures fee schedule for direct S50 expression)"
+   },
+   "plan": {
+    "cadence": "daily-close",
+    "gate_inputs": [
+     "tfex/options/<date>/chain.json (put/call OI, IV skew)",
+     "tfex/options/s50_front_month.csv (front-month basis vs set50.csv)"
+    ],
+    "entry_text": "SET50 regime favorable when put/call OI ratio, IV skew, and front-month basis pass pre-registered filter (accumulating until ~2027-02)",
+    "exit_text": "regime flat/veto when options sentiment signals risk-off",
+    "review_note": "wave-3 candidate registered 2026-12-31 (OPS-3818); tfex/options chain snapshots accumulating since 2026-12-25, eval-eligible ~2027-02 (data_ready_after 2027-02-01); monitor-only declared plan via strategies/declared.py"
+   },
+   "execution_notes": [
+    "Registered 2026-12-31 under card trading-gods-wave3-registry (OPS-3818); unscored (+0 trials).",
+    "Builds on OPS-3357 feasibility probe (docs/reports/set-options-feasibility-2026-12-25.md) and OPS-3368 collector (tfex-options-collect). Deferred reference 'set-options-vol' remains for probe provenance.",
+    "Apply OI liquidity filter (e.g. OI>500, volume>0) before computing IV skew — outer strikes are thin."
+   ]
+  },
+  {
+   "id": "set-biglot-flow",
+   "name": "SET Big-Lot Block Trade Flow vs Symbol Returns",
+   "wave": 3,
+   "status": "candidate",
+   "registered": "2026-12-31",
+   "asset_class": "thai-equities",
+   "primary_horizon": "H0-to-H1-week",
+   "data_ready_after": "2027-02-01",
+   "edge_hypothesis": "SET big-lot (block) trade prints relative to normal symbol turnover capture institutional crossing or distribution/accumulation events; unusually large biglot volume/value or price discount/premium vs close predicts short-horizon continuation or mean-reversion.",
+   "universe": {
+    "primary": "SET listed common stocks with daily biglot prints joined onto set_pit_stocks_tr (PIT liveness<=45d)",
+    "data_sources": [
+     "experiments/gold-thb-usd-causality/data/settrade_flow/biglot_<YYYY-MM-DD>.jsonl",
+     "set_pit_stocks_tr"
+    ],
+    "collector": "experiments/trading-strategy-eval/collect_settrade_flow.py (job settrade-flow-collect, daily 17:45 ICT)",
+    "data_accumulation": "forward-only feed (settrade API rejects date params); accumulating since 2026-12-24; eval-eligible ~2027-02 once >=1 month (~25-30 sessions) accrues",
+    "benchmarks": "set50.csv / EW active SET universe"
+   },
+   "exact_rules": {
+    "status": "pre-registered wave-3 candidate awaiting settrade_flow accumulation (data_ready_after 2027-02-01); freeze directional/size thresholds and cost-model-v2 before first score",
+    "signals_to_test": "biglot value / trailing 20d normal turnover and biglot avg_price vs day close -> H1d/H5d/H21d forward return",
+    "cost_model": "0.15%/side screen convention; cost-model-v2 per-name panel required before BOOK"
+   },
+   "plan": {
+    "cadence": "daily-close",
+    "gate_inputs": [
+     "settrade_flow/biglot_*.jsonl (volume, value, avg_price)",
+     "set_pit_stocks_tr (close, turnover)"
+    ],
+    "entry_text": "symbol biglot intensity / block-print signal passes pre-registered threshold (accumulating until ~2027-02)",
+    "exit_text": "fixed holding horizon H1d-H5d expires or reversal stop triggers",
+    "review_note": "wave-3 candidate registered 2026-12-31 (OPS-3818); data/settrade_flow accumulating since 2026-12-24, eval-eligible ~2027-02 (data_ready_after 2027-02-01); monitor-only declared plan via strategies/declared.py"
+   },
+   "execution_notes": [
+    "Registered 2026-12-31 under card trading-gods-wave3-registry (OPS-3818); unscored (+0 trials).",
+    "Initial 2-3 session sanity check in set_investor_flow_dig.py (docs/reports/trading-strategy-eval/set-investor-flow-2026-12-28.md) was noise on n=60; re-test only after data_ready_after."
+   ]
+  },
+  {
+   "id": "set-short-interest",
+   "name": "SET Short Interest + NVDR Short Squeeze / Fade",
+   "wave": 3,
+   "status": "candidate",
+   "registered": "2026-12-31",
+   "asset_class": "thai-equities",
+   "primary_horizon": "H1-week-to-H1-month",
+   "data_ready_after": "2027-01-18",
+   "edge_hypothesis": "Elevated daily short-sale share and outstanding NVDR/local short position signal either informed bearish flow (short-fade) or crowded positioning vulnerable to covering rallies (short-squeeze when combined with positive price/NVDR momentum).",
+   "universe": {
+    "primary": "SET100-PIT / short-sale-eligible SET stocks joined onto set_pit_stocks_tr (PIT liveness<=45d)",
+    "data_sources": [
+     "experiments/gold-thb-usd-causality/data/set_short_sales_daily.csv",
+     "experiments/gold-thb-usd-causality/data/set_nvdr_stock_daily.csv",
+     "experiments/gold-thb-usd-causality/data/set_nvdr_outstanding.csv",
+     "experiments/gold-thb-usd-causality/data/settrade_flow/shortsales_<YYYY-MM-DD>.jsonl"
+    ],
+    "collector": "fetch_set_market_live.py (job set-market-expansion, daily 07:20 ICT) + collect_settrade_flow.py (17:45 ICT)",
+    "data_accumulation": "set_short_sales_daily.csv accumulating since 2026-12-18 (8 sessions through 2026-12-29); set_nvdr_stock_daily/outstanding backfilled 2026-11-30->2026-12-29 (19 sessions); --backfill-short (~6mo) pending under OPS-3588; eval-eligible ~2027-01",
+    "benchmarks": "set100.csv / EW short-eligible SET universe"
+   },
+   "exact_rules": {
+    "status": "pre-registered wave-3 candidate awaiting >=1mo daily short-position history or --backfill-short completion (data_ready_after 2027-01-18); freeze squeeze vs fade arms before first score",
+    "signals_to_test": "percent_short_position + daily short volume percent_volume + NVDR net flow interaction -> H5d/H21d squeeze (long) vs fade (avoid/short)",
+    "cost_model": "0.15%/side long screen + cost-model-v2; any short-side leg must apply SBL borrow coverage & 3.5%/yr borrow rules from sector-mom12-ls"
+   },
+   "plan": {
+    "cadence": "daily-close",
+    "gate_inputs": [
+     "set_short_sales_daily.csv (nvdr_short_position, percent_short_position, percent_volume)",
+     "set_nvdr_stock_daily.csv (NVDR net flow)",
+     "settrade_flow/shortsales_*.jsonl"
+    ],
+    "entry_text": "short-interest / NVDR short-position extreme triggers pre-registered squeeze or fade signal (accumulating until ~2027-01)",
+    "exit_text": "holding window H5d-H21d expires or short-position ratio normalizes",
+    "review_note": "wave-3 candidate registered 2026-12-31 (OPS-3818); set_short_sales_daily accumulating since 2026-12-18, eval-eligible ~2027-01 (data_ready_after 2027-01-18); monitor-only declared plan via strategies/declared.py"
+   },
+   "execution_notes": [
+    "Registered 2026-12-31 under card trading-gods-wave3-registry (OPS-3818); unscored (+0 trials).",
+    "If OPS-3588 --backfill-short delivers ~6mo history earlier, eval may run immediately once PIT price join is ready."
+   ]
+  },
+  {
+   "id": "set-fundamental-value",
+   "name": "SET50 Point-in-Time Fundamental Value + Quality (placeholder)",
+   "wave": 3,
+   "status": "candidate",
+   "registered": "2026-12-31",
+   "asset_class": "thai-equities",
+   "primary_horizon": "H3-months",
+   "edge_hypothesis": "Filing-date point-in-time valuation and quality signals (PE, PB, ROE, profit growth, dividend yield) extracted from SET e-filings select compounding Thai large caps without the Yahoo period-end lookahead caveat of vi-quality-value.",
+   "universe": {
+    "primary": "SET50 universe (set50_factsheets filings + set_pit_stocks_tr total-return prices)",
+    "data_sources": [
+     "data/set50_fundamentals_panel.parquet/csv (pending card set50-filings-fundamentals-extract, OPS-3813)",
+     "experiments/gold-thb-usd-causality/data/set50_factsheets/{filings,mda_pdfs,f45_pdfs,api,panels}"
+    ],
+    "benchmarks": "set50.csv / EW SET50 PIT members"
+   },
+   "gated_on": "set50-filings-fundamentals-extract",
+   "blocker": "placeholder candidate gated on set50-filings-fundamentals-extract (OPS-3813) merge; no panel or eval scorecard exists yet",
+   "exact_rules": {
+    "status": "placeholder candidate — exact scoring rules and quarterly rebalance weights to be frozen in set-fundamental-value-eval AFTER set50-filings-fundamentals-extract lands",
+    "pit_requirement": "strict filing-date PIT stamping (no restated/period-end lookahead)",
+    "cost_model": "cost-model-v2 per-name panel (quarterly rebalance)"
+   },
+   "execution_notes": [
+    "Registered 2026-12-31 under card trading-gods-wave3-registry (OPS-3818) as placeholder candidate gated on set50-filings-fundamentals-extract (OPS-3813) merge; unscored (+0 trials).",
+    "Quarterly fundamental analogue for SET (H3-months), complementary to vi-quality-value; no daily declared plan (quarterly cadence, rules pending extraction)."
+   ]
   }
  ],
  "multiple_testing": {
@@ -1961,7 +2119,7 @@
    "last_increment": "set-ma-announcement-veto (+9: 3 entries x 3 horizons) + set-political-event-drift (+4: all/dedup30d x t0/t1) = +13 scored variants. cumulative 1970->1983.",
    "counter_rule": "increment by 1 for every newly scored variant; re-scores of an already-counted variant do not increment",
    "pending_pre_registrations": {
-    "note": "registered BEFORE first score per register-before-score rule; NOT yet counted in cumulative_scored_variants — increment happens per scored parameterization at scoring — trendline-god-family FULLY CONSUMED 2026-12-19 (phase-1 +32 canonical; phase-2 +35 = T3 canonical x3 + all declared sensitivities +32: decile cohort +8 basket, pre-2016 index +24); donchian-overlay +8 CONSUMED 2026-12-19 (6 canonical O1/O2 + 2 O3 exploratory under documented trigger deviation); donchian-overlay-ext +10 CONSUMED 2026-12-20 at re-land (ordinals 1195-1204 after phase-2 merge; all 10 reject); no pending pre-registrations remain"
+    "note": "registered BEFORE first score per register-before-score rule; NOT yet counted in cumulative_scored_variants — increment happens per scored parameterization at scoring — trendline-god-family FULLY CONSUMED 2026-12-19 (phase-1 +32 canonical; phase-2 +35 = T3 canonical x3 + all declared sensitivities +32: decile cohort +8 basket, pre-2016 index +24); donchian-overlay +8 CONSUMED 2026-12-19 (6 canonical O1/O2 + 2 O3 exploratory under documented trigger deviation); donchian-overlay-ext +10 CONSUMED 2026-12-20 at re-land (ordinals 1195-1204 after phase-2 merge; all 10 reject); wave-3 unscored pre-registrations added 2026-12-31 (OPS-3818, +0 trials): tfex-options-sentiment, set-biglot-flow, set-short-interest, set-fundamental-value"
    }
   },
   "dsr_bar_annualized_sharpe": {
