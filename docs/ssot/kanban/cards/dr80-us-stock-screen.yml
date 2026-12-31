@@ -1,7 +1,7 @@
 id: dr80-us-stock-screen
 title: DR80 US-stock screen — the tradeable THB US-equity lane has zero signal
 column: backlog
-updated: 2026-12-29 09:29
+updated: 2026-12-31 20:55
 brief: 'Coverage gap found in TG report audit (BEN-2588): Paotang/Krungthai DR80 gives ~20 US mega-caps tradable
   in THB on the SET board, but no screen/signal exists for them. Build path: (1) fetch DR price history — DRs trade
   on SET so siamchart/yahoo SETDR tickers likely work (verify symbol format first); (2) replicate the buy-zone screen
@@ -55,6 +55,13 @@ comms:
   text: 'Triage (2026-12-29): stale/needs-owner-decision — backtest prior (2026-12-19 comms) showed negative edge
     for DR80 zone entries vs random (21d/63d, n~18mo bull sample); card later stalled/reaped. Next: decide whether
     to close as deprioritized or define step-0 data-source verification with explicit go/no-go criteria.'
+- at: 2026-12-31 20:55
+  from: devin
+  text: '2026-12-31 data-catalog scan: step-0 data-source verification now has a strong positive lead. The daily
+    set50/full-universe factsheet harvest on tony-dell writes data/set50_factsheets/api/<T>/stock_chart5y.json for
+    107 tickers. Coverage check against forecast ledger DR80 assets: 16/16 covered (AAPL80 AMD80 AMZN80 AVGO80 BRKB80
+    CRWD80 ESTEE80 LLY80 META80 MSFT80 PANW80 SP500US80 SPHLTH80 TSLA80 VISA80 WUXIAT80). The payload is a 5y daily
+    cumulative percent-change series (quotations[].localDatetim'
 action:
   sweep:
     stalled_claim: 2026-12-20 10:12
