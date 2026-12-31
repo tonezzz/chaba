@@ -62,8 +62,11 @@ Census lane: CONVERGE_CENSUS=0 disables the rotating discovered-pair
 slice (converge_census.py static analysis — digest-tier pairs only,
 never auto-applied or consult-billed; per-pair error/unreachable
 backoff lives in state["census"]), CONVERGE_CENSUS_DAILY sets the slice
-size (default 25). A non-blocking flock on <state>.lock makes a second
-concurrent run exit cleanly — the next timer tick is the retry queue.
+size (default 25), CONVERGE_CENSUS_PROMOTE_CLEAN sets the consecutive
+successful checks an auto-tier pair needs before it may auto-apply
+through classify_apply (default 3; 0 disables promotion). A
+non-blocking flock on <state>.lock makes a second concurrent run exit
+cleanly — the next timer tick is the retry queue.
 Phase-3 consult env: CONVERGE_CONSULT=0
 kills the lane, CONVERGE_CONSULT_MODEL/_MODEL_MANUAL pick the LiteLLM
 aliases, CONVERGE_CONSULT_TIMEOUT/_MAX_CALLS bound cost,
@@ -135,6 +138,19 @@ try:
         1, int(os.environ.get("CONVERGE_CENSUS_DAILY", "25")))
 except ValueError:
     CENSUS_DAILY = 25
+# Promotion gate: a census pair whose static tier is 'auto' earns the
+# classify_apply path after CENSUS_PROMOTE_CLEAN consecutive successful
+# checks (clean or drift — both prove the check path works; drift
+# safety is still decided per-change by classify_apply). The flag is
+# recomputed every record, so an error streak demotes automatically.
+# Digest-tier pairs never promote — their apply path has side effects
+# static analysis can't clear. CONVERGE_CENSUS_PROMOTE_CLEAN=0 disables
+# promotion entirely (all census pairs stay digest-only).
+try:
+    CENSUS_PROMOTE_CLEAN = max(
+        0, int(os.environ.get("CONVERGE_CENSUS_PROMOTE_CLEAN", "3")))
+except ValueError:
+    CENSUS_PROMOTE_CLEAN = 3
 
 # (playbook, host, apply_var) — the SAFE_CONVERGE set: playbooks whose
 # apply path is idempotent file/unit convergence. fleet-health has no
@@ -1611,10 +1627,12 @@ def _census_select(st: dict):
 
 
 def _census_record(st: dict, key: str, tier: str, status: str,
-                   detail: str = "") -> None:
-    """Per-pair census bookkeeping. clean/drift reset the error streak;
-    error defers with 1d->7d exponential backoff; unreachable retries in
-    2d (portable hosts flap — not an error signal)."""
+                   detail: str = "") -> dict:
+    """Per-pair census bookkeeping. clean/drift extend the success
+    streak; error resets it and defers with 1d->7d exponential backoff;
+    unreachable retries in 2d without touching the streak (portable
+    hosts flap — not a playbook signal). Returns the pair record so the
+    caller can read `promoted`."""
     rec = st.setdefault("census", {}).setdefault(key, {})
     rec["tier"] = tier
     rec["last_attempt"] = time.time()
@@ -1622,10 +1640,12 @@ def _census_record(st: dict, key: str, tier: str, status: str,
         rec["last_check"] = rec["last_attempt"]
         rec["last_status"] = status
         rec["fail_streak"] = 0
+        rec["clean_streak"] = int(rec.get("clean_streak") or 0) + 1
         rec.pop("next_retry", None)
     elif status == "error":
         n = int(rec.get("fail_streak") or 0) + 1
         rec["fail_streak"] = n
+        rec["clean_streak"] = 0
         rec["last_status"] = "error"
         rec["last_error"] = (detail or "")[:160]
         rec["next_retry"] = rec["last_attempt"] + min(
@@ -1633,6 +1653,11 @@ def _census_record(st: dict, key: str, tier: str, status: str,
     elif status == "unreachable":
         rec["last_status"] = "unreachable"
         rec["next_retry"] = rec["last_attempt"] + 2 * 86400
+    rec["promoted"] = bool(
+        CENSUS_PROMOTE_CLEAN > 0
+        and tier == "auto"
+        and int(rec.get("clean_streak") or 0) >= CENSUS_PROMOTE_CLEAN)
+    return rec
 
 
 def main() -> int:
@@ -1657,8 +1682,9 @@ def main() -> int:
             continue
         v["census"] = True
         v["census_tier"] = meta["tier"]
-        _census_record(st, f"{pb}@{host}", meta["tier"],
-                       v["status"], v.get("detail", ""))
+        rec = _census_record(st, f"{pb}@{host}", meta["tier"],
+                             v["status"], v.get("detail", ""))
+        v["census_promoted"] = bool(rec.get("promoted"))
         if v["status"] == "error":
             v["status"] = "deferred"
             v["detail"] += (" [census: error deferred — retries with "
@@ -1736,9 +1762,11 @@ def main() -> int:
             for v in list(actionable):
                 if v.get("status") != "drift":
                     continue
-                if v.get("census"):
-                    # census pairs are digest-only until a pair earns
-                    # promotion — static tier is not apply evidence.
+                if v.get("census") and not v.get("census_promoted"):
+                    # unpromoted census pairs are digest-only — static
+                    # tier is not apply evidence. Promoted auto-tier
+                    # pairs fall through to classify_apply like any
+                    # curated pair.
                     v["apply_skip_reason"] = (
                         "census lane — digest-only (unvetted playbook)")
                     continue

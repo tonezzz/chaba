@@ -322,6 +322,37 @@ class CensusSelectTests(unittest.TestCase):
             self._select(st)
         self.assertNotIn("playbooks/gone.yml@h1", st["census"])
 
+    def test_auto_tier_promotes_after_clean_streak(self):
+        st = {"census": {}}
+        key = "playbooks/a.yml@h1"
+        for _ in range(cc.CENSUS_PROMOTE_CLEAN - 1):
+            rec = cc._census_record(st, key, "auto", "clean")
+            self.assertFalse(rec["promoted"])
+        rec = cc._census_record(st, key, "auto", "drift")
+        self.assertTrue(rec["promoted"])
+        # unreachable doesn't touch the streak
+        rec = cc._census_record(st, key, "auto", "unreachable")
+        self.assertTrue(rec["promoted"])
+        # error resets the streak and demotes
+        rec = cc._census_record(st, key, "auto", "error", "boom")
+        self.assertFalse(rec["promoted"])
+        self.assertEqual(rec["clean_streak"], 0)
+
+    def test_digest_tier_never_promotes(self):
+        st = {"census": {}}
+        key = "playbooks/d.yml@h1"
+        for _ in range(cc.CENSUS_PROMOTE_CLEAN + 2):
+            rec = cc._census_record(st, key, "digest", "clean")
+            self.assertFalse(rec["promoted"])
+
+    def test_promotion_disabled_by_zero_threshold(self):
+        st = {"census": {}}
+        key = "playbooks/a.yml@h1"
+        with mock.patch.object(cc, "CENSUS_PROMOTE_CLEAN", 0):
+            for _ in range(5):
+                rec = cc._census_record(st, key, "auto", "clean")
+                self.assertFalse(rec["promoted"])
+
 
 class CensusPairsTests(unittest.TestCase):
     def test_real_census_runs_and_dedups_converges(self):
