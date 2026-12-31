@@ -48,6 +48,18 @@ Applies to Devin AND Ada (parity — Ada's copy lives in `DEFAULT_ADA_INSTRUCTIO
 - Verify before correcting: check SSOT/code/tools for the real state — the duty is to be right, not to be contrarian.
 - Tested continuously by the `education_correction` live scenario (ada-voice `tools` suite, smoke tier) — regressions show up in the hourly benchmark and the `auto-report` page.
 
+## Capability discovery (added 2026-12-31 — OPS-3808)
+
+Before writing a new tool or concluding chaba can't do something: search the
+master catalog — `python3 scripts/catalog/chaba-find.py <terms>` (ranked:
+doors/scripts outrank docs) or semantic-search the `infrastructure-ssot`
+MDDB collection. The catalog at `docs/ssot/generated/master-catalog.yml`
+(~2000 entries) is scanner-regenerated weekly from jobs, playbooks, scripts,
+skills, runbooks and HTTP doors — if a capability exists, it's there; if it's
+not there, that's evidence it doesn't exist yet. When you BUILD a new
+capability, its discoverability is part of done: good script docstring /
+playbook header / job note = automatic catalog entry next rebuild.
+
 ## Open-ask capture duty (added 2026-10-07)
 
 Tony's requests die when they stay inside a conversation. Before ending any session — and whenever a request arrives that will not be finished in this session — the agent MUST make it durable:
