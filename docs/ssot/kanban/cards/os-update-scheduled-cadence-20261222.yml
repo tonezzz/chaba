@@ -1,7 +1,7 @@
 id: os-update-scheduled-cadence-20261222
 title: 'Decide cadence for os-update.yml: scheduled fleet apt dist-upgrade vs manual-only'
 column: backlog
-updated: 2026-12-31 14:30
+updated: 2026-12-31 14:32
 brief: 'unattended-upgrades covers security-only; the non-security backlog grew to 233 pkgs on mn01 before the first
   manual os-update.yml run (2026-12-22). Options: (a) monthly systemd timer running playbooks/os-update.yml via
   ansible-run.sh with reboot reporting only; (b) weekly report-only run that files a card when backlog >N; (c) keep
@@ -12,11 +12,6 @@ spec: 'Playbook: ansible/playbooks/os-update.yml (added 2026-12-22, card OPS-297
   + render-jobs.py --install. Reboot stays a separate gated decision either way.'
 ref: OPS-2975
 comms:
-- at: 2026-12-29 20:42
-  from: chaba
-  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
-    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 - at: 2026-12-29 22:57
   from: chaba
   text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -694,6 +689,9 @@ comms:
   text: 'NOTE: possible file/host overlap with active card(s): conformance-sweep-20261230 (ansible/playbooks/os-update.yml);
     dispatch-wt-clean-tony-omen-daily-cadence (docs/ssot/infrastructure/ssot.jobs.yml); opencode-lane-capacity-expansion-grow-ca-9b8-spec-gap-5cc157
     (host:mn01); uv-python-tooling-migration (host:mn01) — auto-extracted hints, verify before parallel dispatch'
+- at: 2026-12-31 14:32
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
