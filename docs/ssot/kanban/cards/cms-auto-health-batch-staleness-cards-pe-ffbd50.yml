@@ -23,12 +23,6 @@ ref: KNB-2858
 comms:
 - at: 2026-12-30 02:53
   from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 3.39 > 0.7)'
-- at: 2026-12-30 02:53
-  from: chaba
-  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-30 02:53
-  from: chaba
   text: 'tony-dell defers: host overloaded (5m load/core 0.82 > 0.7)'
 - at: 2026-12-30 02:54
   from: chaba
@@ -689,10 +683,17 @@ comms:
 - at: 2026-12-31 14:30
   from: devin
   text: 'put on hold — lanes-restructure: unqueue for fresh routing'
+- at: 2026-12-31 14:30
+  from: chaba
+  text: staged lane_envelope (profile=ops-bounded-report model=litellm/gemini-3.5-flash-lite stage=S1 lane_pool=con01/idc02/mn01/tony-dell/tony-omen
+    executor=opencode)
+- at: 2026-12-31 14:30
+  from: devin
+  text: queued for processing
 action:
   type: dispatch
-  status: idle
-  queued_at: 1798621529
+  status: queued
+  queued_at: 1798702224
   task_class: report_triage
   repo: chaba
   attempts: 1
@@ -703,5 +704,48 @@ action:
     | devin-task-20261230-105635-follow-up-from-kanban-review-h.service: Consumed 4.059s CPU time over 4.207s wall
     clock time, 273.3M memory peak.'
   lane: free_lane
+  executor: opencode
+  agent_profile: ops-bounded-report
+  artifact: evals/opencode-lane/out/cms-auto-health-batch-staleness-cards-pe-ffbd50.json
+  lane_envelope:
+    id: cms-auto-health-batch-staleness-cards-pe-ffbd50
+    card: cms-auto-health-batch-staleness-cards-pe-ffbd50
+    task_class: report
+    stage: S1
+    target_host: idc02
+    executor: opencode
+    profile: ops-bounded-report
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_debug
+    - mcp_health
+    - mcp_get_file
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/cms-auto-health-batch-staleness-cards-pe-ffbd50.json
+      schema: 'evals/opencode-lane/profiles/ops-bounded-report/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/verifiers/contract_check.py
+    escalation:
+      on_fail: retry_then_manual
+      allowed_on_fail:
+      - retry_then_manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
 claim:
   since: 2026-12-30 10:55
