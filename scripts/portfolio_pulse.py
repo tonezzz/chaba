@@ -278,12 +278,12 @@ def set_equity_section() -> dict:
     """SET equity book — broker feed first, then sync, statement, alerts.
 
     Primary: ~/set-eval/set_positions_aihub.json written by
-    scripts/settrade_aihub_portfolio.py — the broker's actual book pulled
+    scripts/trading/set/settrade_aihub_portfolio.py — the broker's actual book pulled
     from the SETtrade WMA streaming page via AI Hub (corporate actions
     already reflected, streamed marks). Preferred while <7d old.
 
     Fallback 1: ~/set-eval/set_positions_live.json written by
-    scripts/settrade_email_sync.py — tns_positions.json baseline plus
+    scripts/trading/set/settrade_email_sync.py — tns_positions.json baseline plus
     settlement-alert fills after the statement period, marked with
     set50-screen EOD prices where covered (statement marks are months
     stale; live px caught BANPU -14.5% on day one).

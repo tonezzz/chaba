@@ -19,7 +19,7 @@
 # artifacts were already committed by a previous run).
 set -euo pipefail
 
-REPO="$(cd "$(dirname "$0")/../.." && pwd)"
+REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 cd "$REPO"
 
 shopt -s nullglob

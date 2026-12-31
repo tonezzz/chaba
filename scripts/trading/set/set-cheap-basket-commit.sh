@@ -4,7 +4,7 @@
 # set-dist-climax-commit.sh. Pathspec-scoped to basket outputs only.
 set -euo pipefail
 
-REPO="$(cd "$(dirname "$0")/.." && pwd)"
+REPO="$(cd "$(dirname "$0")/../../.." && pwd)"
 cd "$REPO"
 
 shopt -s nullglob

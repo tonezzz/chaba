@@ -72,7 +72,7 @@ before/around the ignore (`usd_thb.csv`, `xau_usd*.csv`, `usd_eur.csv`,
 those are tracked, so plain git checkouts see them too. Until
 2026-12-24 they were only committed by hand/dispatch merges and went
 stale everywhere else; they now commit daily via
-`scripts/gold-thb-usd-data-commit.sh` (ExecStart[1] of
+`scripts/trading/gold/gold-thb-usd-data-commit.sh` (ExecStart[1] of
 `gold-thb-usd-lab`, ~06:45 +07, CHABA_ROLE_COMMIT_OK exec escape +
 git-safe-push). **Canonical-freshness host for the whole dir remains
 tony-dell exec `~/CascadeProjects/chaba`** — when a session needs

@@ -33,5 +33,5 @@
 # already-rendered ExecStart keeps working unchanged.
 set -euo pipefail
 
-exec bash "$(dirname "$0")/lab-data-commit.sh" \
+exec bash "$(dirname "$0")/../../lab-data-commit.sh" \
     gold-thb-usd-causality experiments/gold-thb-usd-causality/data
