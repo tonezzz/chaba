@@ -1,7 +1,7 @@
 id: promote-pr-green-merge-loop-to-declared-b543a8
 title: Promote pr-green-merge loop to declared ssot.jobs.yml systemd timer
 column: backlog
-updated: 2026-12-31 19:54
+updated: 2026-12-31 20:01
 brief: 'A nohup bash loop (~/.local/bin/pr-green-merge.sh, pid-launched 2026-12-31) merges green PRs on tonezzz/chaba
   every 10min during the dispatch-PR treadmill. It is undeclared: dies on reboot, invisible to audit-hosts/drift
   checks, no job-runs telemetry.'
@@ -88,3 +88,14 @@ comms:
     PR branches needing per-branch PR-state verification before delete. Reaper job should implement exactly that
     check: for each origin branch, find associated PR; delete remote branch iff PR merged/closed AND branch not
     protected AND no open PR references it.'
+- at: 2026-12-31 20:01
+  from: devin
+  text: 'SESSION HANDOFF 2026-12-31 ~20:00 +07 (session close).
+
+    current_state: interim loop LIVE — pid 3132507, ~/.local/bin/pr-green-merge.sh, 10min cadence, merged #643/#645-#650
+    autonomously; zero open PRs at close. Dies on reboot or if tony-dell restarts.
+
+    canonical_refs: script ~/.local/bin/pr-green-merge.sh; log ~/.local/state/chaba/pr-green-merge.log; stop: touch
+    ~/.local/state/chaba/pr-green-merge.stop; card OPS-3871 (this card) holds phased scope.
+
+    open_asks: Phase 2 risk-tiered merge policy decis'
