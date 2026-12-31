@@ -1,7 +1,7 @@
 id: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49
 title: weaviate ada-cms-pages coverage — dual-store decision (mddb canonical vs weaviate hybrid)
 column: backlog
-updated: 2026-12-31 17:52
+updated: 2026-12-31 18:34
 brief: 'Decide whether Weaviate should carry ada-cms-pages (~2.4k docs currently mddb-only). Recommend bench-first:
   after the corpus-expansion indexer lands, re-run retrieval bench with a cms-pages arm, then decide sync-job vs
   stay-mddb.'
@@ -34,7 +34,6 @@ action:
   touched_paths:
   - docs/reports/bench-retrieval-mddb-vs-weaviate-2026-12-23.md
   - host:kk-dev
-  executor: devin
   repo: chaba
   attempts: 0
   last_failure: 'exit=1 evin-task-20261231-083514-follow-up-from-retrieval-bench.service: Failed with result ''exit-code''.
@@ -45,12 +44,8 @@ action:
     spec_cov_carded: weaviate-ada-cms-pages-coverage-dual-sto-5c5a49-spec-gap
     stale_running: 2026-12-31 04:32
     verify_hold: 2026-12-31 04:32
+  lane: free_lane
 comms:
-- at: 2026-12-29 21:08
-  from: chaba
-  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
-    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 - at: 2026-12-29 21:25
   from: chaba
   text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
@@ -775,6 +770,10 @@ comms:
   from: chaba
   text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-31T11:20:39Z)
     while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-31 18:34
+  from: devin
+  text: 'routing edited: lane=free_lane, executor cleared by devin: OPS-3869 degraded-mode plan: deliverable is
+    a read-only dual-store decision recommendation — fits free_lane report class; devin lane fleet-braked'
 ref: MEM-3665
 claim:
   since: 2026-12-31 08:33
