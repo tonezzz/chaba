@@ -1,36 +1,13 @@
 id: job-mddb-follower-con01-bind-addr
 title: 'mddb-follower con01: bind cannot-assign-requested-address (restart x11)'
-column: doing
-updated: 2026-12-31 16:11
+column: review
+updated: 2026-12-31 16:16
 spec: 'Job mddb-follower.service on con01 dies with `listen tcp 100.72.146.39:11123: bind: cannot assign requested
   address` (restart counter 11, journalctl --user -u mddb-follower.service). Tailscale IP not present when unit
   starts, or stale after tailscale reconfig. Fix: add ExecStartPre wait-for-tailscale/address check, or bind to
   a stable interface address. Found during fleet-chronic-job-failures-triage 2026-12-30.'
 ref: MEM-3683
 comms:
-- at: 2026-12-30 01:34
-  from: chaba
-  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
-    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
-- at: 2026-12-30 01:34
-  from: chaba
-  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
-    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
-- at: 2026-12-30 01:34
-  from: chaba
-  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
-    via /card-set'
-- at: 2026-12-30 01:34
-  from: chaba
-  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
-    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
-    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
-- at: 2026-12-30 01:34
-  from: chaba
-  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-land-zombie-session-reaper-deploy-spec-gap
-    (host:con01); chaba-phone-termux-offload-spec-gap-spec-gap-spec-gap (host:con01); chaba-phone-termux-offload-spec-gap-spec-gap
-    (host:con01); conformance-drift-stale-unit-installers-20261221 (host:con01) — auto-extracted hints, verify before
-    parallel dispatch'
 - at: 2026-12-30 01:34
   from: chaba
   text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares bind,
@@ -718,9 +695,25 @@ comms:
     tripped StartLimitBurst=5 at 00:45:56). Updated stacks/con01/mddb-follower/mddb-follower.container (ExecStartPre
     300s wait for 100.72.146.39/ on tailscale0, RestartSec=10, TimeoutStartSec=360; kept tailnet-only bind). Verified
     with podman-user-generator + systemd-analyze verify o'
+- at: 2026-12-31 16:16
+  from: mn01
+  text: 'finished (ok): exit=0 ns":29411,"thinking_tokens":16131,"cache_read_tokens":5228506,"total_tokens":266521}}}
+    | devin-task-20261231-1558'
+- at: 2026-12-31 16:16
+  from: chaba
+  text: ran under executor=antigravity model=gemini-4-hydrogen-high
+- at: 2026-12-31 16:16
+  from: chaba
+  text: pushed dispatch/20261231-155845-job-mddb-follower-service-on-c to origin
+- at: 2026-12-31 16:16
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-31 16:16
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798702215
   task_class: report_triage
   executor: antigravity
@@ -729,7 +722,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261231-155845-job-mddb-follower-service-on-c
+  result: 'exit=0 ns":29411,"thinking_tokens":16131,"cache_read_tokens":5228506,"total_tokens":266521}}} | devin-task-20261231-155845-job-mddb-follower-service-on-c.service:
+    Consumed 1min 19.535s CPU time over 12min 56.663s wall clock time, 1.1G memory peak.'
+  verified: false
 claim:
   since: 2026-12-31 15:57
-  session: 20261231-155845-job-mddb-follower-service-on-c
 ansible: ansible/playbooks/jobs-units-converge.yml
+review_kind: verify
