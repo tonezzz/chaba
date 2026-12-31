@@ -1,6 +1,6 @@
 id: ada-opencode-approval-probe
 title: Ada/OpenCode approval-handshake probe — bounded S3 read-only dispatch
-column: backlog
+column: doing
 updated: 2026-12-31 07:49
 priority: low
 tags:
@@ -83,9 +83,9 @@ action:
   max_tokens: 50000
   max_wall_time_s: 420
   max_retries: 0
-  status: queued
+  status: running
   queued_at: 1798678147
-  attempts: 0
+  attempts: 1
   last_failure: 'exit=1 service: Main process exited, code=exited, status=1/FAILURE | devin-task-ada-opencode-approval-probe-1798662127.service:
     Failed with result ''exit-code''. | devin-task-ada-opencode-approval-probe-1798662127.service: Consumed 18.447s
     CPU time.'
@@ -96,6 +96,7 @@ action:
   sweep:
     stale_running: 2026-12-30 21:00
     verify_hold: 2026-12-30 21:00
+  runner: idc02
 comms:
 - at: 2026-11-25 10:45
   from: devin
@@ -631,7 +632,10 @@ comms:
 - at: 2026-12-31 07:49
   from: tony
   text: retry requested
+- at: 2026-12-31 07:49
+  from: idc02
+  text: claimed
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 claim:
-  since: 2026-12-31 03:22
+  since: 2026-12-31 07:49
 spec_verified: '2026-12-29'
