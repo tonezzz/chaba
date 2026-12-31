@@ -1137,5 +1137,90 @@ class LaneTableLockstepTest(unittest.TestCase):
         self.assertEqual(dr.LANE_PROFILES, ra.LANE_PROFILES)
 
 
+class EnvelopeArtifactSyncTest(_ApiCase):
+    """OPS-3835: keep action.artifact and lane_envelope.artifact.path in
+    sync at the write doors so runner-agent's exact-match gate never
+    dead-letters a staged card."""
+
+    def setUp(self):
+        super().setUp()
+        import tempfile
+        self._tmp = tempfile.TemporaryDirectory()
+        self.api.CARD_DIR = Path(self._tmp.name)
+        self.api.alloc_ref = lambda cat: f"{cat}-9999"
+        self.api.ref_cat = lambda c, b: "OPS"
+
+    def tearDown(self):
+        self._tmp.cleanup()
+
+    def test_do_create_syncs_missing_action_artifact_from_envelope(self):
+        body = {
+            "id": "s4-sync-sample",
+            "title": "S4 artifact sync test",
+            "column": "backlog",
+            "action": {
+                "type": "dispatch",
+                "executor": "opencode",
+                "lane_envelope": {
+                    "stage": "S4",
+                    "artifact": {"path": "docs/reports/sample.md"},
+                },
+            },
+        }
+        saved = {}
+        orig_save = self.api.save
+        self.api.save = lambda p, c: saved.update(c)
+        try:
+            self.api.do_create(body, "devin")
+        finally:
+            self.api.save = orig_save
+        self.assertEqual(saved["action"]["artifact"], "docs/reports/sample.md")
+
+    def test_do_create_rejects_mismatched_artifact(self):
+        body = {
+            "id": "s4-mismatch-sample",
+            "title": "S4 artifact mismatch test",
+            "column": "backlog",
+            "action": {
+                "type": "dispatch",
+                "executor": "opencode",
+                "artifact": "reports/other.md",
+                "lane_envelope": {
+                    "stage": "S4",
+                    "artifact": {"path": "docs/reports/sample.md"},
+                },
+            },
+        }
+        with self.assertRaises(ValueError) as ctx:
+            self.api.do_create(body, "devin")
+        self.assertIn("must match", str(ctx.exception))
+
+    def test_do_create_rejects_absolute_or_traversal_envelope_artifact(self):
+        for bad in ("/etc/passwd", "../escape.md"):
+            body = {
+                "id": "s4-bad-path",
+                "title": "S4 bad artifact path test",
+                "column": "backlog",
+                "action": {
+                    "type": "dispatch",
+                    "executor": "opencode",
+                    "lane_envelope": {
+                        "stage": "S4",
+                        "artifact": {"path": bad},
+                    },
+                },
+            }
+            with self.assertRaises(ValueError) as ctx:
+                self.api.do_create(body, "devin")
+            self.assertIn("relative path", str(ctx.exception))
+
+    def test_minimal_envelope_without_artifact_still_passes(self):
+        err = self.api._unstaged_opencode_error({
+            "executor": "opencode",
+            "lane_envelope": {"stage": "S3"},
+        })
+        self.assertEqual(err, "")
+
+
 if __name__ == "__main__":
     unittest.main()
