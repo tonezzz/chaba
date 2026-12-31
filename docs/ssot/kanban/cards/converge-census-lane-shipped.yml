@@ -1,0 +1,65 @@
+id: converge-census-lane-shipped
+title: 'converge-check census lane — iterative ansible coverage discovery (PR #661 merged)'
+column: review
+updated: 2026-12-31 21:11
+priority: medium
+review_kind: verify
+spec: 'User ask (2026-12-31): gradually/iterationally discover and consolidate all sub-lines into ansible iteration
+  — every run discovers more; mechanic prevents concurrent/repeat errors; queue items for next iteration. Delivered:
+  converge_census.py static analyzer (187 playbooks -> 190 pairs: 3 auto/157 digest/30 manual) + converge-check.py
+  census lane (25-pair rotating slice, least-recently-attempted first, digest-only runtime, per-pair error backoff
+  1d->7d, unreachable 2d, flock concurrency guard). devin-desktop-health x4 + tmp-janitor x3 + gpu-off x4 enter
+  daily checks automatically — the devin code-132 fix family is now in iteration. 75 tests pass; live run_check
+  verified clean on tony-dell.'
+ansible: 'na: uncategorized — triage on first touch'
+note: 'Follow-ups: (1) manual-tier review queue — 16 playbooks remain manual on risky check_mode:false bypasses
+  (ssh/curl-writes/docker/swapon/nmcli/secrets/POST) — genuine risk, review before any allowlist add; (2) auto->apply
+  promotion gate — census auto pairs currently digest-only; promotion needs N clean runs + classify_apply, separate
+  gated step; (3) CONVERGE_CENSUS_DAILY tuning once first rotation cycle observed (~160 eligible pairs / 25 per
+  day = ~7d cycle).'
+ref: OPS-3886
+comms:
+- at: 2026-12-31 21:11
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-31 21:11
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-31 21:11
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-31 21:11
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    ada-voice-land-chaba-mode-summary-deploy-spec-gap (host:tony-dell); ada-voice-land-chaba-mode-summary-deploy
+    (host:tony-dell); aihub-bridge-auth-token-activation (host:tony-dell) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2026-12-31 21:11
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-31 21:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tmpfs-worktrees-recovery-kits-on-tmp-jan-5d6eee'' (backlog/idle
+    shares janitor, tmp)'
+- at: 2026-12-31 21:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-lane-auto-start-queue-on-runtime-r-a0d597'' (backlog/idle
+    shares gpu, runtime)'
+- at: 2026-12-31 21:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''roster-shim-idc03-install'' (backlog/queued shares shipped, tmp)'
+- at: 2026-12-31 21:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-cand1-breadth-tilt-card'' (backlog/idle shares ask, sub)'
+- at: 2026-12-31 21:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares ask, iteration)'
+- at: 2026-12-31 21:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares concurrent)'
+- at: 2026-12-31 21:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gemini-key-material-exposed-tmp-opencode-20261229'' (backlog/idle
+    shares tmp)'
