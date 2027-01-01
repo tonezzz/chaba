@@ -1,0 +1,108 @@
+id: iteration-sub-line-wire-audit-findings-i-b7ee8a
+title: 'iteration sub-line: wire audit findings into assess/apply/verify + auto-card non-converge drift'
+column: backlog
+updated: 2027-01-01 13:44
+priority: high
+tags:
+- iteration
+- ansible
+- audit
+- OPS-3866
+spec: 'Iteration sub-line extension (OPS-3866 child), designed 2026-01-01 after the OPS-1849-species sweep found
+  11 standing audit-alert cards accumulating daily drift findings with no assess/fix path.
+
+
+  GOAL: close the audit->assess->apply->verify loop inside dispatch_iteration instead of relying on immortal standing
+  cards.
+
+
+  Three extensions to scripts/board/dispatch_iteration.py + ssot.production-lines.yml:
+
+
+  1. remediation: field on mode:audit policy rows. When an audit row reports findings (failed=/unreachable=/changed=
+  in recap), emit a would-assess-<name> item; next tick runs `<remediation playbook> --check --limit <hosts>`; changed>0
+  routes into the EXISTING Stage-2 apply path (apply-state.json streak caps, card_id, --check-first discipline from
+  OPS-3927/3928); a later clean audit (changed=0/unreachable=0) resolves the finding. Reuses all built machinery
+  — no new scheduler.
+
+
+  2. suggested_card: template field for non-converge-able drift (worktrees, failed units needing judgment). Finding
+  -> would-card -> normal dispatch path. Template supports <date>/<host>/<playbook> substitution; dedupe against
+  already-open cards with same signature (the catalog already dedupes by kind:id — extend to signature match so
+  weekly audits don''t re-file the same fix card while one is open).
+
+
+  3. Cadence split: high-churn audits (fleet-services, worktrees, board-pipeline) move to every_ticks: 24; cold
+  audits (vault-slots, container-env, stale-checkouts?, log-shipper) stay 168. Rationale: standing-card comms showed
+  these drifts are daily.
+
+
+  Also: catalog() suppression or cross-reference so audit-finding-* items don''t double-report drift already tracked
+  by open ansible-*-alert standing cards (they carry superseded-by comms as of 2026-01-01; retire those cards after
+  first clean audit cycle — same path as chaba-audit.timer).
+
+
+  Done when: a seeded drift on a --limit-scoped test host produces audit-finding -> would-assess -> --check -> gated
+  apply -> next-tick verify-clean, all visible in iterations.jsonl; and a non-converge-able finding auto-files exactly
+  one fix card (deduped on re-run). Tests in tests/board/test_dispatch_iteration.py.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - scripts/board/dispatch_iteration.py
+  - tests/board/test_dispatch_iteration.py
+  status: queued
+  queued_at: 1798785874
+  lane: codemod
+  lane_source: kw
+ansible: 'na: uncategorized — triage on first touch'
+comms:
+- at: 2027-01-01 13:44
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2027-01-01 13:44
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 13:44
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 13:44
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 13:44
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''iteration-sublime-scheduler'' (backlog/queued shares cadence, iteration,
+    line, production, scheduler, sub)'
+- at: 2027-01-01 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''spec-refs-sweep'' (review/idle shares carry, judgment, needing,
+    split, stay, weekly)'
+- at: 2027-01-01 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares iteration, produce,
+    reuse, stage)'
+- at: 2027-01-01 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-commit-clean-tick-early-exit-skip-ba79d9'' (backlog/queued
+    shares 1849, clean, tick)'
+- at: 2027-01-01 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares container, unreachable)'
+- at: 2027-01-01 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-golden-miss-watch'' (backlog/idle shares signature, standing)'
+- at: 2027-01-01 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-set-fcf-scorer-consumer'' (backlog/queued shares field, retire)'
+- at: 2027-01-01 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-pipeline-ansible-detect-fix-sub-li-2d1fd4'' (doing/idle shares
+    3866, iteration, line, sub)'
+ref: AUD-3948
