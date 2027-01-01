@@ -1,7 +1,7 @@
 id: ops-paid-frontier-dedicated-key
 title: paid_frontier spends from shared ada-sec1286 litellm key — starves fleet lanes
-column: backlog
-updated: 2027-01-01 13:19
+column: done
+updated: 2027-01-01 13:23
 priority: high
 tags:
 - litellm
@@ -17,6 +17,7 @@ spec: 'OPS-2555 paid lane routes litellm calls through the shared ADA key alias.
   alias precedence. Done: paid_frontier bills a dedicated key; free lanes unaffected by paid spend.'
 action:
   type: manual
+  status: done
 ref: SEC-0081
 comms:
 - at: 2026-12-18 14:14
@@ -52,5 +53,17 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/secrets-converge.yml limit=idc02,idc03,tony-dell,con01,tony-omen,mn01 apply=True
     check=False rc=0 dur=30s git=d0dbc300262 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2027-01-01 13:23
+  from: devin
+  text: '[antigravity] Dedicated `paid-frontier` LiteLLM virtual key provisioned, vaulted, converged, wired, and
+    verified (PR #689 `c4469eb01275`, 5/5 CI green; zero secret values printed):
+
+    - Key alias: `paid-frontier` (`$25 / 30d`, unrestricted models, `sha256_12=e151946d846b`, `last4=1LvQ`).
+
+    - Deployed `~/.config/secrets/litellm-paid.env` (`0600`) across all 6 runner hosts (`idc02`, `idc03`, `tony-dell`,
+    `con01`, `tony-omen`, `mn01`) via scoped `secrets-converge.yml -e secrets_apply=true -e ''{"secrets_'
+- at: 2027-01-01 13:23
+  from: devin
+  text: closed by devin
 spec_verified: '2026-12-29'
 ansible: 'na: secret/key provisioning + config update; follow secrets/SSOT process'
