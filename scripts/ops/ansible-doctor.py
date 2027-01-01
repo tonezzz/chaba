@@ -122,10 +122,17 @@ def main() -> int:
           apb or "not on PATH")
 
     if deep:
+        # timeout -k wraps so expiry kills ansible's whole process group —
+        # plain subprocess timeout only kills the direct child and forked
+        # workers orphan into zombies.
+        cmd = ["ansible", "mn01", "-i", "inventory/hosts.yml",
+               "-m", "command", "-a", "whoami", "-b"]
+        tbin = shutil.which("timeout")
+        if tbin:
+            cmd = [tbin, "-k", "30", "90", *cmd]
         proc = subprocess.run(
-            ["ansible", "mn01", "-i", "inventory/hosts.yml",
-             "-m", "command", "-a", "whoami", "-b"],
-            cwd=str(adir), capture_output=True, text=True, timeout=90)
+            cmd, cwd=str(adir), capture_output=True, text=True,
+            timeout=180 if tbin else 90)
         out = proc.stdout + proc.stderr
         if "root" in out and proc.returncode == 0:
             check("become smoke (mn01)", "PASS", "ansible -b -> root")

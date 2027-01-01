@@ -663,6 +663,24 @@ ANSIBLE_PLAYBOOK = (os.environ.get("ANSIBLE_PLAYBOOK")
                     or "/usr/bin/ansible-playbook")
 
 
+def _bounded(cmd: list, secs: int) -> tuple[list, int]:
+    """Wrap cmd in `timeout -k` so expiry kills the whole process group.
+
+    subprocess.run(timeout=...) only signals the direct child — ansible's
+    forked workers survive as orphans stuck writing results to dead pipes
+    (zombie ansible-playbook processes, card
+    zombie-ansible-playbook-processes-on-ton-2ce972). timeout(1) puts the
+    command in its own process group and signals the group, reaching
+    grandchildren. Returns (argv, subprocess-timeout-backstop); the
+    backstop only fires if timeout(1) itself wedges. Without a timeout
+    binary (non-Linux) fall back to the unwrapped command + plain timeout.
+    """
+    t = shutil.which("timeout")
+    if not t:
+        return list(cmd), secs
+    return [t, "-k", "30", str(secs), *cmd], secs + 90
+
+
 def fix_command(playbook: str, host: str, var: str) -> str:
     """Canonical apply command — via scripts/ansible-run.sh (OPS-1676)."""
     extra = "".join(f" -e {kv}" for kv in
@@ -734,14 +752,18 @@ def run_check(playbook: str, host: str, var: str) -> dict:
     cmd = [ANSIBLE_PLAYBOOK, "-i", "inventory/hosts.yml", playbook,
            "--limit", host, "-e", f"{var}=true",
            *_extra_e_args(playbook), "--check", "--diff"]
+    cargv, stimeout = _bounded(cmd, 420)
     try:
         proc = subprocess.run(
-            cmd, cwd=str(ANSIBLE_DIR), capture_output=True, text=True,
-            timeout=420)
+            cargv, cwd=str(ANSIBLE_DIR), capture_output=True, text=True,
+            timeout=stimeout)
     except FileNotFoundError:
         return {"playbook": pb_name, "host": host, "status": "error",
                 "detail": f"{ANSIBLE_PLAYBOOK} not found"}
     except subprocess.TimeoutExpired:
+        return {"playbook": pb_name, "host": host, "status": "error",
+                "detail": f"{ANSIBLE_PLAYBOOK} timed out (>420s)"}
+    if proc.returncode == 124:
         return {"playbook": pb_name, "host": host, "status": "error",
                 "detail": f"{ANSIBLE_PLAYBOOK} timed out (>420s)"}
 
@@ -991,13 +1013,16 @@ def run_apply(playbook: str, host: str, var: str) -> dict:
     cmd = [ANSIBLE_PLAYBOOK, "-i", "inventory/hosts.yml", playbook,
            "--limit", host, "-e", f"{var}=true",
            *_extra_e_args(playbook)]
+    cargv, stimeout = _bounded(cmd, APPLY_TIMEOUT)
     try:
         proc = subprocess.run(
-            cmd, cwd=str(ANSIBLE_DIR), capture_output=True, text=True,
-            timeout=APPLY_TIMEOUT)
+            cargv, cwd=str(ANSIBLE_DIR), capture_output=True, text=True,
+            timeout=stimeout)
     except FileNotFoundError:
         return {"rc": -1, "out": f"{ANSIBLE_PLAYBOOK} not found"}
     except subprocess.TimeoutExpired:
+        return {"rc": -1, "out": f"{ANSIBLE_PLAYBOOK} timed out"}
+    if proc.returncode == 124:
         return {"rc": -1, "out": f"{ANSIBLE_PLAYBOOK} timed out"}
     return {"rc": proc.returncode,
             "out": (proc.stdout + proc.stderr)[-4000:]}

@@ -66,6 +66,7 @@ import argparse
 import concurrent.futures
 import json
 import os
+import shutil
 import socket
 import subprocess
 import sys
@@ -604,13 +605,27 @@ def _remediate_hosts(host_states: dict[str, str], opened_hosts: set[str] | None 
             cmd += ["--check", "--diff"]
         rec = {"host": host, "state": state, "action": action, "cmd": " ".join(cmd)}
         try:
-            r = subprocess.run(cmd, capture_output=True, text=True,
-                               timeout=DISK_TREND_REMEDIATE_TIMEOUT,
+            # timeout -k wraps so expiry kills ansible's whole process
+            # group — plain subprocess timeout only kills the direct
+            # child and forked workers orphan into zombies.
+            tbin = shutil.which("timeout")
+            cargv = ([tbin, "-k", "30",
+                      str(DISK_TREND_REMEDIATE_TIMEOUT), *cmd]
+                     if tbin else cmd)
+            stimeout = (DISK_TREND_REMEDIATE_TIMEOUT + 90 if tbin
+                        else DISK_TREND_REMEDIATE_TIMEOUT)
+            r = subprocess.run(cargv, capture_output=True, text=True,
+                               timeout=stimeout,
                                cwd=str(REPO / "ansible"))
             rec["rc"] = r.returncode
-            tail = (r.stdout or "").strip().splitlines()[-6:]
-            rec["tail"] = " | ".join(tail)[-800:]
-            rec["ok"] = r.returncode == 0
+            if r.returncode == 124:
+                rec["ok"] = False
+                rec["error"] = (f"ansible-playbook timed out "
+                                f"(>{DISK_TREND_REMEDIATE_TIMEOUT}s)")
+            else:
+                tail = (r.stdout or "").strip().splitlines()[-6:]
+                rec["tail"] = " | ".join(tail)[-800:]
+                rec["ok"] = r.returncode == 0
         except Exception as e:
             rec["rc"] = -1
             rec["ok"] = False

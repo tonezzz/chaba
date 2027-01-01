@@ -24,6 +24,13 @@
 # scripts/ops/ansible-ledger.py; gated applies (apply var + card_id) also
 # post a board-api comment to that card. Disable with ANSIBLE_LEDGER=off.
 #
+# ANSIBLE_RUN_TIMEOUT=<seconds> bounds the ansible run via timeout -k
+# (TERM at N, KILL at N+30) — timeout(1) signals the whole process group,
+# so ansible's forked workers die with it instead of orphaning. Opt-in
+# for interactive/ad-hoc use; programmatic callers should impose their
+# own group-kill timeout and NOT set this — a nested timeout() group
+# escapes an outer group kill.
+#
 # Scheduled jobs are exempt by design: tony-dell's system ansible
 # (/usr/bin/ansible-playbook, core 2.20) is the canonical controller for
 # them — config-drift-audit.py already runs playbooks with cwd=ansible/.
@@ -71,7 +78,15 @@ cd "$ANSIBLE_DIR"
 # Ledger failure must never fail the ansible run it records.
 start_s="$(date +%s)"
 rc=0
-"$BIN" "$@" || rc=$?
+if [[ -n "${ANSIBLE_RUN_TIMEOUT:-}" ]]; then
+  [[ "$ANSIBLE_RUN_TIMEOUT" =~ ^[0-9]+$ ]] || {
+    echo "ansible-run: ANSIBLE_RUN_TIMEOUT must be a positive integer" >&2
+    exit 2
+  }
+  timeout -k 30 "$ANSIBLE_RUN_TIMEOUT" "$BIN" "$@" || rc=$?
+else
+  "$BIN" "$@" || rc=$?
+fi
 dur_s=$(( $(date +%s) - start_s ))
 python3 "$REPO/scripts/ops/ansible-ledger.py" record \
   --bin "$BIN" --rc "$rc" --dur "$dur_s" --cwd "$ANSIBLE_DIR" -- "$@" \
