@@ -1,7 +1,7 @@
 id: oc-feed-stage-machine
 title: Summarize opencode lane stage machine and evidence gates
-column: doing
-updated: 2027-01-01 13:53
+column: backlog
+updated: 2027-01-01 13:55
 priority: medium
 tags:
 - opencode-lane
@@ -21,7 +21,7 @@ action:
   touched_paths:
   - docs/kb/opencode-lane-program.md
   - scripts/board/dispatch_repos.py
-  status: running
+  status: failed
   queued_at: 1798786229
   executor: opencode
   task_class: report
@@ -63,12 +63,12 @@ action:
       stale_s: 300
     timeout_s: 420
   attempts: 2
-  result: 'exit=1 , status=1/FAILURE | devin-task-oc-feed-stage-machine-1798786034.service: Failed with result ''exit-code''.
-    | devin-task-oc-feed-stage-machine-1798786034.service: Consumed 46.988s CPU time over 3min 3.816s wall clock
-    time, 506.7M memory peak.'
-  last_failure: 'exit=1 , status=1/FAILURE | devin-task-oc-feed-stage-machine-1798786034.service: Failed with result
-    ''exit-code''. | devin-task-oc-feed-stage-machine-1798786034.service: Consumed 46.988s CPU time over 3min 3.816s
-    wall clock time, 506.7M memory peak.'
+  result: 'exit=1 tus=1/FAILURE | devin-task-oc-feed-stage-machine-1798786284.service: Failed with result ''exit-code''.
+    | devin-task-oc-feed-stage-machine-1798786284.service: Consumed 1min 5.185s CPU time over 3min 29.130s wall
+    clock time, 378.5M memory peak.'
+  last_failure: 'exit=1 tus=1/FAILURE | devin-task-oc-feed-stage-machine-1798786284.service: Failed with result
+    ''exit-code''. | devin-task-oc-feed-stage-machine-1798786284.service: Consumed 1min 5.185s CPU time over 3min
+    29.130s wall clock time, 378.5M memory peak.'
   runner: tony-macbook
   task_id: oc-feed-stage-machine-1798786284
 comms:
@@ -176,7 +176,10 @@ comms:
   text: 'mn01 defers: installed runner-agent drifted from canonical origin/master (/home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py)
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means the snapshot is genuinely
     behind master or pinned to an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2027-01-01 13:55
+  from: tony-macbook
+  text: 'finished (failed): exit=1 tus=1/FAILURE | devin-task-oc-feed-stage-machine-1798786284.service: Failed with
+    result ''exit-code''. | devin-task — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
 ref: OPS-3952
 claim:
   since: 2027-01-01 13:51
-  session: oc-feed-stage-machine-1798786284
