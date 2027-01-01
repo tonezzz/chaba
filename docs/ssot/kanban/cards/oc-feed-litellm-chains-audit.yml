@@ -1,7 +1,7 @@
 id: oc-feed-litellm-chains-audit
 title: Audit LiteLLM fallback chains for retired or duplicate aliases
-column: doing
-updated: 2027-01-01 20:35
+column: review
+updated: 2027-01-01 20:36
 priority: medium
 tags:
 - opencode-lane
@@ -59,7 +59,7 @@ action:
   touched_paths:
   - host:idc02
   - stacks/idc02/litellm/config.yaml
-  status: running
+  status: done
   queued_at: 1798810526
   attempts: 2
   last_failure: 'exit=1 URE | devin-task-oc-feed-litellm-chains-audit-1798810412.service: Failed with result ''exit-code''.
@@ -68,11 +68,12 @@ action:
   sweep:
     stale_running: 2027-01-01 19:32
     verify_hold: 2027-01-01 19:33
-  result: 'exit=1 URE | devin-task-oc-feed-litellm-chains-audit-1798810412.service: Failed with result ''exit-code''.
-    | devin-task-oc-feed-litellm-chains-audit-1798810412.service: Consumed 36.527s CPU time over 1min 19.095s wall
-    clock time, 442.6M memory peak.'
+  result: 'exit=0 Started devin-task-oc-feed-litellm-chains-audit-1798810534.service - runner oc-feed-litellm-chains-audit
+    staged read-only profile. | devin-task-oc-feed-litellm-chains-audit-1798810534.service: Consumed 16.659s CPU
+    time.'
   runner: idc02
   task_id: oc-feed-litellm-chains-audit-1798810534
+  verified: true
 ansible: 'na: uncategorized — triage on first touch'
 ref: AUD-3971
 comms:
@@ -256,6 +257,22 @@ comms:
   from: chaba
   text: started devin-task-oc-feed-litellm-chains-audit-1798810534 on idc02 (dispatch executor=opencode profile=ssot-research
     model=litellm/gemini-3.5-flash-lite)
+- at: 2027-01-01 20:36
+  from: idc02
+  text: 'finished (ok): exit=0 Started devin-task-oc-feed-litellm-chains-audit-1798810534.service - runner oc-feed-litellm-chains-audit
+    staged r'
+- at: 2027-01-01 20:36
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/oc-feed-litellm-chains-audit-1798810534/artifact.out
+    sha256=bd4ce0f3ce9a7dfe9a3966542672f4290d62e0551fe5d2a7ccf12cadb5ec3fa9; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2027-01-01 20:36
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/oc-feed-litellm-chains-audit-1798810534/artifact.out
+    sha256=bd4ce0f3ce9a7dfe9a3966542672f4290d62e0551fe5d2a7ccf12cadb5ec3fa9; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-oc-feed-litellm-chains-audit-1798810534'',
+    ''commit'', ''-q'', ''-m'', ''artifact: oc-feed-litellm-chains-audit verified opencode profile-run output'',
+    ''--'', ''evals/opencode-lane/o'
 claim:
   since: 2027-01-01 20:35
-  session: oc-feed-litellm-chains-audit-1798810534
+review_kind: verify
