@@ -717,11 +717,14 @@ class DryRunActuation(unittest.TestCase):
                 args=[], returncode=0,
                 stdout="idc03 : ok=7 changed=1 failed=0\n", stderr="")
         with tempfile.TemporaryDirectory() as td:
-            rec = di.run_once("http://test", self._repo(td), fetch=fetch,
-                              state_dir=Path(td) / "state",
-                              dry_run=True, apply=True,
-                              dry_runner=self._runner(changed=2),
-                              apply_runner=apply_runner)
+            with unittest.mock.patch.dict(
+                    "os.environ",
+                    {di.APPLY_RUNNER_TOOLS_ENV: "1"}):
+                rec = di.run_once("http://test", self._repo(td), fetch=fetch,
+                                  state_dir=Path(td) / "state",
+                                  dry_run=True, apply=True,
+                                  dry_runner=self._runner(changed=2),
+                                  apply_runner=apply_runner)
         r = rec["actuation"]["results"][0]
         self.assertEqual(rec["actuation"]["mode"], "dry-run+apply")
         self.assertTrue(applies)
@@ -736,12 +739,14 @@ class DryRunActuation(unittest.TestCase):
                      action={"status": "idle"})
         fetch = FakeFetch(self._routes(drift))
         with tempfile.TemporaryDirectory() as td:
-            rec = di.run_once("http://test", self._repo(td), fetch=fetch,
-                              state_dir=Path(td) / "state",
-                              dry_run=True, apply=True,
-                              dry_runner=self._runner(changed=0),
-                              apply_runner=lambda: self.fail(
-                                  "apply must not run on clean check"))
+            with unittest.mock.patch.dict(
+                    "os.environ", {di.APPLY_RUNNER_TOOLS_ENV: "1"}):
+                rec = di.run_once("http://test", self._repo(td), fetch=fetch,
+                                  state_dir=Path(td) / "state",
+                                  dry_run=True, apply=True,
+                                  dry_runner=self._runner(changed=0),
+                                  apply_runner=lambda: self.fail(
+                                      "apply must not run on clean check"))
         r = rec["actuation"]["results"][0]
         self.assertNotIn("applied", r)
 
@@ -752,12 +757,15 @@ class DryRunActuation(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td:
             repo = self._repo(td)
             (repo / "ansible/playbooks/log-shipper.yml").write_text("x")
-            rec = di.run_once("http://test", repo, fetch=fetch,
-                              state_dir=Path(td) / "state",
-                              dry_run=True, apply=True,
-                              dry_runner=self._runner(changed=5),
-                              apply_runner=lambda: self.fail(
-                                  "apply must not fire for non-runner-auto"))
+            with unittest.mock.patch.dict(
+                    "os.environ", {di.APPLY_RUNNER_TOOLS_ENV: "1"}):
+                rec = di.run_once("http://test", repo, fetch=fetch,
+                                  state_dir=Path(td) / "state",
+                                  dry_run=True, apply=True,
+                                  dry_runner=self._runner(changed=5),
+                                  apply_runner=lambda: self.fail(
+                                      "apply must not fire for "
+                                      "non-runner-auto"))
         r = rec["actuation"]["results"][0]
         self.assertNotIn("applied", r)
 
@@ -783,6 +791,60 @@ class DryRunActuation(unittest.TestCase):
                                   apply_runner=apply_runner)
         self.assertTrue(applies)
         self.assertEqual(rec["actuation"]["mode"], "dry-run+apply")
+
+    def _repo_with_policy(self, td, policy_yaml):
+        repo = self._repo(td)
+        ssot = (repo / "docs" / "ssot" / "infrastructure"
+                / "ssot.production-lines.yml")
+        ssot.parent.mkdir(parents=True, exist_ok=True)
+        ssot.write_text(policy_yaml)
+        return repo
+
+    def test_ssot_policy_table_drives_mapping(self):
+        # a card class only the SSOT table knows about still gets its
+        # declared playbook checked — no code change needed.
+        drift = card("config-drift-custom-foo", column="review",
+                     action={"status": "idle"})
+        fetch = FakeFetch(self._routes(drift))
+        policy = """
+lines:
+  infra-actuation:
+    ansible_actuation:
+      my-fix-playbook:
+        playbook: ansible/playbooks/deploy-runner-tools.yml
+        mode: check
+        card_classes: ['^config-drift-custom-']
+"""
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo_with_policy(td, policy)
+            rec = di.run_once("http://test", repo, fetch=fetch,
+                              state_dir=Path(td) / "state",
+                              dry_run=True, dry_runner=self._runner())
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        self.assertEqual(
+            plan["config-drift-custom-foo"]["would_apply"]["playbook"],
+            "ansible/playbooks/deploy-runner-tools.yml")
+
+    def test_every_ticks_canary_runs_without_card(self):
+        # converge playbooks double as drift canaries: iteration 0 of
+        # the ledger fires the scheduled --check even with no finding.
+        fetch = FakeFetch(self._routes())
+        policy = """
+lines:
+  infra-actuation:
+    ansible_actuation:
+      jobs-canary:
+        playbook: ansible/playbooks/deploy-runner-tools.yml
+        mode: check
+        every_ticks: 1
+"""
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo_with_policy(td, policy)
+            rec = di.run_once("http://test", repo, fetch=fetch,
+                              state_dir=Path(td) / "state",
+                              dry_run=True, dry_runner=self._runner())
+        ids = [r["id"] for r in rec["actuation"]["results"]]
+        self.assertIn("canary:jobs-canary", ids)
 
     def test_env_flag_enables_dry_run(self):
         drift = card("runner-auto-idc02", column="review",

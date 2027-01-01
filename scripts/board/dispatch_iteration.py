@@ -161,6 +161,8 @@ def _dryrun_limit(cid: str) -> str | None:
 # drift-card id prefix -> repo-relative playbook for --check --diff.
 # Only playbooks that exist are used; unmapped prefixes record
 # skipped=no-playbook-mapped (honest coverage, not silent drops).
+# Superseded by the SSOT ansible_actuation policy table (OPS-3925) —
+# kept as the built-in fallback for hosts/checkouts without the table.
 DRIFT_DRYRUN_PLAYBOOKS = [
     ("runner-auto-", "ansible/playbooks/deploy-runner-tools.yml"),
     ("runner-tool-drift", "ansible/playbooks/deploy-runner-tools.yml"),
@@ -173,8 +175,67 @@ DRIFT_DRYRUN_PLAYBOOKS = [
 ]
 _RECAP_CHANGED = re.compile(r"changed=(\d+)")
 
+_POLICY_CACHE: dict = {}
 
-def _dryrun_playbook_for(cid: str) -> str | None:
+
+def _default_actuation_policy() -> dict:
+    """Built-in fallback mirroring the SSOT table: the check rows from
+    DRIFT_DRYRUN_PLAYBOOKS (mode=check) + the single apply row."""
+    pol = {}
+    for prefix, rel in DRIFT_DRYRUN_PLAYBOOKS:
+        key = Path(rel).stem
+        row = pol.setdefault(key, {"playbook": rel, "mode": "check",
+                                   "card_classes": []})
+        row["card_classes"].append("^" + re.escape(prefix))
+    pol["deploy-runner-tools"].update({
+        "mode": "apply", "host_scope": "card-id", "max_changes": 50,
+        "apply_env": APPLY_RUNNER_TOOLS_ENV})
+    return pol
+
+
+def _actuation_policy(repo: Path) -> dict:
+    """Playbook-key -> policy row from
+    ssot.production-lines.yml lines.infra-actuation.ansible_actuation.
+    The SSOT table wins; built-in defaults keep older checkouts honest
+    (same playbooks, same apply gate)."""
+    key = str(repo)
+    if key in _POLICY_CACHE:
+        return _POLICY_CACHE[key]
+    policy = None
+    ssot = (repo / "docs" / "ssot" / "infrastructure"
+            / "ssot.production-lines.yml")
+    try:
+        import yaml  # lazy — runner hosts may lack it
+        data = yaml.safe_load(ssot.read_text())
+        tbl = (((data or {}).get("lines") or {}).get("infra-actuation")
+               or {}).get("ansible_actuation")
+        if isinstance(tbl, dict) and tbl:
+            policy = {str(k): dict(v) for k, v in tbl.items()
+                      if isinstance(v, dict) and v.get("playbook")}
+    except Exception:
+        policy = None
+    if not policy:
+        policy = _default_actuation_policy()
+    _POLICY_CACHE[key] = policy
+    return policy
+
+
+def _policy_for_card(cid: str, policy: dict) -> tuple[str, dict] | None:
+    """First policy row whose card_classes regex matches the card id."""
+    for key, row in policy.items():
+        for pat in row.get("card_classes") or []:
+            try:
+                if re.search(str(pat), cid or ""):
+                    return key, row
+            except re.error:
+                continue
+    return None
+
+
+def _dryrun_playbook_for(cid: str, policy: dict | None = None) -> str | None:
+    if policy is not None:
+        hit = _policy_for_card(cid, policy)
+        return hit[1]["playbook"] if hit else None
     for prefix, rel in DRIFT_DRYRUN_PLAYBOOKS:
         if (cid or "").startswith(prefix):
             return rel
@@ -234,9 +295,33 @@ def run_playbook_check(repo: Path, playbook_rel: str,
 APPLY_RUNNER_TOOLS_ENV = "DISPATCH_ITERATION_APPLY_RUNNER_TOOLS"
 
 
-def _is_applyable(cid: str, playbook_rel: str) -> bool:
-    return (cid or "").startswith("runner-auto-") and \
-        playbook_rel.endswith("deploy-runner-tools.yml")
+def _is_applyable(cid: str, playbook_rel: str,
+                  policy: dict | None = None,
+                  repo: Path | None = None) -> bool:
+    """Stage-2 apply gate, generalized (OPS-3925): the card's policy
+    row must be mode=apply, its apply_env flag set, and the check's
+    changed count within max_changes. deploy-runner-tools stays the
+    only armed row."""
+    hit = _policy_for_card(cid, policy or {})
+    if not hit:
+        return False
+    _key, row = hit
+    if row.get("mode") != "apply":
+        return False
+    env = str(row.get("apply_env") or "")
+    if env and os.environ.get(env) != "1":
+        return False
+    return str(row.get("playbook") or "") == playbook_rel
+
+
+def _apply_max_changes(cid: str, policy: dict) -> int:
+    hit = _policy_for_card(cid, policy)
+    if hit:
+        try:
+            return int(hit[1].get("max_changes") or 0)
+        except (TypeError, ValueError):
+            return 0
+    return 0
 
 
 def run_playbook_apply(repo: Path, playbook_rel: str,
@@ -282,19 +367,24 @@ def run_playbook_apply(repo: Path, playbook_rel: str,
 
 def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
                       apply: bool = False, runner=None,
-                      apply_runner=None) -> list | None:
+                      apply_runner=None,
+                      iteration: int = 0) -> list | None:
     """Annotate would-assess-drift plan items with would_apply results.
-    When apply=True, runner-auto-* items whose check showed changed>0
-    get one real deploy-runner-tools apply (Stage-2 gate). Returns the
-    results list for the record, or None when disabled."""
+    Policy-table driven (OPS-3925): each finding's card_classes match
+    picks the check playbook; mode=apply rows whose check shows
+    0 < changed <= max_changes get one real apply (card_id ledger).
+    Rows with every_ticks also run scheduled canary checks. Returns
+    the results list for the record, or None when disabled."""
     if not dry_run:
         return None
+    policy = _actuation_policy(repo)
     results = []
     for p in plan:
         if p.get("verdict") != "would-assess-drift":
             continue
         cid = p.get("id") or ""
-        rel = _dryrun_playbook_for(cid)
+        hit = _policy_for_card(cid, policy)
+        rel = hit[1]["playbook"] if hit else _dryrun_playbook_for(cid)
         if rel is None:
             p["would_apply"] = {"skipped": "no check-mode playbook mapped"}
             continue
@@ -306,14 +396,34 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
         res["id"] = cid
         p["would_apply"] = res
         results.append(res)
-        # Stage-2 gate: check proved drift (rc=0, changed>0) on the one
-        # applyable class -> real apply, same host scope, card_id ledger.
-        if apply and _is_applyable(cid, rel) \
-                and res.get("rc") == 0 and res.get("changed", 0) > 0:
+        # Stage-2 gate: policy mode=apply + apply_env armed + check
+        # proved bounded drift -> real apply, same host scope.
+        max_chg = _apply_max_changes(cid, policy)
+        if apply and _is_applyable(cid, rel, policy=policy, repo=repo) \
+                and res.get("rc") == 0 and max_chg > 0 \
+                and 0 < res.get("changed", 0) <= max_chg:
             ares = run_playbook_apply(repo, rel, card_id=cid, limit=limit,
                                       runner=apply_runner)
             res["applied"] = ares
             p["applied"] = ares
+    # Scheduled canaries: converge playbooks double as drift detectors —
+    # a --check that reports changed>0 IS the finding, card or not.
+    for key, row in policy.items():
+        every = row.get("every_ticks")
+        try:
+            every = int(every)
+        except (TypeError, ValueError):
+            continue
+        if every <= 0 or iteration % every != 0:
+            continue
+        if len(results) >= DRYRUN_MAX:
+            results.append({"id": f"canary:{key}",
+                            "skipped": f"dry-run cap {DRYRUN_MAX}/tick"})
+            continue
+        res = run_playbook_check(repo, row["playbook"], runner=runner)
+        res["id"] = f"canary:{key}"
+        res["scheduled"] = True
+        results.append(res)
     return results
 
 # Phase-3 resource model: per-line activation slots. devin is live
@@ -1021,12 +1131,15 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
         dry_run = os.environ.get(DRYRUN_ENV) == "1"
     if apply is None:
         apply = os.environ.get(APPLY_RUNNER_TOOLS_ENV) == "1"
+    iteration_no = len(_read_iterations(state_dir)) + 1 \
+        if write_ledger else 0
     actuation = _actuation_dryrun(decision["plan"], repo, dry_run,
                                   apply=apply, runner=dry_runner,
-                                  apply_runner=apply_runner)
+                                  apply_runner=apply_runner,
+                                  iteration=iteration_no)
 
     record = {
-        "iteration": len(_read_iterations(state_dir)) + 1 if write_ledger else 0,
+        "iteration": iteration_no,
         "at": now_iso(),
         "api": api,
         "duration_s": round(time.time() - started, 2),

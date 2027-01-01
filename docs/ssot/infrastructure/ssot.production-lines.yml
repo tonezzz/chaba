@@ -112,6 +112,44 @@ lines:
           (read-only assess) unattended; steps 2-3 stay human-gated
           until the ansible ledger shows clean verify cycles. Never
           auto-apply — converge always carries card_id + --check diff.
+    ansible_actuation:
+      # Per-playbook policy table (OPS-3925, card
+      # iteration-ansible-actuation-policy-table-b877b6). The iteration
+      # actuation pass reads this: every mapped playbook gets
+      # --check --diff per tick (would_apply evidence accrues per
+      # playbook); only mode:apply rows mutate, gated on the apply_env
+      # flag + changed bounds + next-tick changed=0 verify. Rows with
+      # every_ticks run --check on cadence even with no finding card —
+      # converge playbooks double as drift canaries. Adding a sub-line
+      # = one row here + evidence, not code.
+      deploy-runner-tools:
+        playbook: ansible/playbooks/deploy-runner-tools.yml
+        mode: apply
+        card_classes: ['^runner-auto-', '^runner-tool-drift',
+                       '^ansible-runner-tools-drift']
+        host_scope: card-id        # runner-auto-<host> -> --limit <host>
+        max_changes: 50
+        apply_env: DISPATCH_ITERATION_APPLY_RUNNER_TOOLS
+      jobs-units-converge:
+        playbook: ansible/playbooks/jobs-units-converge.yml
+        mode: check
+        every_ticks: 24            # ~daily canary (dryrun ledger is hourly) — units drift signal
+      caddy-converge:
+        playbook: ansible/playbooks/caddy-converge.yml
+        mode: check
+        every_ticks: 24
+      cloudflare-dns-converge:
+        playbook: ansible/playbooks/cloudflare-dns-converge.yml
+        mode: check
+        every_ticks: 24
+      container-quadlet-converge:
+        playbook: ansible/playbooks/container-quadlet-converge.yml
+        mode: check
+        every_ticks: 24
+      backup-heartbeat-converge:
+        playbook: ansible/playbooks/backup-heartbeat-converge.yml
+        mode: check
+        every_ticks: 24
     resources:
       controller: "tony-dell is canonical ansible controller (system ansible-core + vaulted become + ssh); idc03 has no ansible"
       runner: "scripts/ansible-run.sh — CHECK default read-only, APPLY gated by -e apply + card_id (ansible ledger)"
