@@ -5875,7 +5875,7 @@ jobs:
   host: idc03
   dispatch: systemd
   emit_run: true
-  every: 15min
+  every: 5min
   timeout: 5m
   exec: /usr/bin/python3 /home/tony/CascadeProjects/chaba-tony-dell/scripts/board/dispatch_iteration.py --once --repo /home/tony/CascadeProjects/chaba-tony-dell --trigger timer
   note: >-
@@ -5887,8 +5887,12 @@ jobs:
     ~/.local/state/dispatch-iteration/iterations.jsonl. --activate is
     refused (phase-6 gate); this timer only measures what the loop
     WOULD do so graduated autonomy is earned on data, not vibes.
-    Runs the SERVED checkout like auto-dispatch; same 15min cadence so
-    plan-vs-actual diffs line up tick-for-tick.
+    Runs the SERVED checkout like auto-dispatch; same cadence family
+    as the dry-run tick so plan-vs-actual diffs line up tick-for-tick.
+    Cadence raised 15min->5min 2026-01-01: GET-only collect is cheap
+    (~7 board-api reads + 1 gh call) and streak signals
+    (PIPELINE_STALL_TICKS) fire 3x faster; lanes are unaffected —
+    proposals never claim.
 - id: chaba-archive-digest
   name: Weekly kanban archive digest -> Education lesson
   host: idc03
@@ -13023,7 +13027,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   host: tony_dell
   dispatch: systemd
   emit_run: true
-  every: 1h
+  every: 30min
   timeout: 30m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/board/dispatch_iteration.py --once --dry-run --repo %h/CascadeProjects/chaba --trigger timer
   env:
@@ -13050,7 +13054,10 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     deploy-runner-tools apply --limit <host> -e card_id=<card>; the
     check is the gate and next tick's check must show changed=0.
     Only that one playbook+class can ever mutate — everything else
-    stays dry-run.
+    stays dry-run. Cadence 1h->30min 2026-01-01 (Tony-approved):
+    halves detect->apply latency; worst-case 3x10min checks still
+    fits the 30m timeout and systemd skips overlap. Lanes unaffected
+    — actuation proposes/applies infra drift only, never dispatches.
 - id: iteration-retro
   name: Dispatch-iteration Phase-4 retro — plan-vs-actual metrics (OPS-3866)
   host: idc03
