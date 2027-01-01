@@ -1,7 +1,7 @@
 id: oc-feed-jobs-ssot-audit
 title: Audit ssot.jobs declarations vs repo unit files
-column: doing
-updated: 2027-01-01 13:53
+column: review
+updated: 2027-01-01 13:54
 priority: medium
 tags:
 - opencode-lane
@@ -20,7 +20,7 @@ action:
   lane: free_lane
   touched_paths:
   - docs/ssot/infrastructure/ssot.jobs.yml
-  status: running
+  status: done
   queued_at: 1798786190
   executor: opencode
   task_class: report
@@ -62,14 +62,15 @@ action:
       stale_s: 300
     timeout_s: 420
   attempts: 2
-  result: 'exit=1 atus=1/FAILURE | devin-task-oc-feed-jobs-ssot-audit-1798786033.service: Failed with result ''exit-code''.
-    | devin-task-oc-feed-jobs-ssot-audit-1798786033.service: Consumed 54.758s CPU time over 2min 9.596s wall clock
-    time, 729.8M memory peak.'
+  result: 'exit=0 MODULE='''' XMODIFIERS=''@im=ibus'' |   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP=''ubuntu:GNOME''
+    | devin-task-oc-feed-jobs-ssot-audit-1798786211.service: Consumed 25.093s CPU time over 3min 4.175s wall clock
+    time, 473.8M memory peak.'
   last_failure: 'exit=1 atus=1/FAILURE | devin-task-oc-feed-jobs-ssot-audit-1798786033.service: Failed with result
     ''exit-code''. | devin-task-oc-feed-jobs-ssot-audit-1798786033.service: Consumed 54.758s CPU time over 2min
     9.596s wall clock time, 729.8M memory peak.'
   runner: mn01
   task_id: oc-feed-jobs-ssot-audit-1798786211
+  verified: true
 comms:
 - at: 2027-01-01 13:46
   from: chaba
@@ -163,7 +164,23 @@ comms:
   text: 'mn01 defers: installed runner-agent drifted from canonical origin/master (/home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py)
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means the snapshot is genuinely
     behind master or pinned to an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2027-01-01 13:54
+  from: mn01
+  text: 'finished (ok): exit=0 MODULE='''' XMODIFIERS=''@im=ibus'' |   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP=''ubuntu:GNOME''
+    | devin-t'
+- at: 2027-01-01 13:54
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/oc-feed-jobs-ssot-audit-1798786211/artifact.out
+    sha256=d4e04a12d0eeabc0f3cb5bd77f4cc4e98c1a105d6ed18454dae9930549bbd0cf; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2027-01-01 13:54
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/oc-feed-jobs-ssot-audit-1798786211/artifact.out
+    sha256=d4e04a12d0eeabc0f3cb5bd77f4cc4e98c1a105d6ed18454dae9930549bbd0cf; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-oc-feed-jobs-ssot-audit-1798786211'',
+    ''commit'', ''-q'', ''-m'', ''artifact: oc-feed-jobs-ssot-audit verified opencode profile-run output'', ''--'',
+    ''evals/opencode-lane/out/oc-feed-jobs'
 ref: AUD-3951
 claim:
   since: 2027-01-01 13:50
-  session: oc-feed-jobs-ssot-audit-1798786211
+review_kind: verify
