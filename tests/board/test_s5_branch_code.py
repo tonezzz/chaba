@@ -282,7 +282,7 @@ class S5PendingIndependentCloseoutTest(unittest.TestCase):
                 STAGE_ORDER=self.ocp.lane_gate.STAGE_ORDER,
                 load_stage=lambda: {"current_stage": "S5"},
                 qualification_ledger=lambda st: self.records),
-            audit_events=lambda *a: {},
+            audit_events=lambda *a, **k: {},
             _verify=lambda *a: {"verdict": "skipped"})
 
     def finish(self):

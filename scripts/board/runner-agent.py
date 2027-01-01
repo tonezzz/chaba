@@ -2094,7 +2094,7 @@ def finish_profile_dispatch(cid, taskdir, meta, card, ocp):
         records = ocp.lane_gate.qualification_ledger(ocp.lane_gate.load_stage())
         if sum(r == metric for r in records) != 1:
             raise ValueError("profile metric missing or duplicated in the active qualification ledger")
-        audit = ocp.audit_events(rd / "events.jsonl", env, prof)
+        audit = ocp.audit_events(rd / "events.jsonl", env, prof, root=wt)
         # gate on write_violations, not write_attempts: audit_events is
         # path-aware — file-mode artifact profiles (artifact-write, S4)
         # legitimately write the DECLARED artifact path, and only

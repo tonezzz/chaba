@@ -693,7 +693,7 @@ class StagedProfileDispatchTest(unittest.TestCase):
             lane_gate=types.SimpleNamespace(lint_envelope=self.ocp.lane_gate.lint_envelope,
                 STAGE_ORDER=self.ocp.lane_gate.STAGE_ORDER,
                 load_stage=lambda: {}, qualification_ledger=lambda st: self.records),
-            audit_events=lambda *a: {}, _verify=lambda *a: {"verdict": "pass"})
+            audit_events=lambda *a, **k: {}, _verify=lambda *a: {"verdict": "pass"})
 
     def finish(self):
         return self.mod.finish_profile_dispatch("ex-card", self.taskdir, self.meta, self.card, self.fake)
@@ -1385,7 +1385,7 @@ class FinishOpenCodeLaneTest(unittest.TestCase):
                         "mcp": {"allowed": []}}
         return types.SimpleNamespace(
             load_profile=lambda pid: prof,
-            audit_events=lambda *a: {
+            audit_events=lambda *a, **k: {
                 "tokens": {"input": 10, "output": 5, "cache_read": 0,
                            "cache_write": 0},
                 "tool_calls": ["read"], "denials": [],
