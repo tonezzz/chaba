@@ -1,0 +1,84 @@
+---
+title: "mddb-fork: schedule the whole-database stats walk (warmup + vector-load + time window)"
+subtitle: >
+  2027-01-01 dispatch mddb-fork-stats-walk-scheduling. walkStats (the
+  O(all docs+revisions+meta) CRC32 pass, ~6.5min/~300MB/s on the 61GB
+  mddb-cms) was purely demand-driven: the first stats call after every
+  boot started it inside the vector-rebuild/warmup window — a documented
+  wedge co-factor in the 2026-12-21 incident (card
+  ops-mddb-cms-stats-walk-db-growth-20261221) — and TTL-expired walks
+  fired at whatever hour demand arrived.
+icon: database-clock
+card: mddb-fork-stats-walk-scheduling
+date: 2027-01-01
+ref: MEM-2941
+status: patch-ready-not-deployed
+owner: devin
+repo: mddb-fork (github.com/tonezzz/mddb)
+branch: feat/stats-walk-scheduling
+commit: 610733e2
+base: 5bd0ade1 (fork/fix/delete-batch-benchmem3288 tip = deployed
+  localhost/mddb:2.19.16-deletebatch on idc03 mddb-cms :11027)
+patch: docs/ssot/jobs/mddb/2027-01-01-stats-walk-scheduling.patch
+
+summary: |
+  The stats walk now starts only when every gate is open, evaluated in
+  startWalk so demand walks and refreshWalk invalidation walks are both
+  covered:
+
+  - MDDB_STATS_WARMUP_S (default 900): holds walks until server uptime
+    exceeds it AND the tracked vector-index load is done, whichever
+    finishes later. Server.startedAt is stamped in newServer; a zero
+    value (tests, hand-built Servers) holds nothing.
+  - MDDB_STATS_WINDOW=HH:MM-HH:MM in the server's local zone (TZ env):
+    a due walk outside the window is deferred to the next opening;
+    demand outside the window keeps serving the pending/stale snapshot
+    and does not start a walk. Wraps midnight; malformed or zero-length
+    values disable the gate with one WARN.
+  - A held walk arms a timer for the gate's next opening (window open,
+    warmup deadline, or a 30s vector-load recheck) and fires without new
+    demand; loadVectorIndex's finish also calls wakeDeferredWalks so a
+    held walk starts the moment the index is ready. walkCache.reset()
+    (restore/replication) stops deferred timers.
+  - runWalk's nextAfter log field is now the TTL pushed through the
+    still-closed gate (statsNextWalkIn), so the journal reflects the
+    window instead of always printing the bare TTL.
+
+changes: |
+  - services/mddbd/db_stats.go: walkEntry gains deferred/force/compute/
+    timer; statsWarmup/statsWarmupUntil/vectorLoadSettled/
+    statsWalkAllowed/statsWalkNotBefore/statsWalkRetryIn/
+    statsWindowBounds/statsWindowGate/wakeDeferredWalks/fireDeferredWalk/
+    clearWalkDeferral/statsNextWalkIn; startWalk signature takes key+force.
+  - services/mddbd/main.go: Server.startedAt set in newServer.
+  - services/mddbd/vector_load.go: vectorLoadState.isDone().
+  - services/mddbd/vector_handlers.go: loadVectorIndex wakes deferred
+    walks after load.finish().
+  - services/mddbd/config_allowlist.go: MDDB_STATS_WARMUP_S and
+    MDDB_STATS_WINDOW classified cfgPublic.
+  - services/mddbd/db_stats_schedule_test.go (new): warmup suppression +
+    deferred fire, vector-load gating, window gate table (day, wrap,
+    malformed), stale-serving outside window, nextAfter reflection.
+  - docs/config.md, docs/API.md: knob documentation.
+
+tests: |
+  go build ./services/mddbd: OK (golang:1.27.4-alpine container; no host
+  toolchain on con01).
+  go vet ./services/mddbd: clean.
+  go test ./services/mddbd -run 'TestStats': PASS incl. all new schedule
+  tests.
+  go test ./services/mddbd -count=1: ok mddb 470.5s — full package green.
+
+deploy_gate: |
+  Not deployed — deploy is a separate step per the card. Landing needs:
+  image rebuild from feat/stats-walk-scheduling (or merged fork branch)
+  + mddb-cms quadlet bump + a quiet-window restart. Suggested prod env
+  on top of the current MDDB_STATS_TTL=86400:
+    MDDB_STATS_WARMUP_S=900   (default; matches the vector-rebuild window)
+    MDDB_STATS_WINDOW=02:00-05:00   (Asia/Bangkok via existing TZ env —
+      pick the actual lowest-traffic hours for mddb-cms)
+  Verify per the card's done-when: journal shows NO "database
+  statistics computed" during warmup, and the nextAfter field reflects
+  the configured window. Apply with:
+  git -C <mddb-fork checkout> am
+  docs/ssot/jobs/mddb/2027-01-01-stats-walk-scheduling.patch
