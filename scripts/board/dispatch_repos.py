@@ -1305,9 +1305,12 @@ def _lane_envelope_plan(card: dict, lane: str,
     # Work-type gate (classifier-staging-impossible-envelopes): code
     # work the flat mutating regex misses must never get an envelope —
     # the lane cannot write outside evals/opencode-lane/out/ +
-    # reports/ below S5 and branch-code is status:disabled, so the
-    # envelope would be impossible at ANY current stage. The devin
-    # fallback then pins executor=devin with this reason in comms.
+    # reports/ below S5, and branch-code envelopes are never
+    # auto-staged by the classifier even after the 2027-01-01
+    # unattended flip — code-writing dispatch stays a deliberate
+    # human-staged envelope, so code-intent is impossible here at ANY
+    # current stage. The devin fallback then pins executor=devin with
+    # this reason in comms.
     if lane_code_intent(text):
         return None, "code-intent"
     # artifact: declared path wins (must already sit inside the

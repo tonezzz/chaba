@@ -352,11 +352,11 @@ class Admit(unittest.TestCase):
         self.assertTrue(any(r.startswith("unknown_profile")
                             for r in d["reasons"]))
 
-    def test_branch_code_unattended_denied(self):
-        # branch-code enabled 2026-12-29 (OPS-3530 ph.4) but
-        # unattended:false — its unattended envelope must still fail on
-        # profile_not_unattended even at the right stage; only
-        # profile_disabled is gone.
+    def test_branch_code_unattended_admitted_since_flip(self):
+        # branch-code unattended flipped true 2027-01-01 (Tony directive
+        # after the OPS-3865 supervised pilot passed) — a fully-floored
+        # unattended envelope at S5 now admits; the independent_devin
+        # verifier floor means the merge is still never self-approved.
         env = mk_env(task_class="branch_code", stage="S5",
                      profile="branch-code",
                      model="litellm/claude-fable-5.1",
@@ -368,10 +368,9 @@ class Admit(unittest.TestCase):
                       stage_state=stage_state("S5"), inflight=0,
                       env_get=lambda k, d=None:
                       "1" if k == "OPENCODE_LANES" else d)
-        self.assertFalse(d["admit"])
         self.assertNotIn("profile_disabled:branch-code", d["reasons"])
-        self.assertIn("profile_not_unattended:branch-code",
-                      d["reasons"])
+        self.assertNotIn("profile_not_unattended:branch-code",
+                         d["reasons"])
 
     def test_s5_branch_code_needs_strong_model(self):
         self._enabled_profile_dir()

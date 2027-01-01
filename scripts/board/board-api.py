@@ -4849,13 +4849,15 @@ def do_create(body: dict, frm: str) -> dict:
                         .get("kind") or "") not in ("", "none")
                 and envelope.get("unattended") is True
             )
-            # S5 branch-code door (OPS-3855): branch_code is admitted
-            # only as a fully matching SUPERVISED envelope — stage S5,
+            # S5 branch-code door (OPS-3855; unattended flip 2027-01-01
+            # per Tony directive after the OPS-3865 pilot): branch_code
+            # is admitted as a fully matching envelope — stage S5,
             # pool-pinned, branch-code profile, strong-verifier rollback
-            # floor, unattended:false preserved. The runner re-checks
-            # every field against the profile and the host's lane stage
-            # at claim + start; unattended branch_code stays refused
-            # here so it can never queue silently.
+            # floor, independent_devin verifier. Supervised OR unattended
+            # both queue now; either way the merge is held for
+            # independent attestation, never self-merged. The runner
+            # re-checks every field against the profile and the host's
+            # lane stage at claim + start.
             s5_branch = (
                 tc == "branch_code"
                 and profile == "branch-code"
@@ -4867,7 +4869,7 @@ def do_create(body: dict, frm: str) -> dict:
                     in dr.staged_lane_hosts()
                 and str((envelope.get("rollback") or {})
                         .get("kind") or "") in ("worktree-drop", "git-revert")
-                and envelope.get("unattended") is False
+                and isinstance(envelope.get("unattended"), bool)
                 and str((envelope.get("verifier") or {})
                         .get("type") or "") == "independent_devin"
             )
@@ -4881,7 +4883,7 @@ def do_create(body: dict, frm: str) -> dict:
                     "matching lane_envelope, an S3 ops-remote-read "
                     "diagnosis envelope, an S4 artifact-write "
                     "rollback-carrying envelope, or an S5 branch-code "
-                    "supervised (unattended:false) envelope")
+                    "envelope (merge held for independent review)")
         elif tc and ex != "kk_mac_local":
             # A bare task_class (no executor pin) is the auto-route
             # hint (kk-mac-auto-lane-classifier + the claude

@@ -692,14 +692,15 @@ class LintProfiles(unittest.TestCase):
             self.assertEqual(mod.lint_profile(mod.load_profile(pid)),
                              [], pid)
 
-    def test_branch_code_enabled_supervised_only(self):
-        # OPS-3530 ph.4 (2026-12-29): status flipped enabled for
-        # supervised S5 pilots; unattended stays false so every
-        # unattended admission path still denies it, and stages:[S5]
-        # keeps it off all current hosts.
+    def test_branch_code_enabled_unattended_since_flip(self):
+        # OPS-3530 ph.4 (2026-12-29): enabled for supervised S5 pilots
+        # with unattended:false; flipped unattended:true 2027-01-01
+        # (Tony directive after the OPS-3865 pilot passed). The flip
+        # only widens who watchdogs the run — independent_devin +
+        # strong-model + rollback floors below never moved.
         p = mod.load_profile("branch-code")
         self.assertEqual(p["status"], "enabled")
-        self.assertFalse(p["unattended"])
+        self.assertTrue(p["unattended"])
         self.assertEqual(p["model"]["tier"], "strong")
         self.assertEqual(p["verifier"]["type"], "independent_devin")
         self.assertTrue(p["verifier"]["require_tests"])
@@ -729,7 +730,7 @@ class LintProfiles(unittest.TestCase):
             self.assertNotIn(command, bash)
         self.assertEqual(bash["git commit *"], "allow")
         self.assertEqual(p["status"], "enabled")
-        self.assertFalse(p["unattended"])
+        self.assertTrue(p["unattended"])
 
     def test_mcp_overlap_rejected(self):
         p = mod.load_profile("ops-readonly")
@@ -930,13 +931,13 @@ class CheckEnvelope(unittest.TestCase):
         self.assertIn("profile_rollback:file-restore",
                       mod.check_envelope(env, prof))
 
-    def test_branch_code_unattended_denied(self):
-        # enabled since OPS-3530 ph.4 but unattended:false — an
-        # unattended envelope is still denied; only supervised runs pass.
+    def test_branch_code_unattended_admitted_since_flip(self):
+        # denied pre-flip on profile_not_unattended; admitted since the
+        # 2027-01-01 unattended flip (post-OPS-3865 pilot).
         prof = mod.load_profile("branch-code")
         d = mod.check_envelope(mk_env("branch-code"), prof)
         self.assertNotIn("profile_disabled:branch-code", d)
-        self.assertIn("profile_not_unattended:branch-code", d)
+        self.assertNotIn("profile_not_unattended:branch-code", d)
 
     def test_per_card_contract_narrows_when_profile_opts_in(self):
         # KNB-3778: ops-bounded-report declares per_card_contract — a
@@ -1033,7 +1034,7 @@ class Render(unittest.TestCase):
         self.assertIn("Never push, merge, rebase", prompt)
         self.assertNotIn("Do not stage or commit Git changes", prompt)
         self.assertEqual(prof["status"], "enabled")
-        self.assertFalse(prof["unattended"])
+        self.assertTrue(prof["unattended"])
 
     def test_readonly_prompt_forbids_git_writes(self):
         prof = mod.load_profile("ops-readonly")
@@ -1445,14 +1446,14 @@ class AdmitIntegration(unittest.TestCase):
         self.assertTrue(any(r.startswith("unknown_profile")
                             for r in d["reasons"]))
 
-    def test_branch_code_unattended_denied(self):
-        # enabled (OPS-3530 ph.4) but unattended:false — unattended
-        # envelopes still denied; profile_disabled no longer applies.
+    def test_branch_code_unattended_admitted_since_flip(self):
+        # denied pre-flip on profile_not_unattended; admitted since the
+        # 2027-01-01 unattended flip (post-OPS-3865 pilot).
         d = self._admit(mk_env("branch-code"))
         self.assertFalse(any(r.startswith("profile_disabled")
                              for r in d["reasons"]))
-        self.assertTrue(any(r.startswith("profile_not_unattended")
-                            for r in d["reasons"]))
+        self.assertFalse(any(r.startswith("profile_not_unattended")
+                             for r in d["reasons"]))
 
     def test_shadow_replay_needs_no_profile(self):
         env = mk_env(task_class="shadow_replay", stage="S0",
@@ -1524,17 +1525,16 @@ class JobLibrary(unittest.TestCase):
             prof = mod.load_profile(pid)
             self.assertEqual(mod.check_envelope(env, prof), [], j.name)
 
-    def test_branch_code_envelope_denied_by_profile(self):
-        # envelope is unattended:true — still denied post-enable
-        # (profile_not_unattended); profile_disabled no longer applies
-        # since OPS-3530 ph.4 flipped status:enabled.
+    def test_branch_code_envelope_admitted_since_flip(self):
+        # envelope is unattended:true — denied pre-flip on
+        # profile_not_unattended; admitted since the 2027-01-01 flip.
         j = REPO / "evals/opencode-lane/jobs" / \
             "p5-branch-code-disabled.yaml"
         env = lane_gate.load_envelope(j)
         prof = mod.load_profile("branch-code")
         d = mod.check_envelope(env, prof)
         self.assertNotIn("profile_disabled:branch-code", d)
-        self.assertIn("profile_not_unattended:branch-code", d)
+        self.assertNotIn("profile_not_unattended:branch-code", d)
 
 
 class ModelRouteProbeTests(unittest.TestCase):
