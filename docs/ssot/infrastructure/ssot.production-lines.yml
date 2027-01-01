@@ -185,6 +185,16 @@ lines:
         mode: audit
         every_ticks: 168
         tick_offset: 5
+      # board-pipeline runs tighter than the weekly audits: it is the
+      # infra-stall detector for the surface users touch (api down,
+      # statics stale, kanban-commit dead, shadow tick dead-man).
+      # Lane-capacity stalls stay with the iteration's own pipeline
+      # assessment — this playbook only sees what ansible can fix.
+      audit-board-pipeline:
+        playbook: ansible/playbooks/audit-board-pipeline.yml
+        mode: audit
+        every_ticks: 24
+        tick_offset: 5
     resources:
       controller: "tony-dell is canonical ansible controller (system ansible-core + vaulted become + ssh); idc03 has no ansible"
       runner: "scripts/ansible-run.sh — CHECK default read-only, APPLY gated by -e apply + card_id (ansible ledger)"

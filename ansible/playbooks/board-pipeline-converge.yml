@@ -1,0 +1,216 @@
+---
+# board-pipeline-converge.yml — gated remediation for board-pipeline
+# infra stalls (OPS-3866, companion to audit-board-pipeline.yml).
+#
+# Reuses the audit playbook's probe, then fixes each broken surface:
+#
+#   board-api-service / board-api-health -> restart chaba-board-api.service
+#   board-statics (stale cards.json)      -> ensure chaba-board-render.timer
+#                                          active + kick one render run
+#   kanban-commit (timer dead/last fail)  -> enable --now timer, kick service
+#   iteration-shadow-timer (dead-man)     -> enable --now timer
+#
+# Apply gate: board_pipeline_apply=true (default false = detect-only,
+# same contract as jobs_units_apply). Optional -e card_id=<id> rides the
+# ansible-run ledger like every gated apply.
+#
+# Usage (via scripts/ansible-run.sh):
+#   scripts/ansible-run.sh playbooks/board-pipeline-converge.yml --check --diff
+#   scripts/ansible-run.sh playbooks/board-pipeline-converge.yml \
+#     -e board_pipeline_apply=true -e card_id=<card>
+
+- name: Converge board pipeline surfaces
+  hosts: idc03
+  gather_facts: false
+  become: false
+  vars:
+    board_api_base: "https://idc03.taila0626a.ts.net:10000"
+    statics_max_age_s: 1800
+    served_checkout: "/home/{{ ansible_user }}/CascadeProjects/chaba-tony-dell"
+    board_pipeline_apply: false
+
+  tasks:
+    - name: Probe local surfaces (services, timers, statics)
+      ansible.builtin.shell: |
+        python3 - <<'PY'
+        import json, os, subprocess, time, glob
+        out = {}
+        def sh(*a):
+            r = subprocess.run(a, capture_output=True, text=True, timeout=20)
+            return (r.stdout or "").strip()
+        out["board_api_active"] = sh(
+            "systemctl", "--user", "is-active", "chaba-board-api.service")
+        out["board_render_timer_active"] = sh(
+            "systemctl", "--user", "is-active", "chaba-board-render.timer")
+        out["kanban_timer_active"] = sh(
+            "systemctl", "--user", "is-active", "kanban-commit.timer")
+        out["kanban_last"] = sh(
+            "systemctl", "--user", "show", "kanban-commit.service",
+            "-p", "ExecMainStatus", "-p", "Result", "--value")
+        out["shadow_timer_active"] = sh(
+            "systemctl", "--user", "is-active",
+            "dispatch-iteration-shadow.timer")
+        base = "{{ served_checkout }}"
+        newest, count = 0.0, 0
+        for f in glob.glob(os.path.join(
+                base, "stacks/web/public/apps/board*/cards.json")):
+            try:
+                newest = max(newest, os.path.getmtime(f))
+                count += 1
+            except OSError:
+                pass
+        out["statics_files"] = count
+        out["statics_age_s"] = round(time.time() - newest, 1) if newest else None
+        print(json.dumps(out))
+        PY
+      register: probe_raw
+      changed_when: false
+      check_mode: false
+
+    - name: Parse probe output
+      ansible.builtin.set_fact:
+        probe: "{{ probe_raw.stdout | from_json }}"
+
+    - name: Probe board-api HTTP surface
+      ansible.builtin.uri:
+        url: "{{ board_api_base }}/health"
+        method: GET
+        return_content: true
+        status_code: [200]
+        timeout: 15
+      register: api_health
+      delegate_to: localhost
+      run_once: true
+      failed_when: false
+
+    - name: Evaluate surfaces into broken set
+      ansible.builtin.set_fact:
+        broken_surfaces: >-
+          {{
+            ([] if probe.board_api_active == 'active' else ['board-api-service'])
+            + ([] if (
+                 api_health.status | default(0) == 200
+                 and (api_health.json.ok | default(false)) == true
+                 and (api_health.json.commit_outbox_pending | default(999)) == 0
+                 and (api_health.json.pub_outbox_pending | default(999)) == 0
+                 and (api_health.json.wp_write_fail_streak | default(999)) == 0
+               ) else ['board-api-health'])
+            + ([] if (
+                 probe.statics_files | int > 0
+                 and (probe.statics_age_s | default(999999)) | float
+                     <= (statics_max_age_s | int)
+               ) else ['board-statics'])
+            + ([] if (
+                 probe.kanban_timer_active == 'active'
+                 and 'success' in probe.kanban_last
+               ) else ['kanban-commit'])
+            + ([] if probe.shadow_timer_active == 'active'
+               else ['iteration-shadow-timer'])
+          }}
+      delegate_to: localhost
+      run_once: true
+
+    - name: Report detected surfaces
+      ansible.builtin.debug:
+        msg: >-
+          board-pipeline converge: broken={{ broken_surfaces }}
+          apply={{ board_pipeline_apply }}
+      delegate_to: localhost
+      run_once: true
+
+    # --- remediation (gated) -------------------------------------------
+
+    - name: Restart board-api (service down or health failing)
+      ansible.builtin.systemd_service:
+        name: chaba-board-api.service
+        state: restarted
+        scope: user
+      when:
+        - board_pipeline_apply | bool
+        - "'board-api-service' in broken_surfaces or 'board-api-health' in broken_surfaces"
+
+    - name: Ensure board-render timer active
+      ansible.builtin.systemd_service:
+        name: chaba-board-render.timer
+        enabled: true
+        state: started
+        scope: user
+      when:
+        - board_pipeline_apply | bool
+        - "'board-statics' in broken_surfaces"
+
+    - name: Kick one board render (stale statics)
+      ansible.builtin.systemd_service:
+        name: chaba-board-render.service
+        scope: user
+      when:
+        - board_pipeline_apply | bool
+        - "'board-statics' in broken_surfaces"
+
+    - name: Ensure kanban-commit timer active
+      ansible.builtin.systemd_service:
+        name: kanban-commit.timer
+        enabled: true
+        state: started
+        scope: user
+      when:
+        - board_pipeline_apply | bool
+        - "'kanban-commit' in broken_surfaces"
+
+    - name: Kick kanban-commit once (dead writer)
+      ansible.builtin.systemd_service:
+        name: kanban-commit.service
+        scope: user
+      when:
+        - board_pipeline_apply | bool
+        - "'kanban-commit' in broken_surfaces"
+
+    - name: Ensure iteration shadow timer active
+      ansible.builtin.systemd_service:
+        name: dispatch-iteration-shadow.timer
+        enabled: true
+        state: started
+        scope: user
+      when:
+        - board_pipeline_apply | bool
+        - "'iteration-shadow-timer' in broken_surfaces"
+
+    - name: Re-probe after remediation
+      ansible.builtin.shell: |
+        python3 - <<'PY'
+        import json, os, subprocess, time, glob
+        out = {}
+        def sh(*a):
+            r = subprocess.run(a, capture_output=True, text=True, timeout=20)
+            return (r.stdout or "").strip()
+        out["board_api_active"] = sh(
+            "systemctl", "--user", "is-active", "chaba-board-api.service")
+        out["kanban_timer_active"] = sh(
+            "systemctl", "--user", "is-active", "kanban-commit.timer")
+        out["shadow_timer_active"] = sh(
+            "systemctl", "--user", "is-active",
+            "dispatch-iteration-shadow.timer")
+        base = "{{ served_checkout }}"
+        newest, count = 0.0, 0
+        for f in glob.glob(os.path.join(
+                base, "stacks/web/public/apps/board*/cards.json")):
+            try:
+                newest = max(newest, os.path.getmtime(f))
+                count += 1
+            except OSError:
+                pass
+        out["statics_files"] = count
+        out["statics_age_s"] = round(time.time() - newest, 1) if newest else None
+        print(json.dumps(out))
+        PY
+      register: reprobe_raw
+      changed_when: false
+      check_mode: false
+      when: board_pipeline_apply | bool
+
+    - name: Report post-apply state
+      ansible.builtin.debug:
+        msg: "post-apply probe: {{ reprobe_raw.stdout | default('not run') }}"
+      when: board_pipeline_apply | bool
+      delegate_to: localhost
+      run_once: true
