@@ -1,7 +1,7 @@
 id: gpu-eligible-card-dispatch-lane
 title: 'gpu-eligible card lane: route analysis cards to Colab T4 instead of Devin'
-column: doing
-updated: 2027-01-01 19:21
+column: backlog
+updated: 2027-01-01 19:22
 priority: medium
 spec: 'Wave item under KNB-3724 (Tony 2026-12-31, idea #3). Devin weekly quota hit 100% (aihub-credit-usage-sweep)
   — analysis-only cards (audit, benchmark, extract, score, report-draft) do not need Devin; they need an LLM + optionally
@@ -381,25 +381,33 @@ comms:
     finished (failed): exit=1 evin-task-20270101-0; [colab-pack-kanban-triage-scorer] finished (failed): exit=1
     evin-task-20270101-0; [colab-pack-kanban-triage-scorer] finished (failed): exit=1 evin-task-20270101-1; [devin-lane-rate-limit-governance]
     routing edited: executor=c'
+- at: 2027-01-01 19:22
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20270101-192149-wave-item-under-knb-3724-tony-.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2027-01-01 19:22
+  from: chaba
+  text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
 action:
   type: dispatch
-  status: running
-  queued_at: 1798771238
+  status: queued
+  queued_at: 1798806123
   task_class: verify_only
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 1
-  last_failure: 'exit=1  devin-task-20270101-002721-wave-item-under-knb-3724-tony-.service: Failed with result ''exit-code''.
-    | devin-task-20270101-002721-wave-item-under-knb-3724-tony-.service: Consumed 3.244s CPU time over 3.757s wall
-    clock time, 185M memory peak.'
+  last_failure: 'exit=1 evin-task-20270101-192149-wave-item-under-knb-3724-tony-.service: Failed with result ''exit-code''.
+    | devin-task-20270101-192149-wave-item-under-knb-3724-tony-.service: Consumed 3.725s CPU time over 4.622s wall
+    clock time, 222.2M memory peak.'
   sweep:
     stale_running: 2027-01-01 06:32
     zero_commit: 2027-01-01 06:32
     zero_commit_streak: 1
   host: tony-omen
-  runner: tony-omen
-  task_id: 20270101-192149-wave-item-under-knb-3724-tony-
+  result: 'exit=1 evin-task-20270101-192149-wave-item-under-knb-3724-tony-.service: Failed with result ''exit-code''.
+    | devin-task-20270101-192149-wave-item-under-knb-3724-tony-.service: Consumed 3.725s CPU time over 4.622s wall
+    clock time, 222.2M memory peak.'
 claim:
   since: 2027-01-01 19:20
-  session: 20270101-192149-wave-item-under-knb-3724-tony-
+awaiting_action: true
