@@ -1,6 +1,6 @@
 id: oc-feed-kanban-stale-cards
 title: Audit kanban cards stuck in doing/review past their freshness window
-column: backlog
+column: doing
 updated: 2027-01-02 00:18
 priority: medium
 tags:
@@ -58,15 +58,16 @@ action:
     timeout_s: 420
   touched_paths:
   - docs/ssot/kanban/cards
-  status: queued
+  status: running
   queued_at: 1798823890
-  attempts: 1
+  attempts: 2
   last_failure: 'exit=1 tatus=1/FAILURE | devin-task-oc-feed-kanban-stale-cards-1798823713.service: Failed with
     result ''exit-code''. | devin-task-oc-feed-kanban-stale-cards-1798823713.service: Consumed 1min 25.134s CPU
     time, 634.0M memory peak, 0B memory swap peak.'
   result: 'exit=1 tatus=1/FAILURE | devin-task-oc-feed-kanban-stale-cards-1798823713.service: Failed with result
     ''exit-code''. | devin-task-oc-feed-kanban-stale-cards-1798823713.service: Consumed 1min 25.134s CPU time, 634.0M
     memory peak, 0B memory swap peak.'
+  runner: con01
 ref: KNB-3986
 comms:
 - at: 2027-01-01 19:47
@@ -279,5 +280,8 @@ comms:
 - at: 2027-01-02 00:18
   from: chaba
   text: 'idc02 retry backoff: fail 2/3 — next claim not before 01-02 01:18'
+- at: 2027-01-02 00:18
+  from: con01
+  text: claimed
 claim:
-  since: 2027-01-02 00:15
+  since: 2027-01-02 00:18
