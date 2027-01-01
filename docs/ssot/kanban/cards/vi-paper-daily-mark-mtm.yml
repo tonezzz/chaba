@@ -1,0 +1,49 @@
+id: vi-paper-daily-mark-mtm
+title: 'vi-paper: no daily mark-to-market — shadow books stale since 12-13'
+column: backlog
+updated: 2027-01-01 20:18
+spec: 'Found 2027-01-01 forensics: vi-paper.py has refresh (quarterly rebalance) + status (marks to market but PRINT-ONLY,
+  does not persist). vi-paper-ledger.json nav_date stuck 2026-12-13 while file touched 12-30. vi-scoreboard.py is
+  mark-only (reads ledger nav_post, never re-marks) -> vi-th:book shows ''2 obs'' and ALL shadow variants show +0.00
+  ''accumulating'' — not because strategies don''t differentiate but because marks are never persisted between quarterly
+  refreshes. vi-us book similarly stale (13d window, 3 obs). set-eval/gold-eval books DO mark daily via ~/set-eval/paper
+  ledgers — only the vi-paper books lack it. IMPACT: the VI strategy Tony actually trades (basket live 12-30, OPS-3670)
+  has no honest daily forward tracking; shadow-validation layer is blind. FIX: add daily mark path — either vi-paper.py
+  mark subcommand persisting nav_post/nav_date + nav history series, or a small daily job reusing mark_positions()
+  + bars_map; schedule post-close Mon-Fri; then vi-scoreboard forward windows become real. Verify by nav_date advancing
+  daily and shadow rows differentiating.'
+ref: OPS-3992
+comms:
+- at: 2027-01-01 20:18
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-01 20:18
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2027-01-01 20:18
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2027-01-01 20:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares advancing, book,
+    forward, layer, paper, scoreboard)'
+- at: 2027-01-01 20:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stale-quantized-ann-checkpoint-db70e3'' (backlog/queued
+    shares persist, persisted)'
+- at: 2027-01-01 20:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (review/done shares between,
+    layer, paper, small, trade)'
+- at: 2027-01-01 20:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-shadow-race-verdict'' (lab/idle shares 2027, book, forward,
+    quarterly, refresh)'
+- at: 2027-01-01 20:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares mark,
+    refresh, row, sery)'
+- at: 2027-01-01 20:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-usd-pressure-rotation-portfolio-validation'' (backlog/idle
+    shares become, row, validation)'
