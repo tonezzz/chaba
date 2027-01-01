@@ -1,0 +1,117 @@
+id: mddb-devin-handoff-int8-retest-deduped-corpus
+title: Re-test int8+diskOnlyVectors on devin-handoff now that near-dups are merged
+column: backlog
+updated: 2027-01-01 14:07
+priority: high
+spec_verified: '2027-01-01'
+tags:
+- mddb
+- quantization
+- eval
+- mem-3012
+spec: 'Follow-up to MEM-3012/MEM-3645. int8+diskOnlyVectors was tried on ada-ha-bank-devin-handoff 2026-12-30 and
+  ROLLED BACK: top-10 Jaccard vs flat = 0.0-0.33. Root cause identified: int8 global calibration over ~137k near-duplicate
+  job/* vectors was too coarse — quantization noise exceeded score gaps inside dup clusters. UPDATE 2027-01-01:
+  dedup-merge applied — 86723 near-dup docs stamped superseded, vector gate r@10 now 1.0 (was 0.0). The confound
+  is gone; re-run the int8 A/B on the cleaned corpus.
+
+
+  DO: on the mddb leader (idc03), set quantization=int8 + diskOnlyVectors on ada-ha-bank-devin-handoff only, restart,
+  rebuild index, measure top-10 Jaccard vs flat baseline + recall on the golden eval set. If Jaccard >= ~0.9 keep
+  + report storage/RSS delta; else revert config + delete stale .ann checkpoints (prior dispatch documented the
+  revert path). Do NOT touch other collections. Report docs/reports/.'
+ansible: 'na: uncategorized — triage on first touch'
+ref: MEM-3955
+comms:
+- at: 2027-01-01 14:06
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-01 14:06
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 14:06
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); ansible-fleet-services-drift-fix
+    (host:idc03); colab-pack-kanban-triage-scorer (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 14:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stale-quantized-ann-checkpoint-db70e3'' (backlog/queued
+    shares ann, checkpoint, collection, config, diskonlyvector, flat)'
+- at: 2027-01-01 14:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''deploy-phoneapp-py-live-vitals-status-js-092889'' (backlog/idle
+    shares mem, merged, storage)'
+- at: 2027-01-01 14:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-golden-miss-watch'' (backlog/idle shares golden, mem, recall)'
+- at: 2027-01-01 14:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mn01-xmeye-vms-archived-2027-01-01'' (backlog/idle shares 2027,
+    config, inside, rss)'
+- at: 2027-01-01 14:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-fwd21-recheck-2027-01-21'' (backlog/idle shares
+    2027, bank, cluster)'
+- at: 2027-01-01 14:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/queued shares cleaned,
+    inside, merged)'
+- at: 2027-01-01 14:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/queued shares inside,
+    rebuild, vector)'
+- at: 2027-01-01 14:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares config,
+    touch)'
+- at: 2027-01-01 14:06
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2027-01-01 14:06
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2027-01-01 14:06
+  from: tony
+  text: queued for processing
+- at: 2027-01-01 14:06
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); ansible-fleet-services-drift-fix
+    (host:idc03); colab-pack-kanban-triage-scorer (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 14:06
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.19 > 0.7)'
+- at: 2027-01-01 14:07
+  from: chaba
+  text: 'tony-dell defers: fleet devin daily completed cap reached (~592m until ICT reset)'
+- at: 2027-01-01 14:07
+  from: chaba
+  text: 'idc02 defers: fleet devin daily completed cap reached (~592m until ICT reset)'
+- at: 2027-01-01 14:07
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from canonical origin/master (/home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py)
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means the snapshot is genuinely
+    behind master or pinned to an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2027-01-01 14:07
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from canonical origin/master (/home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py)
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means the snapshot is genuinely
+    behind master or pinned to an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2027-01-01 14:07
+  from: chaba
+  text: 'con01 defers: fleet devin daily completed cap reached (~592m until ICT reset)'
+- at: 2027-01-01 14:07
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from canonical origin/master (/home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py)
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means the snapshot is genuinely
+    behind master or pinned to an unpinned source (runner-tooling.manifest.json), not a missing scp'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798787199
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+claim: {}

@@ -1,7 +1,7 @@
 id: tg-bot-cutover-tony-ha-chababot-takes-ov-851a79
 title: 'TG bot cutover: @TONY_HA_ChabaBot takes over tony lane (replace @ChabaClawBot)'
 column: backlog
-updated: 2027-01-01 13:45
+updated: 2027-01-01 14:03
 priority: medium
 tags:
 - telegram
@@ -108,4 +108,11 @@ comms:
     (0600, cloned from telegram-bot.env, token swapped, poll mode) + ada-tg-relay-tonyha.service polling @TONY_HA_ChabaBot
     on 127.0.0.1:8916 (state file ada-tg-relay-tonyha.json, isolation drop-in). Outbound /send verified ok to Tony
     DM. Inbound path forwa'
+- at: 2027-01-01 14:03
+  from: devin
+  text: 'CUTOVER EXECUTED 2027-01-01 ~14:00 +07. Trial relay (poll :8916) proved inbound+outbound, then flipped
+    to canonical: telegram-tonyha-bot.env switched to TELEGRAM_MODE=webhook TG_WEBHOOK_LISTEN=127.0.0.1:8911 TG_WEBHOOK_PATH=/webhook/tg
+    (same secret token); ada-tg-relay.service unit repointed to telegram-tonyha-bot.env and restarted as @TONY_HA_ChabaBot;
+    trial unit removed. setWebhook registered on new token (url https://api.surf-thailand.com/webhook/tg, pending=0);
+    deleteWebhook on retired @Chab'
 spec_verified: '2026-12-28'
