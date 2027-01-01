@@ -1,0 +1,33 @@
+{
+  "unit": "ansible/playbooks/chrome-memory-saver.yml",
+  "purpose": "Deploy /etc/opt/chrome/policies/managed/chaba-mem-saver.json (HighEfficiencyModeEnabled + MemorySaverModeSavings) to Linux Chrome hosts to cut renderer RSS behind tony-dell devin-desktop code-132 crashes; template src ansible/playbooks/templates/chrome-mem-saver.json.j2 verified present.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Check-aware: the post-deploy python JSON verify is `when: not ansible_check_mode` + check_mode:false, and the template task itself previews under --check --diff — safe for the converge-census digest lane it is scanned by.",
+    "Idempotent converge shape: template + backup:true + mode 0644; verify task asserts the deployed file parses and carries both policy keys.",
+    "Honest scope documentation: Linux-only assert (os_family Debian/RedHat) correctly excludes macOS MCX-profile hosts; header documents verified policy names against Chrome 159 and the no-restart pickup semantics.",
+    "Additive managed-policy file (chaba-mem-saver.json alongside e.g. line-extension.json) — does not clobber sibling policies.",
+    "ansible-playbook --syntax-check --check rc=0; yaml.safe_load OK."
+  ],
+  "drift_or_risk": [
+    "Ungated mutation: a plain non-check run deploys the policy file to the default 4-host list with no *_apply/*_approved var and no card_id/card_ref assert — violates ssot.ansible-change-procedure.yml read-only-default + var_contract.gated_apply (same defect class fixed on mn01-base/memory-prepare/netdata-* 2026-12-29/30; openchamber-update.yml verdicted drift for the identical pattern).",
+    "Default host list is a playbook var string 'tony-dell,mn01,idc02,tony-omen' — omits tony-macbook (Ubuntu, could carry Chrome) and includes idc02 (VPS); not an inventory group, so membership drift is invisible to inventory audits.",
+    "No declaring-SSOT entry: Chrome Memory Saver policy state is not declared in ssot.host-software.yml (no chrome capability) or any security/policy SSOT — the playbook is the only source of truth for expected state (acceptable for a one-off policy, but declare-verify symmetry would favor a note in host-software or a registry entry).",
+    "Not registered in playbook_registry (curated registry — informational).",
+    "Usage header says 'run from ansible/: ansible-run.sh ...' but ansible-run.sh lives at scripts/ansible-run.sh (repo root) — minor doc drift vs the run_ledger mandate path."
+  ],
+  "verdict": "drift",
+  "followups": [
+    {
+      "kind": "card",
+      "ref": "see card filed via board-api POST /card (conformance-chrome-memory-saver-ungated-apply)",
+      "note": "Add gated apply (chrome_mem_saver_apply + card_id/card_ref assert, check_mode-exempt) mirroring mn01-base.yml; consider host-group or host_vars-driven target list and a registry/host-software declaration note."
+    }
+  ],
+  "children": [],
+  "evidence": "read of playbook + template + all three rubric SSOTs + inventory groups; yaml.safe_load OK; ansible-playbook --syntax-check --check rc=0 on tony-omen (ANSIBLE_VAULT_PASSWORD_FILE dummy override — no vault file on this host); verified chrome-mem-saver.json.j2 exists at ansible/playbooks/templates/"
+}

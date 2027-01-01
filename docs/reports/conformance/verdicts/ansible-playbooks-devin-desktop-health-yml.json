@@ -1,0 +1,34 @@
+{
+  "unit": "ansible/playbooks/devin-desktop-health.yml",
+  "purpose": "Assess (always read-only) Devin Desktop startup health on devin_desktop_hosts — procs/version/renderer-gone stats/crashpad/earlyoom exemption/argv.json GPU pin/settings.json defaults/mem headroom — plus gated fix pinning chat.defaultConfiguration via files/devin-chat-defaults-pin.py; writes summary.json+report.md to reports/ansible-benchmark/devin-desktop-health/<ts>/ on the controller.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Assess path is verified read-only: converge_census.py CHECK_BYPASS_VERIFIED explicitly lists devin-desktop-health.yml — probes are pgrep/dpkg/journalctl/awk/python-json reads, all changed_when:false + check_mode:false.",
+    "Fix is gated: 'Pin chat.defaultConfiguration' runs only when (health_apply|bool) or ansible_check_mode, and only if settings.json exists; the helper script receives '--check' under ansible_check_mode (WOULD-CHANGE, no write) — check-safe.",
+    "Schema discipline: pin_mode/pin_approvals defaults documented against the app's own configuration registry (verified 2026-12-31); before/after prefs state is captured and re-read for verify.",
+    "Ownership clarity: earlyoom exemption and argv.json GPU pin are explicitly reported-not-owned (owned by earlyoom-avoid-devin-desktop.yml / deploy-devin-desktop-gpu-off.yml) — no duplicate writers.",
+    "Targets the declared devin_desktop_hosts inventory group (tony-dell, tony-omen, tony-macbook, mn01) which mirrors the devin_desktop capability in ssot.host-software.yml — declare-verify symmetry holds.",
+    "Report artifact contract matches prep_plan_apply_verify (reports/ansible-benchmark/<playbook>/<ts>/summary.json+report.md on controller via delegate_to+run_once).",
+    "ansible-playbook --syntax-check --check rc=0; yaml.safe_load OK; helper files/devin-chat-defaults-pin.py exists."
+  ],
+  "drift_or_risk": [
+    "Gated apply lacks card traceability: `health_apply=true` mutations (settings.json pin on up to 4 hosts) fire with no card_id/card_ref assert — violates var_contract.gated_apply [card_id, card_ref, '<playbook>_approved']. Same gap fixed on mn01-base/memory-prepare/netdata-*/immich-* during the 2026-12-29/30 conformance pass.",
+    "Not registered in playbook_registry (curated — informational).",
+    "health_apply is not the '<playbook>_approved' naming but the contract accepts playbook-specific *_apply vars in practice (memory_prepare_apply, immich_converge_apply precedents) — naming fine, missing assert is the issue.",
+    "Report-writer task uses changed_when:false + check_mode:false and writes under report_root on the controller even in --check runs — verified read-only w.r.t. managed hosts (controller-local artifact only), consistent with census verification."
+  ],
+  "verdict": "drift",
+  "followups": [
+    {
+      "kind": "card",
+      "ref": "see card filed via board-api POST /card (conformance-gated-apply-card-asserts)",
+      "note": "Add 'Require card traceability for a gated apply run' assert (card_id or card_ref, when health_apply|bool and not ansible_check_mode) mirroring mn01-base.yml; optionally register in playbook_registry."
+    }
+  ],
+  "children": [],
+  "evidence": "read of playbook + converge_census.py CHECK_BYPASS_VERIFIED entry + inventory devin_desktop_hosts + ssot.host-software.yml devin_desktop capability; yaml.safe_load OK; ansible-playbook --syntax-check --check rc=0; verified ansible/files/devin-chat-defaults-pin.py exists"
+}
