@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2027-01-02 01:24
+updated: 2027-01-02 03:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,13 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-28 04:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: chaba-cached-videos (yt-live media cache -> CMS cached-videos-report)
-    — consecutive-failures:4 — journal: 101 attempt(s), 36 success(es), consec-fail=4 — last error: ''{"ok": true,
-    "job": "chaba-cached-videos", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb_e'''
-  req: jhs-tony_dell-chaba-cached-videos-new-e5
 - at: 2026-12-28 04:23
   from: chaba
   text: '[job-health-sweep] NEW failure on tony_dell: chaba-data-sync (Shared data tier — nightly mirror of gitignored
@@ -1117,6 +1110,12 @@ comms:
 
     - settrade-flo'
   req: jhs-tony_dell-summary-2027-01-02
+- at: 2027-01-02 03:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: aihub-credit-usage-sweep (AI Hub credit/usage sweep (AI Studio
+    + GCP billing/quotas + Devin usage)) — consecutive-failures:3 — journal: 6 attempt(s), 3 success(es), consec-fail=3
+    — last error: ''  "error": "timed out waiting for extension to consume 4 command(s)",'''
+  req: jhs-tony_dell-aihub-credit-usage-sweep-new-e1
 action:
   status: done
 spec_verified: '2026-12-29'
