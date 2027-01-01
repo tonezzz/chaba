@@ -1,7 +1,7 @@
 id: lane-envelope-restage-path-undocumented-7c427c
 title: lane-envelope-restage-path-undocumented-hold-queue-only
 column: backlog
-updated: 2027-01-02 01:26
+updated: 2027-01-02 04:30
 brief: Re-staging a lane_envelope on an already-queued card requires do=hold then do=queue — do=retry skips _apply_classify_at_queue
   and do=queue short-circuits 'already queued'. Document it or add a do=restage verb.
 priority: low
@@ -472,23 +472,25 @@ comms:
 - at: 2027-01-02 01:26
   from: chaba
   text: 'tony-omen retry backoff: fail 2/3 — next claim not before 01-02 02:26'
+- at: 2027-01-02 04:30
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2027-01-02 04:30
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 action:
   type: dispatch
-  status: failed
-  queued_at: 1798781744
+  status: queued
+  queued_at: 1798839041
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
-  result: 'exit=1 evin-task-20270102-012415-found-2026-12-31-during-ops-38.service: Failed with result ''exit-code''.
-    | devin-task-20270102-012415-found-2026-12-31-during-ops-38.service: Consumed 4.903s CPU time over 5.611s wall
-    clock time, 284.6M memory peak.'
+  attempts: 0
   last_failure: 'exit=1 evin-task-20270102-012415-found-2026-12-31-during-ops-38.service: Failed with result ''exit-code''.
     | devin-task-20270102-012415-found-2026-12-31-during-ops-38.service: Consumed 4.903s CPU time over 5.611s wall
     clock time, 284.6M memory peak.'
   host: tony-omen
-  runner: tony-omen
-  task_id: 20270102-012415-found-2026-12-31-during-ops-38
 claim:
   since: 2027-01-02 01:22
