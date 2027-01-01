@@ -1,6 +1,6 @@
 id: oc-feed-kanban-stale-cards
 title: Audit kanban cards stuck in doing/review past their freshness window
-column: backlog
+column: doing
 updated: 2027-01-01 20:33
 priority: medium
 tags:
@@ -58,12 +58,13 @@ action:
     timeout_s: 420
   touched_paths:
   - docs/ssot/kanban/cards
-  status: queued
+  status: running
   queued_at: 1798810391
-  attempts: 0
+  attempts: 1
   last_failure: 'exit=1 0.service: Main process exited, code=exited, status=1/FAILURE | devin-task-oc-feed-kanban-stale-cards-1798808320.service:
     Failed with result ''exit-code''. | devin-task-oc-feed-kanban-stale-cards-1798808320.service: Consumed 40.863s
     CPU time.'
+  runner: con01
 ref: KNB-3986
 comms:
 - at: 2027-01-01 19:47
@@ -175,5 +176,14 @@ comms:
 - at: 2027-01-01 20:33
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2027-01-01 20:33
+  from: con01
+  text: claimed
+- at: 2027-01-01 20:33
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.08 > 1.0)'
+- at: 2027-01-01 20:33
+  from: chaba
+  text: 'tony-omen defers: {"error": "not claimable (status=running)"}'
 claim:
-  since: 2027-01-01 19:58
+  since: 2027-01-01 20:33
