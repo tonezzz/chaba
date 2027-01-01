@@ -1,6 +1,6 @@
 id: opencode-lane-s5-unattended-validation-con01
 title: OpenCode lane S5 branch-code unattended validation on con01
-column: backlog
+column: doing
 updated: 2027-01-01 15:07
 brief: 'First unattended S5 branch-code run after the 2027-01-01 unattended flip (PR #716): tiny probe module +
   tests via branch-code profile; must end pending_independent, never self-merge.'
@@ -73,9 +73,11 @@ action:
   - host:con01
   - scripts/devnest/s5_unattended_probe.py
   - tests/devnest/test_s5_unattended_probe.py
-  status: queued
+  status: running
   queued_at: 1798790819
   paid_approved: true
+  runner: con01
+  attempts: 1
 ref: OPS-3960
 comms:
 - at: 2027-01-01 15:06
@@ -133,4 +135,8 @@ comms:
     Expect: con01-only claim, zero denials, closeout HELD pending_independent — no merge without independent attestation.
     Note: the flip deploy was delayed ~25min by the writer jam (render-state conflict markers, incident documented
     in #717) — unjammed, 34 queued commits pushed.'
-claim: {}
+- at: 2027-01-01 15:07
+  from: con01
+  text: claimed
+claim:
+  since: 2027-01-01 15:07
