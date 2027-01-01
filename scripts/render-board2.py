@@ -476,6 +476,17 @@ function cardsFor(t) {
   // done sorts freshest-first so recent closes surface on top;
   // other columns keep board order (rank/priority semantics)
   if (t === 'done') hit.sort((a,b) => String(b.updated||'').localeCompare(String(a.updated||'')));
+  // review floats close-assessment-flagged cards (safe-close) to the
+  // top, highest score first — the column's job is triage and a
+  // flagged card is one click from done. Stable sort keeps board
+  // order inside each band; unflagged score as -1.
+  if (t === 'review') hit.sort((a,b) => {
+    const sa = (typeof CLOSE_AS !== 'undefined' && CLOSE_AS[a.id])
+      ? (CLOSE_AS[a.id].score || 0) : -1;
+    const sb = (typeof CLOSE_AS !== 'undefined' && CLOSE_AS[b.id])
+      ? (CLOSE_AS[b.id].score || 0) : -1;
+    return sb - sa;
+  });
   return hit;
 }
 const EX_ALIAS = {agy: 'antigravity', oc: 'opencode'};
