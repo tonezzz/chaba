@@ -1,0 +1,91 @@
+id: oc-feed-host-runtime-snapshot
+title: Report live host runtime snapshot and timer health
+column: backlog
+updated: 2027-01-01 16:24
+priority: medium
+tags:
+- opencode-lane
+- feedstock
+- OPS-3940
+spec: 'Read-only host inspection report: run `python3 scripts/devnest/host_snapshot.py` once and report hostname,
+  load, memory headroom, disk usage, and any failed systemd user units. Emit strictly the JSON report artifact.
+  No writes or service changes.'
+action:
+  type: dispatch
+  repo: chaba
+  model: litellm/agent-local
+  executor: opencode
+  agent_profile: ops-readonly
+  artifact: evals/opencode-lane/out/oc-feed-host-runtime-snapshot.json
+  task_class: read_only
+  lane: free_lane
+  lane_envelope:
+    id: oc-feed-host-runtime-snapshot
+    card: oc-feed-host-runtime-snapshot
+    task_class: read_only
+    stage: S1
+    target_host: mn01
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_debug
+    - mcp_health
+    - mcp_get_file
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/oc-feed-host-runtime-snapshot.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  touched_paths:
+  - scripts/devnest/host_snapshot.py
+  status: queued
+  queued_at: 1798795481
+ref: SYS-3972
+comms:
+- at: 2027-01-01 16:24
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 16:24
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 16:24
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-01 16:24
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2027-01-01 16:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mn01-xmeye-vms-archived-2027-01-01'' (backlog/idle shares load,
+    runtime, snapshot)'
+- at: 2027-01-01 16:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-lane-auto-start-queue-on-runtime-r-a0d597'' (backlog/idle
+    shares runtime)'
+- at: 2027-01-01 16:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''oc-feed-disk-timer-health'' (review/done shares 3940, snapshot)'

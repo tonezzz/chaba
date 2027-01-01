@@ -1,0 +1,113 @@
+id: oc-feed-litellm-chains-audit
+title: Audit LiteLLM fallback chains for retired or duplicate aliases
+column: backlog
+updated: 2027-01-01 16:24
+priority: medium
+tags:
+- opencode-lane
+- feedstock
+- OPS-3940
+spec: 'Read-only report: compare router_settings.fallbacks against model_list in stacks/idc02/litellm/config.yaml.
+  List any fallback target absent from model_list, any model_name missing from fallbacks, and any paid leg positioned
+  ahead of a free/local leg. Cite exact line ranges and verbatim quotes. No edits.'
+action:
+  type: dispatch
+  repo: chaba
+  model: litellm/gemini-3.5-flash-lite
+  executor: opencode
+  agent_profile: ssot-research
+  artifact: evals/opencode-lane/out/oc-feed-litellm-chains-audit.json
+  task_class: report
+  lane: free_lane
+  lane_envelope:
+    id: oc-feed-litellm-chains-audit
+    card: oc-feed-litellm-chains-audit
+    task_class: report
+    stage: S1
+    target_host: idc02
+    executor: opencode
+    profile: ssot-research
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/oc-feed-litellm-chains-audit.json
+      schema: 'evals/opencode-lane/profiles/ssot-research/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ssot-research/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  touched_paths:
+  - host:idc02
+  - stacks/idc02/litellm/config.yaml
+  status: queued
+  queued_at: 1798795477
+ansible: 'na: uncategorized — triage on first touch'
+ref: AUD-3971
+comms:
+- at: 2027-01-01 16:24
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 16:24
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 16:24
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 16:24
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 16:24
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ansible-fleet-services-drift-fix (host:idc02); hermes-lane-expansion-eval-admit-bounded-e4923a
+    (host:idc02); mddb-preupgrade-offsite-copies-no-prune-path (host:idc02); oc-canary-litellm-spend-v3-20270101
+    (host:idc02) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 16:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/done shares exact, list)'
+- at: 2027-01-01 16:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares edit,
+    yaml)'
+- at: 2027-01-01 16:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cf-agents-platform-pilot'' (review/idle shares aliase)'
+- at: 2027-01-01 16:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''crd-session-restart-wrapper'' (backlog/idle shares chain)'
+- at: 2027-01-01 16:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''post-restart-verify-chain-not-deployed'' (backlog/idle shares chain)'
+- at: 2027-01-01 16:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''sector-mom12-ls-record-monthly-borrow-qu-1ceff3'' (backlog/queued
+    shares quote)'
+- at: 2027-01-01 16:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
+    shares fallback)'
+- at: 2027-01-01 16:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares chain)'
