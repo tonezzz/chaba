@@ -1,7 +1,7 @@
 id: iteration-dry-run-starvation-dryrun-max-751ad3
 title: 'iteration dry-run starvation: DRYRUN_MAX tail items never assessed'
-column: doing
-updated: 2027-01-02 04:48
+column: review
+updated: 2027-01-02 04:54
 priority: high
 tags:
 - iteration
@@ -22,7 +22,7 @@ action:
   - host:kk-mac
   - host:tony-dell
   - host:tony-omen
-  status: running
+  status: done
   queued_at: 1798787386
   lane: free_lane
   lane_source: kw
@@ -30,6 +30,9 @@ action:
   runner: tony-omen
   attempts: 1
   task_id: 20270102-044552-bug-found-2026-01-01-in-dispat
+  result: 'exit=0 are/devin-dispatch/tasks/20270102-044552-bug-found-2026-01-01-in-dispat/transcript.json | devin-task-20270102-044552-bug-found-2026-01-01-in-dispat.service:
+    Consumed 2min 58.169s CPU time over 2min 12.637s wall clock time, 1.7G memory peak.'
+  verified: true
 ansible: 'na: uncategorized — triage on first touch'
 comms:
 - at: 2027-01-01 14:09
@@ -509,7 +512,34 @@ comms:
     to patch DRYRUN_MAX=3 (prod env) with 5 findings; probed 3 ticks, all findings assessed (union {h0..h4}). DRYRUN_MAX
     raise considered, deferred — rotation guarantees coverage, cap bounds ansible --check load. 99/99 tests pass.
     Commits 272681b0343 + ef21b50e449 '
+- at: 2027-01-02 04:54
+  from: tony-omen
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/20270102-044552-bug-found-2026-01-01-in-dispat/transcript.json
+    | devin-task-20270102-044'
+- at: 2027-01-02 04:54
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2027-01-02 04:54
+  from: chaba
+  text: pushed dispatch/20270102-044552-bug-found-2026-01-01-in-dispat to origin
+- at: 2027-01-02 04:54
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2027-01-02 04:54
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2027-01-02 04:54
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2027-01-02 04:54
+  from: chaba
+  text: auto-merged 43fc517a (dispatch/20270102-044552-bug-found-2026-01-01-in-dispat) → origin/master
+- at: 2027-01-02 04:54
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20270102-044552-bug-found-2026-01-01-in-dispat,
+    branch dispatch/20270102-044552-bug-found-2026-01-01-in-dispat'
 ref: OPS-3956
 claim:
   since: 2027-01-02 04:43
-  session: 20270102-044552-bug-found-2026-01-01-in-dispat
+review_kind: verify
