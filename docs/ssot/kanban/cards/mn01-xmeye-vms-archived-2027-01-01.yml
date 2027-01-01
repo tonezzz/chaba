@@ -1,7 +1,7 @@
 id: mn01-xmeye-vms-archived-2027-01-01
 title: mn01 XMEye VMS (Wine DVR viewer) archived — restore path inside
 column: backlog
-updated: 2027-01-01 10:36
+updated: 2027-01-01 10:37
 brief: 'Tony archived the XMEye VMS on 2027-01-01 to off-load mn01 resources (700M RSS + ~38% CPU constant from
   VMS.exe under Wine/Xvfb). Stopped+disabled: xmeye-vms.service (podman quadlet ~/.config/containers/systemd/xmeye-vms.container)
   and vms-snap.service (snapshot shim :8377, Requires=xmeye-vms). No files deleted — container image, wineprefix,
@@ -84,5 +84,12 @@ comms:
 - at: 2027-01-01 10:36
   from: tony
   text: put on hold — archive record card — no work to dispatch; held so it stays visible until Tony restores VMS
+- at: 2027-01-01 10:37
+  from: devin
+  text: 'Post-archive hygiene done: reset-failed cleared vms-snap/xmeye-vms failed states plus two stale desktop
+    units (thunar, xfce4-notifyd) — mn01 now has ZERO failed user units, so fleet-health drift stays clean. Verified
+    no autostart path: default.target.wants has no xmeye-vms/vms-snap symlinks; the .container file remaining in
+    ~/.config/containers/systemd/ is just the source definition, not a start trigger. VMS stays off across reboots
+    until the restore command runs.'
 ref: OPS-3926
 spec_verified: '2027-01-01'
