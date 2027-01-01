@@ -1,7 +1,7 @@
 id: kk-mac-route-creation-queue-race-stale-executor
 title: 'kk_mac_route misroute race: card auto-queues at creation, later card-set leaves executor/task_class inconsistent'
-column: backlog
-updated: 2027-01-01 09:26
+column: doing
+updated: 2027-01-01 09:27
 priority: medium
 tags:
 - board-api
@@ -18,11 +18,14 @@ spec: 'Observed 2027-01-01 on OPS-3914 (oc-canary-litellm-spend-20270101). Seque
   restage.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798770114
   task_class: verify_only
   executor: antigravity
   executor_source: queue
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2027-01-01 09:21
   from: chaba
@@ -89,4 +92,9 @@ comms:
 - at: 2027-01-01 09:26
   from: chaba
   text: 'tony-dell defers: {"error": "not claimable — agy-lane gate: concurrency_cap (1/1)"}'
+- at: 2027-01-01 09:27
+  from: tony-dell
+  text: claimed
 ref: OPS-3916
+claim:
+  since: 2027-01-01 09:27
