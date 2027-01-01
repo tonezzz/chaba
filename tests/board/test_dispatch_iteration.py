@@ -1456,5 +1456,127 @@ class LaneStage(unittest.TestCase):
         self.assertIsNone(p["opencode_stage"])
 
 
+class _Proc:
+    def __init__(self, stdout="", stderr="", rc=0):
+        self.stdout = stdout
+        self.stderr = stderr
+        self.returncode = rc
+
+
+def _ci_run(argv, **kw):
+    """Fake subprocess.run for _collect_ci_failures: answers the git
+    remote probe then gh run list."""
+    if "remote" in argv:
+        return _Proc(stdout="git@github.com:tonezzz/chaba.git\n")
+    if "run" in argv and "list" in argv:
+        return _Proc(stdout=json.dumps([
+            {"databaseId": 111, "workflowName": "ci-gate",
+             "headSha": "abc123def456", "headBranch": "master",
+             "status": "completed", "conclusion": "failure",
+             "url": "https://github.com/tonezzz/chaba/actions/runs/111",
+             "createdAt": "2026-12-31T10:00:00Z",
+             "displayTitle": "ci-gate"},
+            {"databaseId": 222, "workflowName": "ci-gate",
+             "headSha": "def456", "headBranch": "master",
+             "status": "completed", "conclusion": "success",
+             "url": "https://github.com/tonezzz/chaba/actions/runs/222",
+             "createdAt": "2026-12-31T10:00:00Z", "displayTitle": "ok"},
+            {"databaseId": 333, "workflowName": "ci-gate",
+             "headSha": "old1", "headBranch": "master",
+             "status": "completed", "conclusion": "failure",
+             "url": "https://github.com/tonezzz/chaba/actions/runs/333",
+             "createdAt": "2026-12-20T10:00:00Z", "displayTitle": "old"},
+            {"databaseId": 444, "workflowName": "ci-gate",
+             "headSha": "run1", "headBranch": "master",
+             "status": "in_progress", "conclusion": "",
+             "url": "https://github.com/tonezzz/chaba/actions/runs/444",
+             "createdAt": "2026-12-31T11:00:00Z", "displayTitle": "wip"},
+        ]))
+    raise AssertionError(f"unexpected argv {argv}")
+
+
+class CiFindings(unittest.TestCase):
+    """ci_failures source -> ci-finding items (OPS-3930-A)."""
+
+    def _payload(self, **kw):
+        runs = [{
+            "databaseId": 111, "workflowName": "ci-gate",
+            "headSha": "abc123def456", "conclusion": "failure",
+            "url": "https://github.com/tonezzz/chaba/actions/runs/111",
+            "createdAt": "2026-12-31T10:00:00Z", "displayTitle": "t"}]
+        return payloads(ci_failures={
+            "ok": True, "repo": "tonezzz/chaba", "runs": runs, **kw})
+
+    def test_collect_filters_conclusions_and_age(self):
+        import unittest.mock
+        with unittest.mock.patch.dict(
+                os.environ, {"ITERATION_CI_REPO": "tonezzz/chaba"}):
+            out = di._collect_ci_failures(Path("/x"), run=_ci_run)
+        self.assertTrue(out["ok"])
+        # only the fresh completed failure survives (222=success,
+        # 333=older than CI_MAX_AGE_H, 444=in_progress)
+        self.assertEqual([r["databaseId"] for r in out["runs"]], [111])
+
+    def test_collect_gh_error_is_ok_false(self):
+        import unittest.mock
+        def bad(argv, **kw):
+            if "remote" in argv:
+                return _Proc(stdout="git@github.com:t/c.git\n")
+            return _Proc(stderr="HTTP 403", rc=1)
+        with unittest.mock.patch.dict(
+                os.environ, {"ITERATION_CI_REPO": "t/c"}):
+            out = di._collect_ci_failures(Path("/x"), run=bad)
+        self.assertFalse(out["ok"])
+        self.assertIn("403", out["error"])
+
+    def test_catalog_emits_ci_finding_uncarded(self):
+        items = di.catalog(self._payload(), NOW)
+        ci = [i for i in items if i["kind"] == "ci-finding"]
+        self.assertEqual(len(ci), 1)
+        self.assertEqual(ci[0]["id"], "ci:111")
+        self.assertEqual(ci[0]["workflow"], "ci-gate")
+        self.assertFalse(ci[0]["carded"])
+
+    def test_catalog_marks_carded_when_run_url_in_card(self):
+        c = card("7", spec="investigate https://github.com/tonezzz/chaba/"
+                               "actions/runs/111 ci-gate failure")
+        p = self._payload()
+        p["cards"]["cards"] = [c]
+        items = di.catalog(p, NOW)
+        ci = [i for i in items if i["kind"] == "ci-finding"]
+        self.assertTrue(ci[0]["carded"])
+        self.assertEqual(ci[0]["carded_ref"], "OPS-7")
+
+    def test_decide_would_card_uncarded(self):
+        items = [{"kind": "ci-finding", "id": "ci:111", "ref": "",
+                  "title": "", "column": "", "carded": False,
+                  "workflow": "ci-gate", "conclusion": "failure",
+                  "head_sha": "abc123", "url": "u", "age_days": 0.1}]
+        plan = {p["id"]: p for p in
+                di.decide(items, payloads(), {}, [])["plan"]}
+        self.assertEqual(plan["ci:111"]["verdict"], "would-card")
+
+    def test_decide_observes_when_carded(self):
+        items = [{"kind": "ci-finding", "id": "ci:111", "ref": "",
+                  "title": "", "column": "", "carded": True,
+                  "carded_ref": "OPS-7", "workflow": "ci-gate",
+                  "conclusion": "failure", "head_sha": "abc123",
+                  "url": "u", "age_days": 0.1}]
+        plan = {p["id"]: p for p in
+                di.decide(items, payloads(), {}, [])["plan"]}
+        self.assertEqual(plan["ci:111"]["verdict"], "observe")
+
+    def test_collect_ci_failures_failure_is_degraded_not_fatal(self):
+        fetch = FakeFetch({"/queue": {"ok": True},
+                           "/cards": {"cards": []}})
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            (repo / "docs/ssot/focus-inbox").mkdir(parents=True)
+            p, health = di.collect(fetch, "http://x", repo)
+        # scratch dir has no git origin -> skipped-ok, never fatal
+        self.assertTrue(health["ci_failures"]["ok"])
+        self.assertIsNotNone(p["ci_failures"])
+
+
 if __name__ == "__main__":
     unittest.main()

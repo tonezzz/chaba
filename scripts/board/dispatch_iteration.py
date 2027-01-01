@@ -91,6 +91,16 @@ CLASSIFY_LANE_TO_LINE = {
 
 PRIORITY_SCORE = {"high": 30, "medium": 20, "low": 10}
 AGE_CAP_SCORE = 30          # backlog age contributes up to +30
+
+# CI-failure signal (OPS-3930 option A): `gh run list` against this
+# checkout's origin repo — failed master-branch workflow runs become
+# ci-finding items. Read-only, ~1 API call/tick; gh missing or
+# unauthenticated is a recorded degradation, never fatal. The shadow
+# idc03 tick degrades the same way until gh auth exists there.
+CI_RUN_LIMIT = 30
+CI_GH_TIMEOUT = 25
+CI_MAX_AGE_H = 72           # older failures are archaeology, not signal
+CI_BAD_CONCLUSIONS = {"failure", "timed_out", "startup_failure"}
 FAILED_BONUS = 15           # last action failed -> retry candidate
 ATTEMPT_ESCALATION = 5      # +5 per prior attempt on failed cards (cap 15)
 BLOCKED_BONUS = 10          # open requests/awaiting -> someone must act
@@ -626,6 +636,71 @@ def _get(fetch, api: str, path: str, out: dict, key: str) -> dict | None:
         return None
 
 
+def _collect_ci_failures(repo: Path, run=subprocess.run) -> dict:
+    """OPS-3930-A: failed master workflow runs via `gh run list`.
+
+    Returns {"ok": True, "repo": slug, "runs": [...]} on success,
+    {"ok": True, "skipped": reason} when no GitHub origin remote exists
+    (structural absence, e.g. test fixtures), or {"ok": False,
+    "error": ...} on any gh/git failure. Never raises."""
+    try:
+        slug = os.environ.get("ITERATION_CI_REPO", "").strip()
+        if not slug:
+            proc = run(["git", "-C", str(repo), "remote", "get-url",
+                        "origin"], capture_output=True, text=True,
+                       timeout=15)
+            url = (proc.stdout or "").strip()
+            m = re.search(r"github\.com[:/]([^/]+/[^/]+?)(?:\.git)?$",
+                          url)
+            slug = m.group(1) if m else ""
+        if not slug:
+            return {"ok": True, "skipped": "no github origin remote",
+                    "runs": []}
+        proc = run(
+            ["gh", "run", "list", "--repo", slug, "--branch", "master",
+             "--limit", str(CI_RUN_LIMIT),
+             "--json", "databaseId,workflowName,headSha,headBranch,"
+                       "status,conclusion,url,createdAt,displayTitle"],
+            capture_output=True, text=True, timeout=CI_GH_TIMEOUT)
+        if proc.returncode != 0:
+            return {"ok": False,
+                    "error": ((proc.stderr or "").strip()[:200]
+                              or f"gh exit {proc.returncode}")}
+        cutoff = time.time() - CI_MAX_AGE_H * 3600
+        runs = []
+        for r in json.loads(proc.stdout or "[]"):
+            if not isinstance(r, dict):
+                continue
+            if r.get("status") != "completed" \
+                    or r.get("conclusion") not in CI_BAD_CONCLUSIONS:
+                continue
+            try:
+                ts = datetime.fromisoformat(
+                    str(r.get("createdAt") or "")
+                    .replace("Z", "+00:00")).timestamp()
+            except Exception:
+                ts = 0.0
+            if ts and ts < cutoff:
+                continue
+            runs.append({
+                "databaseId": r.get("databaseId"),
+                "workflowName": r.get("workflowName") or "",
+                "displayTitle": r.get("displayTitle") or "",
+                "headSha": r.get("headSha") or "",
+                "headBranch": r.get("headBranch") or "",
+                "conclusion": r.get("conclusion") or "",
+                "url": r.get("url") or "",
+                "createdAt": r.get("createdAt") or "",
+            })
+        return {"ok": True, "repo": slug, "runs": runs}
+    except FileNotFoundError as e:
+        return {"ok": False, "error": f"missing binary: {e.filename}"}
+    except subprocess.TimeoutExpired:
+        return {"ok": False, "error": "gh/git timeout"}
+    except Exception as e:
+        return {"ok": False, "error": str(e)[:200]}
+
+
 def collect(fetch, api: str, repo: Path) -> tuple[dict, dict]:
     """One pass over every signal source. Returns (payloads, health)."""
     p: dict = {}
@@ -713,6 +788,15 @@ def collect(fetch, api: str, repo: Path) -> tuple[dict, dict]:
         p["opencode_stage"] = None
         health["opencode_stage"] = {"ok": False,
                                     "error": str(e)[:200]}
+
+    cif = _collect_ci_failures(repo)
+    p["ci_failures"] = cif
+    health["ci_failures"] = {
+        "ok": bool(cif.get("ok")),
+        "skipped": cif.get("skipped"),
+        "error": cif.get("error"),
+        "failed_runs": len(cif.get("runs") or []),
+    }
 
     # Focus-inbox — newest entries only; full dir scan is the sweeps' job.
     inbox = repo / "docs" / "ssot" / "focus-inbox"
@@ -904,6 +988,51 @@ def catalog(payloads: dict, now: datetime) -> list[dict]:
             stage=oc.get("stage") or "",
             jobs_completed=oc.get("jobs_completed") or {},
             review_due=oc.get("review_due") or "")
+
+    # CI failures (OPS-3930-A): failed master workflow runs -> ci-finding
+    # items. The item id is the run databaseId — stable across ticks, so
+    # the prior-verdict streak dedupes repeat proposals; a card already
+    # referencing the run (url or id in title/spec/comms) flips the
+    # verdict to observe instead of re-proposing forever.
+    ci = payloads.get("ci_failures")
+    if ci and ci.get("ok"):
+        corpus = None
+        for run in ci.get("runs") or []:
+            rid = run.get("databaseId")
+            if rid is None:
+                continue
+            carded_ref = ""
+            if corpus is None:
+                corpus = "\n".join(
+                    json.dumps(c, default=str)
+                    for c in cards if isinstance(c, dict))
+            needle = str(run.get("url") or rid)
+            if needle and needle in corpus:
+                for c in cards:
+                    if isinstance(c, dict) and \
+                            needle in json.dumps(c, default=str):
+                        carded_ref = str(c.get("ref") or "")
+                        break
+            try:
+                created = datetime.fromisoformat(
+                    str(run.get("createdAt") or "")
+                    .replace("Z", "+00:00"))
+                if created.tzinfo is None:
+                    created = created.replace(tzinfo=_BANGKOK)
+                age = round(max(0.0, (now - created).total_seconds()
+                                / 86400), 2)
+            except Exception:
+                age = 0.0
+            add("ci-finding", None, id=f"ci:{rid}",
+                title=(f"CI {run.get('workflowName') or 'workflow'} "
+                       "failed on master"),
+                workflow=run.get("workflowName") or "",
+                head_sha=str(run.get("headSha") or "")[:12],
+                conclusion=run.get("conclusion") or "",
+                url=run.get("url") or "",
+                created_at=run.get("createdAt") or "",
+                age_days=age,
+                carded=bool(carded_ref), carded_ref=carded_ref)
 
     return items
 
@@ -1359,6 +1488,16 @@ def decide(items: list[dict], payloads: dict,
             verdict, reason = "observe", \
                 (f"opencode {it.get('stage') or '?'} — "
                  f"jobs {it.get('jobs_completed') or {}}")
+        elif kind == "ci-finding":
+            if it.get("carded"):
+                verdict, reason = "observe", \
+                    (f"ci failure already carded "
+                     f"({it.get('carded_ref') or 'open card'})")
+            else:
+                verdict, reason = "would-card", \
+                    (f"CI {it.get('workflow') or 'workflow'} "
+                     f"{it.get('conclusion') or 'failed'} on master "
+                     f"@{it.get('head_sha') or '?'} — intake candidate")
 
         pv = prior.get(it.get("id")) or {}
         carried = pv.get("streak", 0) \
