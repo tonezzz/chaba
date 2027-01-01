@@ -1,6 +1,6 @@
 id: ada-persona-refocus-household-only-chaba
 title: 'Persona refocus: Chaba :8008 = household-only; migrate non-household consumers to Ada :8002'
-column: backlog
+column: review
 updated: 2027-01-01 15:15
 brief: 'Tony directive 2027-01-01: keep Chaba (:8008) for household surfaces; migrate all NON-household usage to
   Ada (:8002). Context: ada-chaba is effectively idle (~18 msg events/14d, only health-checks recently) — the household
@@ -19,8 +19,7 @@ spec: 'AUDIT FIRST, then remap. (1) Enumerate every consumer of :8008: LINE_NAME
   declare the scope.'
 action:
   type: dispatch
-  status: queued
-  queued_at: 1798790989
+  status: idle
   touched_paths:
   - host:tony-ha
   - host:tony-omen
@@ -122,5 +121,9 @@ comms:
     group C4fb0ce5 pinned chaba = house group = household), PWA /apps/ha/ada-chaba, Caddyfile handle, Chaba App
     HOUSE row, ada-guest :8011 (household guests stay Chaba family), ada-chaba.service env (instance_id=chaba, backend
     tony-omen:8123). The only non-obvious hit was gpu-queue'
+- at: 2027-01-01 15:15
+  from: tony
+  text: moved backlog -> review
 ref: ADA-3961
 spec_verified: '2027-01-01'
+review_kind: verify
