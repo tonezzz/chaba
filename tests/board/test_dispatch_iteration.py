@@ -429,6 +429,71 @@ class RunOnce(unittest.TestCase):
         self.assertEqual(rc, 2)
 
 
+class PipelineAssessment(unittest.TestCase):
+    """Board-pipeline stall detection (OPS-3866): queued>0 with zero
+    claims streaks toward would-card."""
+
+    def _routes(self, queued_cards, claimed=None):
+        queued = [{"id": c["id"]} for c in queued_cards]
+        claimed = claimed or []
+        return {"/queue": {"ok": True, "queued": queued,
+                           "human_waiting": [], "claimed": claimed,
+                           "counts": {"queued": len(queued),
+                                      "claimed": len(claimed),
+                                      "human_waiting": 0},
+                           "hosts": {}},
+                "/cards": {"cards": queued_cards},
+                "/devin-lane": {"ok": True, "would_deny": "daily_cap",
+                                "inflight": 0, "cap": 4,
+                                "effective_cap": 1},
+                "/brake": {"ok": True, "families": {}},
+                "/board/needs-you": {"items": []},
+                "/fleet-vitals": {"ok": True}}
+
+    def test_flowing_pipeline_observes(self):
+        c = card("a")
+        fetch = FakeFetch(self._routes([c], claimed=[{"id": "a"}]))
+        with tempfile.TemporaryDirectory() as td:
+            rec = di.run_once("http://test", Path(td), fetch=fetch,
+                              state_dir=Path(td) / "state",
+                              dry_run=False)
+        pipe = rec["decision"]["summary"]["pipeline"]
+        self.assertEqual(pipe["stall_streak"], 0)
+        item = [p for p in rec["decision"]["plan"]
+                if p["kind"] == "pipeline"][0]
+        self.assertEqual(item["verdict"], "observe")
+
+    def test_stall_flags_then_cards_after_streak(self):
+        c = card("a")
+        fetch = FakeFetch(self._routes([c]))
+        with tempfile.TemporaryDirectory() as td:
+            state = Path(td) / "state"
+            verdicts = []
+            for _ in range(di.PIPELINE_STALL_TICKS + 1):
+                rec = di.run_once("http://test", Path(td), fetch=fetch,
+                                  state_dir=state, dry_run=False)
+                pipe = rec["decision"]["summary"]["pipeline"]
+                verdicts.append(pipe["verdict"])
+                self.assertEqual(pipe["stall_streak"],
+                                 len(verdicts))
+        self.assertEqual(verdicts[:di.PIPELINE_STALL_TICKS - 1],
+                         ["would-flag"] * (di.PIPELINE_STALL_TICKS - 1))
+        self.assertEqual(verdicts[-1], "would-card")
+        # blockers name the devin daily_cap gate
+        self.assertIn("daily_cap", rec["decision"]["summary"]
+                      ["pipeline"]["reason"])
+
+    def test_empty_queue_is_not_a_stall(self):
+        fetch = FakeFetch(self._routes([]))
+        with tempfile.TemporaryDirectory() as td:
+            rec = di.run_once("http://test", Path(td), fetch=fetch,
+                              state_dir=Path(td) / "state",
+                              dry_run=False)
+        pipe = rec["decision"]["summary"]["pipeline"]
+        self.assertEqual(pipe["stall_streak"], 0)
+        self.assertEqual(pipe["verdict"], "observe")
+
+
 class DryRunActuation(unittest.TestCase):
     """Stage-1 ansible actuation (OPS-3876): --check --diff dry-runs
     for would-assess-drift items. Read-only by contract."""

@@ -666,6 +666,74 @@ def _line_slots(payloads: dict, card_by_id: dict) -> dict:
     return slots
 
 
+def _prior_pipeline(state_dir: Path) -> dict:
+    """Last tick's pipeline assessment (for stall-streak hysteresis)."""
+    latest = state_dir / "latest.json"
+    if not latest.exists():
+        return {}
+    try:
+        return ((json.loads(latest.read_text())
+                 .get("decision") or {}).get("summary") or {}
+                ).get("pipeline") or {}
+    except Exception:
+        return {}
+
+
+PIPELINE_STALL_TICKS = 4   # sustained queued>0 & claimed==0 before would-card
+
+
+def assess_pipeline(payloads: dict, card_by_id: dict,
+                    prior_streak: int = 0) -> dict:
+    """Board-pipeline health: is queued work actually being claimed?
+
+    The board can look busy (44 queued) while processing zero — every
+    queued card's executor lane is gated (devin daily_cap, brakes,
+    holds) or no runner is claiming. This assesses the FULL pipeline:
+    queue depth -> per-card lane availability -> live claims, and
+    streaks the stall so a transient gap doesn't alert."""
+    q = payloads.get("queue") or {}
+    counts = q.get("counts") or {}
+    queued_entries = q.get("queued") or []
+    claimed_entries = q.get("claimed") or []
+    queued_n = counts.get("queued", len(queued_entries)) or 0
+    claimed_n = counts.get("claimed", len(claimed_entries)) or 0
+
+    claimable, blocked = 0, {}
+    for e in queued_entries:
+        cid = e.get("id") if isinstance(e, dict) else e
+        card = card_by_id.get(cid) or {}
+        ex = (_act(card).get("executor")) or "devin"
+        ok, why = _lane_available(ex, payloads)
+        if ok:
+            claimable += 1
+        else:
+            key = re.split(r" by=| \(", why)[0].strip()[:60]
+            blocked[key] = blocked.get(key, 0) + 1
+
+    stall = queued_n > 0 and claimed_n == 0
+    streak = prior_streak + 1 if stall else 0
+    top_blockers = sorted(blocked.items(), key=lambda kv: -kv[1])[:3]
+    blocker_str = ", ".join(f"{k} x{v}" for k, v in top_blockers) or "none"
+
+    if not stall:
+        verdict = "observe"
+        reason = (f"pipeline flowing — {claimed_n} claimed, "
+                  f"{claimable} of {queued_n} queued claimable now")
+    elif streak >= PIPELINE_STALL_TICKS:
+        verdict = "would-card"
+        reason = (f"pipeline stall x{streak}: {queued_n} queued, "
+                  f"0 claimed — blockers: {blocker_str}")
+    else:
+        verdict = "would-flag"
+        reason = (f"pipeline stall x{streak}: {queued_n} queued, "
+                  f"0 claimed — blockers: {blocker_str}")
+
+    return {"queued": queued_n, "claimed": claimed_n,
+            "claimable_now": claimable, "blocked": blocked,
+            "stall_streak": streak, "verdict": verdict,
+            "reason": reason}
+
+
 def _prior_verdicts(state_dir: Path, limit: int = 200) -> dict:
     """Hysteresis input: {card_id: {"verdict": v, "streak": n}} from
     the ledger tail — consecutive ticks ending at the newest record
@@ -849,6 +917,27 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
     prior = _prior_verdicts(state_dir) if write_ledger else {}
     decision = decide(items, payloads, card_by_id, prior=prior)
 
+    # Board-pipeline assessment (OPS-3866): queued>0 with zero claims
+    # is a stall, not a quiet board — streak it and surface it.
+    pipe = assess_pipeline(payloads, card_by_id,
+                           prior_streak=(_prior_pipeline(state_dir)
+                                         .get("stall_streak", 0)
+                                         if write_ledger else 0))
+    decision["plan"].append(
+        {"id": "__pipeline__", "kind": "pipeline", "ref": "",
+         "title": "board pipeline assessment", "executor": "",
+         "line": "intake-services/board-pipeline", "urgency": 0,
+         "floor": 0, "carried": 0,
+         "verdict": pipe["verdict"], "reason": pipe["reason"],
+         "pipeline": pipe})
+    order = {"would-queue": 0, "would-run-playbook": 1,
+             "would-assess-drift": 2, "would-retry": 3, "would-answer": 4,
+             "would-card": 5, "would-triage": 6, "would-flag": 7,
+             "would-hold": 8, "observe": 9, "skip": 10}
+    decision["plan"].sort(key=lambda p: (order.get(p["verdict"], 9),
+                                         -p["urgency"]))
+    decision["summary"]["pipeline"] = pipe
+
     if dry_run is None:
         dry_run = os.environ.get(DRYRUN_ENV) == "1"
     if apply is None:
@@ -904,6 +993,13 @@ def print_summary(record: dict) -> None:
     print(f"  would-queue: {len(sd['would_queue'])} of "
           f"{sd['backlog_candidates']} backlog candidates "
           f"(board queued now: {sd['actual_queued_count']})")
+    pipe = s.get("pipeline") or {}
+    if pipe:
+        print(f"  pipeline: {pipe.get('claimed', 0)} claimed / "
+              f"{pipe.get('queued', 0)} queued, "
+              f"{pipe.get('claimable_now', 0)} claimable now"
+              + (f" — STALL x{pipe['stall_streak']}"
+                 if pipe.get("stall_streak") else ""))
     res = s.get("resources") or {}
     if res:
         print("  line slots: " + ", ".join(
