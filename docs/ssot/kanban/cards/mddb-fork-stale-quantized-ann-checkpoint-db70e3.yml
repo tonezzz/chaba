@@ -1,7 +1,7 @@
 id: mddb-fork-stale-quantized-ann-checkpoint-db70e3
 title: 'mddb-fork: stale quantized .ann checkpoint resurrects index after config rollback'
-column: doing
-updated: 2027-01-01 23:50
+column: review
+updated: 2027-01-01 23:56
 brief: 'Found live 2026-12-30 during mddb-data-consolidation-eval rollback: after removing quantization+diskOnlyVectors
   from a collection config and restarting, the persisted quantized checkpoint (mddb.db.ann/<collection>.ann) still
   restores the QuantizedVectorIndex — planSearch then routes all flat/auto vector searches to raw int8 with NO disk
@@ -22,45 +22,6 @@ spec: 'In mddb-fork (persist-quantized branch lineage), checkpoint restore (rest
   addendum 2026-12-30; raw artifacts docs/reports/mddb-eval-2026-12-30/.'
 ref: MEM-3689
 comms:
-- at: 2026-12-30 02:29
-  from: chaba
-  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
-    via /card-set'
-- at: 2026-12-30 02:29
-  from: chaba
-  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
-    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
-    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
-- at: 2026-12-30 02:29
-  from: chaba
-  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
-    (host:idc03); ada-persona-split-leftovers-spec-gap (host:idc03); ada-phantom-tool-failure-narration-spec-gap
-    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7-spec-gap (host:idc03) — auto-extracted hints,
-    verify before parallel dispatch'
-- at: 2026-12-30 02:29
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (doing/running shares consolidation,
-    int8, quantization, skip)'
-- at: 2026-12-30 02:29
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares bug,
-    config, during, restart, serving)'
-- at: 2026-12-30 02:29
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares artifact,
-    branch, during, hold, remove)'
-- at: 2026-12-30 02:29
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
-    shares config, hold, podman, removed)'
-- at: 2026-12-30 02:29
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/queued shares
-    during, longer, route, show)'
-- at: 2026-12-30 02:29
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares deployed,
-    during, podman, written)'
 - at: 2026-12-30 02:29
   from: chaba
   text: 'possible duplicate/overlap: live card ''idc03-host-cpu-saturation-wedge-residual'' (backlog/idle shares
@@ -714,11 +675,40 @@ comms:
     rollback, and the next checkpoint write drops the section automatically. Commit da187959 on fix/quantized-ann-checkpoint-config-gate
     (base persist-quantized@906cea45). Tests: new unit + server-level rollback repro PASS; internal/vector suite
     PASS. Deliverables: docs/ssot/jobs/mddb/2026-01'
+- at: 2027-01-01 23:56
+  from: tony-omen
+  text: 'finished (ok): exit=0 share/devin-dispatch/tasks/20270101-234357-in-mddb-fork-persist-quantized/transcript.json
+    | devin-task-20270101-2'
+- at: 2027-01-01 23:56
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2027-01-01 23:56
+  from: chaba
+  text: 'session-end checkpoint 3b51fce1: 1 leftover file(s) committed'
+- at: 2027-01-01 23:56
+  from: chaba
+  text: pushed dispatch/20270101-234357-in-mddb-fork-persist-quantized to origin
+- at: 2027-01-01 23:56
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2027-01-01 23:56
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2027-01-01 23:56
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2027-01-01 23:56
+  from: chaba
+  text: auto-merged d69f4d38 (dispatch/20270101-234357-in-mddb-fork-persist-quantized) → origin/master
+- at: 2027-01-01 23:56
+  from: chaba
+  text: 'worktree kept: worktree remove: fatal: working trees containing submodules cannot be moved or removed'
 spec_verified: '2026-12-30'
 ansible: 'na: mddb-fork code fix + image rebuild; deploy via existing mddb rollout path'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798770751
   lane: free_lane
   lane_source: kw
@@ -727,6 +717,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20270101-234357-in-mddb-fork-persist-quantized
+  result: 'exit=0 share/devin-dispatch/tasks/20270101-234357-in-mddb-fork-persist-quantized/transcript.json | devin-task-20270101-234357-in-mddb-fork-persist-quantized.service:
+    Consumed 11min 3.939s CPU time over 6min 25.057s wall clock time, 4G memory peak.'
+  verified: true
 claim:
   since: 2027-01-01 23:42
-  session: 20270101-234357-in-mddb-fork-persist-quantized
+review_kind: verify
