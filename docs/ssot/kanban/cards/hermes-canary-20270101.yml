@@ -1,7 +1,7 @@
 id: hermes-canary-20270101
 title: Hermes executor canary 2027-01-01 (shadow seed lessons, Devin-substitute probe)
-column: doing
-updated: 2027-01-01 20:05
+column: review
+updated: 2027-01-01 20:06
 brief: Shadow-mode canary for executor=hermes on idc02 — replay 2 seeded lessons through the bounded lesson_polish
   runner; verifies the lane end-to-end after today's live-upsert run (lesson-polish-run 10/10).
 priority: low
@@ -25,11 +25,14 @@ action:
   touched_paths:
   - evals/hermes-lesson-polish/seed-2026-12-29.json
   - host:idc02
-  status: running
+  status: done
   queued_at: 1798806727
   runner: idc02
   attempts: 1
   task_id: hermes-canary-20270101-1798808728
+  result: exit=0 Started devin-task-hermes-canary-20270101-1798808728.service - runner hermes-canary-20270101 hermes
+    lesson_polish.
+  verified: false
 ansible: 'na: uncategorized — triage on first touch'
 ref: OPS-3981
 comms:
@@ -137,6 +140,13 @@ comms:
 - at: 2027-01-01 20:05
   from: chaba
   text: started devin-task-hermes-canary-20270101-1798808728 on idc02 (dispatch executor=hermes)
+- at: 2027-01-01 20:06
+  from: idc02
+  text: 'finished (ok): exit=0 Started devin-task-hermes-canary-20270101-1798808728.service - runner hermes-canary-20270101
+    hermes lesson_polish'
+- at: 2027-01-01 20:06
+  from: chaba
+  text: 'hermes pass (shadow): 2/2 passed, 0 upserted, model=gemini-3.5-flash-lite (/home/tony/.local/share/devin-dispatch/tasks/hermes-canary-20270101-1798808728/verdict.json)'
 claim:
   since: 2027-01-01 20:05
-  session: hermes-canary-20270101-1798808728
+review_kind: verify
