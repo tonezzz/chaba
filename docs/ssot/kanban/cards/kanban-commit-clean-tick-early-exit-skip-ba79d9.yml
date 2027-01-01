@@ -1,7 +1,7 @@
 id: kanban-commit-clean-tick-early-exit-skip-ba79d9
 title: kanban-commit clean-tick early-exit skips git push — unpushed commits pile up
 column: doing
-updated: 2027-01-02 05:46
+updated: 2027-01-02 05:48
 priority: high
 tags:
 - kanban
@@ -33,6 +33,8 @@ action:
   runner: mn01
   attempts: 1
   task_id: 20270102-054608-bug-found-2027-01-01-during-op
+  sweep:
+    stale_running: 2027-01-02 05:48
 ansible: 'na: uncategorized — triage on first touch'
 comms:
 - at: 2027-01-01 13:33
@@ -590,6 +592,10 @@ comms:
     check before the clean-tick early exit; clean ticks with unpushed commits now fall through to safe-pull+push.
     Rebase/index.lock guards verified ahead of it; regression test in tests/board/test_kanban_commit_guard.py. Outcome
     doc: dispatch-outcome-20270102-054608-bug-found-2027-01-01-during-op.md'
+- at: 2027-01-02 05:48
+  from: chaba
+  text: 'merge-sweep: devin-task-20270102-054608-bug-found-2027-01-01-during-op no longer active on mn01 but card
+    still says running — sweeping its branch'
 ref: KNB-3945
 claim:
   since: 2027-01-02 05:45
