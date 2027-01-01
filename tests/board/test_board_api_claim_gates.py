@@ -293,6 +293,32 @@ class ClaimHostContractTest(unittest.TestCase):
         self.assertEqual(api.do_claim(c, {"host": "tony-omen"}),
                          "claimed")
 
+    def test_soft_pin_overflows_to_foreign_host(self):
+        # fleet-soft-host-pin: pin_soft stamps convenience pins — any
+        # capable host may claim when the pin host can't serve
+        c = _queued("soft", target_host="mn01", pin_soft=True)
+        self.assertEqual(api.do_claim(c, {"host": "tony-dell"}),
+                         "claimed")
+
+    def test_soft_pin_still_serves_pinned_host(self):
+        c = _queued("soft2", target_host="mn01", pin_soft=True)
+        self.assertEqual(api.do_claim(c, {"host": "mn01"}),
+                         "claimed")
+
+    def test_soft_pin_with_envelope_stays_absolute(self):
+        # lane_envelope pool membership is a contract, not preference
+        c = _queued("softenv", target_host="mn01", pin_soft=True,
+                    lane_envelope={"profile": "ops-readonly"})
+        with self.assertRaises(ValueError) as ctx:
+            api.do_claim(c, {"host": "tony-dell"})
+        self.assertIn("target_host=mn01", str(ctx.exception))
+
+    def test_unstamped_pin_stays_absolute(self):
+        c = _queued("hard", target_host="mn01")
+        with self.assertRaises(ValueError) as ctx:
+            api.do_claim(c, {"host": "tony-dell"})
+        self.assertIn("target_host=mn01", str(ctx.exception))
+
 
 DENY_YML = FLEET_YML + """\
     runner_claim_deny:

@@ -149,6 +149,38 @@ class ClaimQueueColumnGateTest(unittest.TestCase):
                 "title": "t",
                 "action": {"type": "dispatch", "status": "queued"}}
 
+    def _pinned(self, column="backlog", **action_extra):
+        c = self._queued(column)
+        c["action"].update(action_extra)
+        return c
+
+    def test_hard_target_host_pin_refuses_foreign_host(self):
+        # fleet-soft-host-pin: an unstamped target_host is absolute —
+        # a host that isn't the pin can never claim it
+        typ, reason = self.mod._claimable(
+            self._pinned(target_host="ghost-pin-host"))
+        self.assertEqual(typ, "")
+        self.assertEqual(reason, "target_host ghost-pin-host")
+
+    def test_soft_target_host_pin_overflows_to_any_host(self):
+        # pin_soft (stamped at queue time for convenience pins with no
+        # host-local data signal) is preference-only — the claim gate
+        # must not veto on it
+        typ, reason = self.mod._claimable(
+            self._pinned(target_host="ghost-pin-host",
+                         pin_soft=True))
+        self.assertNotIn("target_host", reason or "")
+
+    def test_soft_pin_with_lane_envelope_stays_absolute(self):
+        # lane_envelope pool membership is a contract, not a
+        # preference — the pin stays absolute even with pin_soft set
+        typ, reason = self.mod._claimable(
+            self._pinned(target_host="ghost-pin-host",
+                         pin_soft=True,
+                         lane_envelope={"profile": "ops-readonly"}))
+        self.assertEqual(typ, "")
+        self.assertEqual(reason, "target_host ghost-pin-host")
+
     def test_claimable_rejects_off_queue_columns(self):
         for col in ("done", "review", "lab"):
             typ, reason = self.mod._claimable(self._queued(col))

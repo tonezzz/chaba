@@ -2424,8 +2424,18 @@ def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
         pin = dr.spec_host_pin(card)
         if pin:
             a["target_host"] = pin
-            comms_add(card, "chaba",
-                      f"spec host pin — target_host={pin}")
+            # Soft-pin stamp (fleet-soft-host-pin): a spec pin with no
+            # host-local data signal is convenience, not contract —
+            # claim gates let any capable host serve it when the pin
+            # can't. Data-local specs keep the absolute pin.
+            if not dr.spec_data_local(card):
+                a["pin_soft"] = True
+                comms_add(card, "chaba",
+                          f"spec host pin — target_host={pin} "
+                          "(soft: no host-local data signal)")
+            else:
+                comms_add(card, "chaba",
+                          f"spec host pin — target_host={pin}")
     # An explicit action.lane (author-set, no lane_source provenance) is
     # the routing decision and always wins. A lane the classifier itself
     # stamped (lane_source present) is re-evaluated on each queue so a
@@ -3321,7 +3331,8 @@ def do_claim(card: dict, body: dict) -> str:
     if runner_pin and dr.canon_host(runner_pin) != dr.canon_host(host):
         raise ValueError(f"not claimable — claimed on {runner_pin}")
     th = str(a.get("target_host") or "").strip()
-    if th and dr.canon_host(th) != dr.canon_host(host):
+    if th and dr.canon_host(th) != dr.canon_host(host) \
+            and not dr.pin_is_soft(card):
         raise ValueError(
             f"not claimable — target_host={th}, claim must come from it")
     bid = card.get("blocked_by")
