@@ -1,0 +1,64 @@
+---
+# local-bin-repo-converge.yml — converge repo-canonical ~/.local/bin helpers.
+#
+# Companion to deploy-runner-tools.yml (pinned `tools` set) and the
+# <host>-base.yml local-bin deploys (ansible/files/<host>/local-bin).
+# This playbook covers the THIRD class: runner-tooling.manifest.json
+# `deploys[]` entries whose canonical source is a repo file
+# (scripts/, stacks/) and whose `deploy` field says manual — the
+# "host-local convenience copy" class that used to drift silently until
+# the runner bootstrap local-bin sha check flagged it (runner-auto-*
+# review cards, 2026-12-31/2027-01-01).
+#
+# Data-driven: the deploy list is computed per host from the manifest
+# on the controller — no per-host hardcoded lists, so new manifest
+# entries converge automatically once their `deploy` mentions manual.
+# Entries already ansible-covered (deploy: ansible:*) are skipped.
+#
+# macOS is excluded (deploy-runner-tools convention): tony-macbook
+# entries keep their existing delivery (LaunchAgent/base playbook or
+# manual) — extend this playbook deliberately if macOS bin copies are
+# wanted.
+#
+# Idempotent: ansible copy only transfers on content/mtime change.
+# Copy-only, no apply gate, no handlers — wired into converge-check.py
+# CONVERGES for all 7 linux-capable hosts (auto-apply safe: copy is a
+# whitelisted converge module). Run with --check --diff for a drift
+# preview.
+#
+# Usage (from ansible/ on the controller):
+#   ansible-playbook playbooks/local-bin-repo-converge.yml --check --diff
+#   ansible-playbook playbooks/local-bin-repo-converge.yml
+- name: Converge repo-canonical ~/.local/bin helpers (manifest deploys[])
+  hosts: all:!macos:!disabled:!phones
+  gather_facts: false
+  become: false  # user-owned ~/.local/bin — same scope as deploy-runner-tools
+
+  vars:
+    _lbr_manifest: "{{ lookup('file', playbook_dir ~ '/../../scripts/devin/runner-tooling.manifest.json') | from_json }}"
+    _lbr_repo_root: "{{ playbook_dir }}/../.."
+
+  tasks:
+    - name: Build repo-canonical deploy list for this host
+      ansible.builtin.set_fact:
+        lbr_deploys: >-
+          {{ _lbr_manifest.deploys | dict2items
+             | selectattr('value.deploy', 'search', 'local-bin-repo-converge|manual')
+             | selectattr('value.source', 'match', '^(scripts|stacks)/')
+             | selectattr('value.hosts', 'contains', inventory_hostname)
+             | map(attribute='value') | list }}
+
+    - name: Show computed deploy list
+      ansible.builtin.debug:
+        msg: "{{ inventory_hostname }}: {{ lbr_deploys | map(attribute='dest') | list }}"
+
+    - name: Deploy repo-canonical ~/.local/bin helpers
+      ansible.builtin.copy:
+        src: "{{ _lbr_repo_root }}/{{ item.source }}"
+        dest: "/home/tony/.local/bin/{{ item.dest }}"
+        owner: tony
+        group: tony
+        mode: "0755"
+      loop: "{{ lbr_deploys }}"
+      loop_control:
+        label: "{{ item.dest }}"
