@@ -1,7 +1,7 @@
 id: oc-feed-kanban-hygiene
 title: Audit kanban card-file hygiene
-column: doing
-updated: 2027-01-01 13:29
+column: review
+updated: 2027-01-01 13:30
 priority: medium
 tags:
 - opencode-lane
@@ -18,7 +18,7 @@ action:
   agent_profile: ssot-research
   artifact: evals/opencode-lane/out/oc-feed-kanban-hygiene.json
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1798784832
   executor: opencode
   task_class: report
@@ -60,14 +60,15 @@ action:
       stale_s: 300
     timeout_s: 420
   attempts: 2
-  result: 'exit=1 an-hygiene-1798784715.service: No such file or directory | devin-task-oc-feed-kanban-hygiene-1798784715.service:
-    Failed to open /run/user/1000/systemd/transient/devin-task-oc-feed-kanban-hygiene-1798784715.service: No such
-    file or directory'
+  result: 'exit=0 _MODULE='''' XMODIFIERS=''@im=ibus'' |   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP=''ubuntu:GNOME''
+    | devin-task-oc-feed-kanban-hygiene-1798784884.service: Consumed 21.915s CPU time over 1min 2.124s wall clock
+    time, 650.1M memory peak.'
   last_failure: 'exit=1 an-hygiene-1798784715.service: No such file or directory | devin-task-oc-feed-kanban-hygiene-1798784715.service:
     Failed to open /run/user/1000/systemd/transient/devin-task-oc-feed-kanban-hygiene-1798784715.service: No such
     file or directory'
   runner: mn01
   task_id: oc-feed-kanban-hygiene-1798784884
+  verified: true
 comms:
 - at: 2027-01-01 13:24
   from: chaba
@@ -152,7 +153,23 @@ comms:
 - at: 2027-01-01 13:29
   from: chaba
   text: 'closeout reverify failed 3x, holding: staged profile closeout held: profile controller did not exit successfully'
+- at: 2027-01-01 13:30
+  from: mn01
+  text: 'finished (ok): exit=0 _MODULE='''' XMODIFIERS=''@im=ibus'' |   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP=''ubuntu:GNOME''
+    | devin-'
+- at: 2027-01-01 13:30
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/oc-feed-kanban-hygiene-1798784884/artifact.out
+    sha256=225c4466100d646a96f9cb8972eed212931c36767240761c0f1c41df2d9c5541; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2027-01-01 13:30
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/oc-feed-kanban-hygiene-1798784884/artifact.out
+    sha256=225c4466100d646a96f9cb8972eed212931c36767240761c0f1c41df2d9c5541; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-oc-feed-kanban-hygiene-1798784884'',
+    ''commit'', ''-q'', ''-m'', ''artifact: oc-feed-kanban-hygiene verified opencode profile-run output'', ''--'',
+    ''evals/opencode-lane/out/oc-feed-kanban-'
 ref: KNB-3941
 claim:
   since: 2027-01-01 13:28
-  session: oc-feed-kanban-hygiene-1798784884
+review_kind: verify
