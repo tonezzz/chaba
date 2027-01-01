@@ -1,0 +1,65 @@
+title: Re-embed minority 768-dim mddb collections — spec-gap remainder
+subtitle: card mddb-reembed-minority-768dim-collections-spec-gap; 10 small Ada
+  banks verified @768=0, personal-kk cleaned, ada-ha-bank-devin-tony cleared via
+  targeted doc-level delete+add re-embed
+icon: layers
+version: 1
+
+card: mddb-reembed-minority-768dim-collections-spec-gap
+parent: mddb-reembed-minority-768dim-collections
+root: mddb-reembed-legacy-768dim-collections
+ref: MEM-3852
+date: 2027-01-02
+status: in-progress — small banks done; devin-tony targeted re-embed draining
+
+context: |
+  Dispatch 25691231-212556 launched force:true async reindex on the 10 small Ada
+  banks but its 7 in-memory jobs were still draining at session end; the jobs
+  list was empty ~28h later (leader restart or completion), leaving 27 @768
+  docs across 7 collections. This run re-launched force reindex on exactly
+  those 7 (developer-tony, note-tony, github, people, nlm-answers-tony,
+  personal-tony, general) — all completed failed=0 — while
+  personal-michael/purchase/projects-tony were already @768=0.
+
+  The fleet-wide `probe-vector-dims.py --fail-on-768` sweep then surfaced two
+  collections OUTSIDE the original 11:
+    - ada-ha-bank-personal-kk (107 docs, 34 @768) — never carded anywhere;
+      force-reindexed clean in ~1min.
+    - ada-ha-bank-devin-tony (4525 docs / ~114k chunks) — owned by
+      mddb-reembed-legacy-768dim-collections whose force-reindex job
+      reindex_45d12e6182cfc088 (launched 2026-12-31 15:34, ETA 20-45h) was LOST
+      to an mddb.service restart. ~750 docs still carried @768 vectors.
+      Force-reindexing the whole collection again would re-embed ~114k chunks
+      (~20-45h, restart-fragile — weekly mddb-restart Sun 05:00), so the
+      surgical path was used instead: flat queryVector@768 -> unique doc keys
+      -> GET /v1/get -> POST /v1/delete -> POST /v1/add (same contentMd/meta/
+      lang). /v1/add skips re-embed on content-hash match, so delete-first is
+      required (lesson from dispatch 25691231-212556).
+
+tooling: |
+  scripts/mddb/reembed-legacy-dim-docs.py — reusable targeted re-embed:
+  probes @<dim> via flat queryVector (topK=1000, threshold=-1.0), collects
+  unique doc keys, delete+adds each with queue-aware pacing
+  (--queue-max gates /v1/add on fresh vector-stats depth; stats older than
+  ~4min don't gate because stats compute takes 11s-2m31s every ~5min and a
+  stale snapshot parked workers indefinitely), rescue file on ADD failure
+  after successful delete. Queue cap is 1000 and overflow DROPS embeds —
+  observed depth ~960 during the devin-tony pass with dropped=0.
+
+observations: |
+  - mddb vector-search results are per-DOCUMENT (best chunk), so @768 hit
+    count = number of docs carrying >=1 legacy-dim chunk.
+  - @768 doc count for devin-tony drifted upward between passes (752 -> 761
+    -> 494 -> 94) — persisted 768 vectors keep surfacing in the index after
+    the restart; each probe+clear pass converges it. Verify with a final
+    --fail-on-768 sweep, not a single probe.
+  - Embed throughput on devin-tony docs is chunk-bound: session docs run
+    6-35 chunks each; upstream 504s ("no upstream answered in time", shim
+    timeout_s=16) trigger retries (maxAttempts=50) — drain takes tens of
+    minutes for ~900 docs even though the HTTP phase takes ~25min.
+  - vector-stats queue.depth is computed on a ~5min cadence and can be
+    >4min stale — do not gate tightly on it.
+
+verification: |
+  python3 scripts/mddb/probe-vector-dims.py --fail-on-768
+  (all 43 :11023 collections; exits 1 on any @768>0)
