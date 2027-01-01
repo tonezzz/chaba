@@ -1547,17 +1547,30 @@ def verify_gate(card: dict, probe: dict, repo: Path, head: str,
                 if prior:
                     return {"hold": True, "why": prior}
     ok_a, why_a = unit_exit(probe, card)
-    if prof_state == "pending" and ok_b is False:
-        # zero commits is EXPECTED for a profile-run (the artifact
-        # lands under gitignored evals/) — failing here requeues the
-        # card while the runner's own closeout is still deciding the
-        # artifact verdict (the OPS-2558 overnight retry burn). Hold
-        # as unproven either way: finish_profile_dispatch owns the
-        # pass/fail call (it re-runs the held-out verifier itself),
-        # and a nonzero exit there posts verified=False through the
-        # normal finish path — the sweep must not double-fail a paid
-        # run on a bare exit code.
-        return {"hold": True,
+    if prof_state == "pending":
+        # a pending profile-run is NEVER auto-merged, whatever the
+        # branch delta. Zero commits is EXPECTED for an artifact
+        # profile-run (the deliverable lands under gitignored evals/) —
+        # and branch-code runs carry commits BY DESIGN, which is
+        # exactly why the delta must not count as verification:
+        # pending_independent means the merge waits for the out-of-band
+        # independent_devin attestation, and a closeout that failed
+        # before writing any verdict is doubly unproven. The OPS-3960
+        # incident (2027-01-01): the closeout false-held on the
+        # write-root audit bug, no verdict landed, and the sweep merged
+        # the branch on exit=0 + 2-files-changed — independent review
+        # bypassed. (The OPS-3865 pilot only LOOKED correct: the
+        # attestation happened to land before the sweep pass — the hold
+        # was never enforced here.) Hold as unproven either way:
+        # finish_profile_dispatch owns the pass/fail call and a nonzero
+        # exit there posts verified=False through the normal finish
+        # path — the sweep must not double-fail a paid run on a bare
+        # exit code. There is deliberately NO merged-branch exception:
+        # the sweep cannot tell an attestation-authorized merge from an
+        # unauthorized one, so the verified stamp for a pending run must
+        # come from the attestation channel itself (the attester stamps
+        # when merging) — never from sweep bookkeeping.
+        return {"hold": True, "profile_pending": True,
                 "why": f"{prof_why}; unit: {why_a}"}
     if ok_b is False:
         # push-grace deferral (KNB-3219 / OPS-3216 demo): exit_code's
@@ -3692,6 +3705,25 @@ def _merge_head(card: dict, probe: dict, repo_name: str, repo: Path,
             gc_runner_worktree(card, runner, probe, head, tid, dry)
         return stamp_gate_result(
             f"{probe.get('branch')} already in {base_ref}")
+    # pending_independent is a MERGE hold, not just a stamp hold
+    # (OPS-3960, 2027-01-01): branch-code's contract is explicit —
+    # "output NOT merged (session branch + worktree kept); merge
+    # requires an independent attestation". Every other hold verdict
+    # still merges (the sweep's job is landing stranded work), but a
+    # pending profile-run's commits must wait for the out-of-band
+    # independent_devin attestation. Without this interception the
+    # sweep merged OPS-3960's branch on exit=0 + files-changed with no
+    # attestation anywhere in the loop — and the OPS-3865 pilot only
+    # LOOKED supervised because its attestation happened to land before
+    # the sweep pass. m["ancestor"] is already handled above: once the
+    # attestation channel merges the branch there is nothing left to
+    # block; the verified stamp itself still never comes from the
+    # sweep for a pending run — the attester owns it.
+    if g.get("profile_pending"):
+        return stamp_gate_result(
+            f"{probe.get('branch')} NOT merged — independent_devin "
+            "attestation pending")
+
     # shadow-flagged heads don't re-attempt the doomed merge every pass —
     # a new head sha re-checks from scratch
     if (a.get("sweep") or {}).get("shadow_blocked") == head[:12]:

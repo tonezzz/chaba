@@ -440,6 +440,26 @@ class Case(unittest.TestCase):
         self.assertFalse(sw.get("zero_commit"), sw)
         self.assertEqual(c.get("column"), "review")
 
+    def test_profile_run_pending_with_branch_commits_holds_no_merge(self):
+        # OPS-3960 incident (2027-01-01): branch-code runs carry commits
+        # BY DESIGN — so a pending closeout verdict with a non-empty
+        # branch fell through the old `pending and ok_b is False` hold
+        # and auto-merged on exit=0 + files-changed, bypassing the
+        # independent_devin attestation entirely. (The OPS-3865 pilot
+        # only looked correct — the attestation happened to land before
+        # the sweep pass.) Pending must hold whatever the branch delta;
+        # the merge belongs to the attestation channel.
+        self._profile_run_meta()
+        commit(self.wt, "branch_work.py", "x = 1\n", "branch work")
+        card = self.write_card()
+        ms.sweep_card(card, {}, dry=False)
+        c = self.read_card()
+        a = c["action"]
+        self.assertIsNot(a.get("verified"), True)
+        self.assertTrue((a.get("sweep") or {}).get("verify_hold"),
+                        (a.get("sweep"), c.get("comms")))
+        self.assertFalse(self.remote_has("master", "branch_work.py"))
+
     def test_profile_run_evidence_for_other_card_holds(self):
         # a profile-verified.json naming a DIFFERENT card is not this
         # card's deliverable — pending, not verified.
