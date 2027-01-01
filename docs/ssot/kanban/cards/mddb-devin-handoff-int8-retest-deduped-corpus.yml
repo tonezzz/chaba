@@ -1,7 +1,7 @@
 id: mddb-devin-handoff-int8-retest-deduped-corpus
 title: Re-test int8+diskOnlyVectors on devin-handoff now that near-dups are merged
 column: doing
-updated: 2027-01-02 06:06
+updated: 2027-01-02 06:08
 priority: high
 spec_verified: '2027-01-01'
 tags:
@@ -581,6 +581,13 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc03 apply=True check=False rc=0 dur=10s git=a5187c638eb
     host=idc02 user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2027-01-02 06:08
+  from: devin
+  text: 'RESULT: KEEP. Consumer path (filterMeta status=active) top-10 Jaccard vs flat = 1.0000 on all 13 queries,
+    scores bit-identical, golden r@10=1.0. Caveat: UNFILTERED Jaccard=0.27 — superseded dup vectors still in the
+    vector index (dedup changed meta, not the index); filed MEM-4020 for index-side/API-side fix. RSS 3.54->3.09GB,
+    .ann checkpoint 110MB persisted, latency ~2x (diskOnly rescore). Report: docs/reports/mddb-eval-2027-01-02/int8-retest-report.md
+    + ssot job docs/ssot/jobs/mddb/2027-01-02-de'
 action:
   type: dispatch
   status: running
