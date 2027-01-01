@@ -1591,7 +1591,8 @@ def decide(items: list[dict], payloads: dict,
                      "playbook_rel": it.get("playbook") if census_pair else None,
                      "host_limit": it.get("host") if census_pair else None,
                      # OPS-3954 shadow attribution — work-kind sub-line +
-                     # TRL gate-evidence marker; never affects verdicts.
+                     # TRL gate-evidence marker; sub_line is informational,
+                     # gate_evidence feeds the would-flag pass below.
                      "sub_line": sub_line,
                      "gate_evidence": gate_ev,
                      # census records persist the gate var — the dry-run
@@ -1639,6 +1640,17 @@ def decide(items: list[dict], payloads: dict,
             p["reason"] = (f"line {p['line']} capacity full "
                            f"({s['claimed'] + s['queued'] + s.get('allocated', 0)}"
                            f"/{s['capacity']})")
+
+    # TRL gate flag (OPS-3954 task 3): a sub-line card cleared for
+    # dispatch whose spec carries no gate evidence (graveyard search,
+    # scorecard, holdout, stage artifact...) is flagged instead of
+    # queued — shadow only, measures flag precision before enforcement.
+    for p in plan:
+        if (p["verdict"] == "would-queue" and p.get("sub_line")
+                and p.get("gate_evidence") is False):
+            p["verdict"] = "would-flag"
+            p["reason"] = ("trl-gate: no graveyard/gate evidence in "
+                           "spec — SCREEN-entry flag (shadow, OPS-3954)")
 
     # Reroute pass (OPS-3866 phase 4): a QUEUED card is stalled when its
     # lane is gated but the classifier would place it on a line with
