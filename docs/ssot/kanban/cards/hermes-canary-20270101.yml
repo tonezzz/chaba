@@ -1,0 +1,82 @@
+id: hermes-canary-20270101
+title: Hermes executor canary 2027-01-01 (shadow seed lessons, Devin-substitute probe)
+column: backlog
+updated: 2027-01-01 19:32
+brief: Shadow-mode canary for executor=hermes on idc02 — replay 2 seeded lessons through the bounded lesson_polish
+  runner; verifies the lane end-to-end after today's live-upsert run (lesson-polish-run 10/10).
+priority: low
+tags:
+- hermes
+- canary
+- lesson-polish
+- shadow
+spec: 'executor=hermes, task_class=lesson_polish, target_host=idc02, hermes_seed_file=evals/hermes-lesson-polish/seed-2026-12-29.json,
+  hermes_max_lessons=2. Seed files force HERMES_LIVE_UPSERT=0 (shadow-only) — no lesson writes. Evidence: ~/.local/share/devin-dispatch/tasks/<tid>/verdict.json
+  on idc02; finish_hermes_lane posts pass/fail to review. Compare vs hermes-canary-20261231-v2 (1/1 pass) and lesson-polish-run
+  (10/10 live).'
+action:
+  type: dispatch
+  repo: chaba
+  executor: hermes
+  target_host: idc02
+  task_class: lesson_polish
+  hermes_seed_file: evals/hermes-lesson-polish/seed-2026-12-29.json
+  hermes_max_lessons: 2
+  touched_paths:
+  - evals/hermes-lesson-polish/seed-2026-12-29.json
+  - host:idc02
+  status: queued
+  queued_at: 1798806727
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3981
+comms:
+- at: 2027-01-01 19:32
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 19:32
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 19:32
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 19:32
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 19:32
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ansible-fleet-services-drift-fix (host:idc02); hermes-lane-expansion-eval-admit-bounded-e4923a
+    (host:idc02); mddb-preupgrade-offsite-copies-no-prune-path (host:idc02); oc-canary-litellm-spend-v3-20270101
+    (host:idc02) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 19:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hermes-lane-expansion-eval-admit-bounded-e4923a'' (backlog/queued
+    shares bounded, herme, lesson, polish)'
+- at: 2027-01-01 19:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mn01-xmeye-vms-archived-2027-01-01'' (backlog/idle shares 2027,
+    local, share)'
+- at: 2027-01-01 19:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares force,
+    shadow)'
+- at: 2027-01-01 19:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''iteration-dry-run-starvation-dryrun-max-751ad3'' (backlog/queued
+    shares max)'
+- at: 2027-01-01 19:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (review/done shares max)'
+- at: 2027-01-01 19:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-research-repo-create'' (backlog/idle shares seed)'
+- at: 2027-01-01 19:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-skill-gym-tools-for-clawbot-herm-2eef71'' (backlog/idle
+    shares herme)'
+- at: 2027-01-01 19:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-us-edgar-fox-shares-0-421-unit-scale-b178e5'' (backlog/queued
+    shares share)'
