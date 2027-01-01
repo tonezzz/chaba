@@ -1,7 +1,7 @@
 id: oc-feed-kanban-stale-cards
 title: Audit kanban cards stuck in doing/review past their freshness window
-column: doing
-updated: 2027-01-02 00:20
+column: backlog
+updated: 2027-01-02 00:21
 priority: medium
 tags:
 - opencode-lane
@@ -58,15 +58,15 @@ action:
     timeout_s: 420
   touched_paths:
   - docs/ssot/kanban/cards
-  status: running
+  status: failed
   queued_at: 1798823890
   attempts: 2
-  last_failure: 'exit=1 tatus=1/FAILURE | devin-task-oc-feed-kanban-stale-cards-1798823713.service: Failed with
-    result ''exit-code''. | devin-task-oc-feed-kanban-stale-cards-1798823713.service: Consumed 1min 25.134s CPU
-    time, 634.0M memory peak, 0B memory swap peak.'
-  result: 'exit=1 tatus=1/FAILURE | devin-task-oc-feed-kanban-stale-cards-1798823713.service: Failed with result
-    ''exit-code''. | devin-task-oc-feed-kanban-stale-cards-1798823713.service: Consumed 1min 25.134s CPU time, 634.0M
-    memory peak, 0B memory swap peak.'
+  last_failure: 'exit=1 vice: Main process exited, code=exited, status=1/FAILURE | devin-task-oc-feed-kanban-stale-cards-1798823914.service:
+    Failed with result ''exit-code''. | devin-task-oc-feed-kanban-stale-cards-1798823914.service: Consumed 1min
+    22.259s CPU time.'
+  result: 'exit=1 vice: Main process exited, code=exited, status=1/FAILURE | devin-task-oc-feed-kanban-stale-cards-1798823914.service:
+    Failed with result ''exit-code''. | devin-task-oc-feed-kanban-stale-cards-1798823914.service: Consumed 1min
+    22.259s CPU time.'
   runner: con01
   task_id: oc-feed-kanban-stale-cards-1798823914
 ref: KNB-3986
@@ -291,6 +291,9 @@ comms:
 - at: 2027-01-02 00:20
   from: chaba
   text: 'closeout reverify failed 3x, holding: staged profile closeout held: profile controller did not exit successfully'
+- at: 2027-01-02 00:21
+  from: con01
+  text: 'finished (failed): exit=1 vice: Main process exited, code=exited, status=1/FAILURE | devin-task-oc-feed-kanban-stale-cards-1798823914.servi
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
 claim:
   since: 2027-01-02 00:18
-  session: oc-feed-kanban-stale-cards-1798823914
