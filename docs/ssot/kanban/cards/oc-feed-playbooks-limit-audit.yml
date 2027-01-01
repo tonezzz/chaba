@@ -1,7 +1,7 @@
 id: oc-feed-playbooks-limit-audit
 title: Audit Ansible playbooks for unscoped hosts or missing check guards
-column: doing
-updated: 2027-01-01 15:29
+column: review
+updated: 2027-01-01 15:30
 priority: medium
 tags:
 - opencode-lane
@@ -58,17 +58,18 @@ action:
     timeout_s: 420
   touched_paths:
   - ansible/playbooks
-  status: running
+  status: done
   queued_at: 1798792013
   attempts: 2
-  result: 'exit=1 ice: Main process exited, code=exited, status=1/FAILURE | devin-task-oc-feed-playbooks-limit-audit-1798791894.service:
-    Failed with result ''exit-code''. | devin-task-oc-feed-playbooks-limit-audit-1798791894.service: Consumed 44.735s
-    CPU time.'
+  result: 'exit=0 IM_MODULE='''' SDL_IM_MODULE='''' XMODIFIERS='''' |   Set IM_CONFIG_CURRENT_DESKTOP <- ''UNDEFINED''
+    | devin-task-oc-feed-playbooks-limit-audit-1798792050.service: Consumed 1min 4.488s CPU time over 1min 59.771s
+    wall clock time, 548.2M memory peak.'
   last_failure: 'exit=1 ice: Main process exited, code=exited, status=1/FAILURE | devin-task-oc-feed-playbooks-limit-audit-1798791894.service:
     Failed with result ''exit-code''. | devin-task-oc-feed-playbooks-limit-audit-1798791894.service: Consumed 44.735s
     CPU time.'
   runner: tony-omen
   task_id: oc-feed-playbooks-limit-audit-1798792050
+  verified: true
 ref: AUD-3963
 comms:
 - at: 2027-01-01 15:24
@@ -125,6 +126,22 @@ comms:
 - at: 2027-01-01 15:29
   from: chaba
   text: 'closeout reverify failed 3x, holding: staged profile closeout held: profile controller did not exit successfully'
+- at: 2027-01-01 15:30
+  from: tony-omen
+  text: 'finished (ok): exit=0 IM_MODULE='''' SDL_IM_MODULE='''' XMODIFIERS='''' |   Set IM_CONFIG_CURRENT_DESKTOP
+    <- ''UNDEFINED'' | devin-task-oc-feed'
+- at: 2027-01-01 15:30
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/oc-feed-playbooks-limit-audit-1798792050/artifact.out
+    sha256=c5eb946a3799bc79d06e3e3760952a712926e013e9767d655a4766da7a623a97; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2027-01-01 15:30
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/oc-feed-playbooks-limit-audit-1798792050/artifact.out
+    sha256=c5eb946a3799bc79d06e3e3760952a712926e013e9767d655a4766da7a623a97; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-oc-feed-playbooks-limit-audit-1798792050'',
+    ''commit'', ''-q'', ''-m'', ''artifact: oc-feed-playbooks-limit-audit verified opencode profile-run output'',
+    ''--'', ''evals/opencode-lan'
 claim:
   since: 2027-01-01 15:27
-  session: oc-feed-playbooks-limit-audit-1798792050
+review_kind: verify
