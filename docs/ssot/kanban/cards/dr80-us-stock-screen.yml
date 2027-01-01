@@ -1,7 +1,7 @@
 id: dr80-us-stock-screen
 title: DR80 US-stock screen — the tradeable THB US-equity lane has zero signal
 column: backlog
-updated: 2027-01-01 10:51
+updated: 2027-01-01 13:44
 brief: 'Coverage gap found in TG report audit (BEN-2588): Paotang/Krungthai DR80 gives ~20 US mega-caps tradable
   in THB on the SET board, but no screen/signal exists for them. Build path: (1) fetch DR price history — DRs trade
   on SET so siamchart/yahoo SETDR tickers likely work (verify symbol format first); (2) replicate the buy-zone screen
@@ -84,6 +84,15 @@ comms:
 
     - canonical_refs: card dr80-us-stock-screen (comms 2027-01-01); commit 84fc2155f69 (forecast_resolve prefix
     fix +'
+- at: 2027-01-01 13:44
+  from: devin
+  text: 'EXTENDED-HISTORY BACKTEST (2027-01-01) — the negative-edge prior was regime-specific, not structural.
+
+
+    New live/dr80_screen_backtest.py (origin/master 44e6e096503): splices stock_chart5y pre-history onto the siamchart
+    series (validated per-ticker, overlap daily-return corr = 1.0 before accepting), recomputes the exact live zone
+    rule, detects zone ENTRIES, and — key methodological upgrade — runs TWO random controls: random-all-days and
+    random-days-above-SMA200, which separates the trend filter fr'
 action:
   sweep:
     stalled_claim: 2026-12-20 10:12
