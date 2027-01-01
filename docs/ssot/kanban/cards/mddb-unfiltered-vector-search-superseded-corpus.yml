@@ -1,0 +1,46 @@
+id: mddb-unfiltered-vector-search-superseded-corpus
+title: Unfiltered /v1/vector-search on deduped banks ranks superseded dup vectors (Jaccard 0.27 under int8)
+column: backlog
+updated: 2027-01-02 06:08
+spec: 'Found during mddb-devin-handoff-int8-retest-deduped-corpus (2027-01-02): dedup-merge stamped ~86k near-dup
+  docs superseded in ada-ha-bank-devin-handoff but the vectors remain in the vector index. filterMeta status=active
+  queries are perfect (Jaccard 1.0, scores bit-identical under int8+diskOnly), but UNFILTERED /v1/vector-search
+  top-10 Jaccard vs flat = 0.27 — the superseded dup vectors still dominate the quantized candidate window. Decide
+  and implement one: (a) exclude status=superseded docs from the vector index at write/reindex time (mddb-fork change),
+  (b) default filterMeta status=active for vector-search when caller passes none, or (c) accept and document that
+  unfiltered semantic search on deduped banks is unsupported. Evidence: docs/reports/mddb-eval-2027-01-02/ (flat-baseline.json
+  vs int8-after.json, jaccard-vs-flat.json).'
+ref: MEM-4020
+comms:
+- at: 2027-01-02 06:08
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-02 06:08
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-02 06:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-devin-handoff-int8-retest-deduped-corpus'' (doing/running
+    shares corpu, deduped, dup, handoff, int8, near)'
+- at: 2027-01-02 06:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-preupgrade-offsite-copies-no-prune-path'' (backlog/queued
+    shares 2027, exclude)'
+- at: 2027-01-02 06:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-selfcontained-corpus'' (doing/idle shares corpu, identical)'
+- at: 2027-01-02 06:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-cand1-breadth-tilt-card'' (backlog/idle shares decide,
+    remain)'
+- at: 2027-01-02 06:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-queued-cards-with-target-host-n-d4170a'' (review/done
+    shares none)'
+- at: 2027-01-02 06:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''embed-pool-overflow-tier-recurring-simul-894994'' (backlog/idle
+    shares semantic)'
+- at: 2027-01-02 06:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/queued shares decide)'
