@@ -151,6 +151,7 @@ from looplib.bridge import _bridge_exit_hit, _bridge_mark, _is_open_bridge, _ses
 from looplib.journal import plan_record, reconcile_record
 from looplib.market import _market_chart_png, _trendlines_photo, market_brief_text, news_items, screen_summary
 from looplib.marks import collect_marks, eod_marks_for_positions
+from looplib.panicdip import panic_dip_block, panic_dip_card_line, panic_dip_status
 from looplib.publish import _market_anchor, _market_anchor_set, _tg_send, _tg_send_photo, ensure_market_topic_id, market_topic_id, publish_event, push_journal_wiki
 from looplib.radar import sector_potential_block
 from looplib.regime import _close_series, regime_inputs, regime_postclose
@@ -235,10 +236,15 @@ def run_brief(a, log) -> int:
                   for k in trigger_order() if triggers.get(k)]
     sh_lines = shadow_book_lines(loop, folded)
     radar = sector_potential_block(data_dir, ledger, regime)
+    pdip = panic_dip_status(day)
+    pdip_line = panic_dip_card_line(pdip)
+    pdip_block_text = panic_dip_block(pdip)
     body_full = brief_text(day, plans, regime, n_open,
                            regime.get("errors"),
                            shadow_lines=sh_lines, trigger_lines_=trig_lines,
                            sector=radar)
+    if pdip_block_text:
+        body_full += "\n\n" + pdip_block_text
     # market consolidation (tg-market-brief-consolidation): the one
     # 08:45 message absorbs the 07:20 buy-zone screen card + the
     # wiki-market-news-digest items — screen card_text + sectioned
@@ -259,7 +265,8 @@ def run_brief(a, log) -> int:
     # plan table + reconcile body carry it durably).
     body = market_brief_text(day, plans, regime, n_open,
                              regime.get("errors"), sector=radar,
-                             screen=screen, news=news)
+                             screen=screen, news=news,
+                             card_extra=[pdip_line] if pdip_line else None)
     title = f"SET daily brief {day} — pre-open"
     idem = "daily-brief:" + day + ":" + hashlib.sha256(
         body.encode()).hexdigest()[:8]
