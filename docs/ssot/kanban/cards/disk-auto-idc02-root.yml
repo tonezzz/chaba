@@ -2,19 +2,19 @@ id: disk-auto-idc02-root
 title: Disk idc02 / fills in <7d
 brief: Disk space on idc02 (/) is running low — check the note for the rate and top growers, then free space or
   close the card.
-column: done
+column: review
 review_kind: triage
 tags:
 - ops-disk
 generated: disk-trend-watch
 area: monitoring
 priority: medium
-note: 'Auto-recovered 2027-01-01: idc02 / back in bounds (71%, slope 9.59 GiB/d)'
+note: 85% used, growing 9.8 GiB/day -> full in ~4.7d
 help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. Responder loop
   (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: '2027-01-01'
+updated: 2027-01-01 13:47
 ansible: 'na: uncategorized — triage on first touch'
 comms:
 - at: 2026-12-31 14:52
@@ -37,3 +37,10 @@ comms:
     (6.7G migration leftovers), ~/wt-salvage (7.6G old dispatch tarballs), ~/.cache/{huggingface,ultralytics-yolo-venv,pip}
     (~6.3G regenerable). / now 71% (204G/290G, 86G free) — down from 85%. Remaining retention decisions still open:
     ~/colibri-models 22G, ~/mddb-backups-idc03 '
+- at: 2027-01-01 13:47
+  from: devin
+  text: 'RETENTION EXECUTED 2027-01-01 ~13:10 +07 (Tony-approved all three): (1) ~/.ollama/models deleted entirely
+    — 6.3G ORPHANED dir: live ollama runs in podman named volume ollama-data, host dir held stale manifests+blobs
+    for llama3.2/qwen3/4b/phi3 pulled Dec 29 (kept id_ed25519 keys). (2) ~/colibri-models/qwen36-35b deleted — 22G
+    HF model for colibri-bench needing gs64-ab branch still pending upstream; re-downloadable. (3) ~/mddb-backups-idc03
+    pre-2.19.14 upgrade snapshots deleted (~4G; upgrade stabl'
