@@ -269,8 +269,12 @@ class LanesRestructureTest(unittest.TestCase):
                  patch.object(self.api, "AGY_LANE_DAILY_CAP", 0), \
                  patch.object(self.api, "AGY_LANE_DAILY_TOKEN_CAP", 1000), \
                  patch.object(self.api, "AGY_LANE_QUOTA_HIGH_WATER", 0.5), \
-                 patch.object(self.api, "_ready_load", return_value={"hosts": {}}):
+                 patch.object(self.api, "_ready_load", return_value={"hosts": {}}), \
+                 patch("time.time", return_value=1798700000.0):
                 # meter accumulates via do_agy_usage; below high-water passes
+                # (time.time pinned so do_agy_usage's implicit clock lands
+                # on the same ICT day as the gate's now_ts — real-clock
+                # writes day-rollover-reset under fixed now_ts checks)
                 self.api.do_agy_usage({"tokens": 400})
                 why, _ = self.api._agy_lane_gate_check([], now_ts=1798700000)
                 self.assertEqual(why, "")
