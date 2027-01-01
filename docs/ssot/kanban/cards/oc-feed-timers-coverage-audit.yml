@@ -1,0 +1,100 @@
+id: oc-feed-timers-coverage-audit
+title: Audit ssot.jobs.yml timer entries against rendered unit specs
+column: backlog
+updated: 2027-01-01 15:24
+priority: medium
+tags:
+- opencode-lane
+- feedstock
+- OPS-3940
+spec: 'Read-only SSOT audit report: inspect docs/ssot/ for job/timer entries missing host, cadence, or command fields,
+  and flag duplicate job IDs or retired hosts still listed as active. Cite exact YAML paths and verbatim lines.
+  No edits.'
+action:
+  type: dispatch
+  repo: chaba
+  model: litellm/gemini-3.5-flash-lite
+  executor: opencode
+  agent_profile: ssot-research
+  artifact: evals/opencode-lane/out/oc-feed-timers-coverage-audit.json
+  task_class: report
+  lane: free_lane
+  lane_envelope:
+    id: oc-feed-timers-coverage-audit
+    card: oc-feed-timers-coverage-audit
+    task_class: report
+    stage: S1
+    target_host: mn01
+    executor: opencode
+    profile: ssot-research
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/oc-feed-timers-coverage-audit.json
+      schema: 'evals/opencode-lane/profiles/ssot-research/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ssot-research/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  touched_paths:
+  - docs/ssot
+  status: queued
+  queued_at: 1798791882
+ref: AUD-3964
+comms:
+- at: 2027-01-01 15:24
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 15:24
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 15:24
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): conformance-sweep-20261231 (docs/ssot) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2027-01-01 15:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-sweep-20261230'' (backlog/idle shares against, listed)'
+- at: 2027-01-01 15:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-sweep-20261231'' (backlog/queued shares against, listed)'
+- at: 2027-01-01 15:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/done shares command, exact)'
+- at: 2027-01-01 15:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares edit,
+    yaml)'
+- at: 2027-01-01 15:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-status-signals'' (review/done shares field)'
+- at: 2027-01-01 15:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-nvme0n1'' (review/done shares inspect)'
+- at: 2027-01-01 15:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-sdc'' (review/done shares inspect)'
+- at: 2027-01-01 15:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-set-fcf-scorer-consumer'' (backlog/queued shares field)'

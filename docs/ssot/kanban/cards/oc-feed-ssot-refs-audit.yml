@@ -1,0 +1,97 @@
+id: oc-feed-ssot-refs-audit
+title: Audit SSOT cross-references and missing target paths
+column: backlog
+updated: 2027-01-01 15:24
+priority: medium
+tags:
+- opencode-lane
+- feedstock
+- OPS-3940
+spec: 'Read-only SSOT audit report: inspect docs/ssot/infrastructure/ YAML files for cross-references to scripts/
+  or ansible/playbooks/ paths and list any referenced paths that do not exist in the repo. Provide counts, the missing-path
+  list, and resolvable file citations with verbatim quotes. No code or file changes.'
+action:
+  type: dispatch
+  repo: chaba
+  model: litellm/gemini-3.5-flash-lite
+  executor: opencode
+  agent_profile: ssot-research
+  artifact: evals/opencode-lane/out/oc-feed-ssot-refs-audit.json
+  task_class: report
+  lane: free_lane
+  lane_envelope:
+    id: oc-feed-ssot-refs-audit
+    card: oc-feed-ssot-refs-audit
+    task_class: report
+    stage: S1
+    target_host: idc02
+    executor: opencode
+    profile: ssot-research
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/oc-feed-ssot-refs-audit.json
+      schema: 'evals/opencode-lane/profiles/ssot-research/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ssot-research/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  touched_paths:
+  - ansible/playbooks
+  - docs/ssot/infrastructure
+  status: queued
+  queued_at: 1798791877
+ref: AUD-3962
+comms:
+- at: 2027-01-01 15:24
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 15:24
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 15:24
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-01 15:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-nvme0n1'' (review/done shares inspect)'
+- at: 2027-01-01 15:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-sdc'' (review/done shares inspect)'
+- at: 2027-01-01 15:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''sector-mom12-ls-record-monthly-borrow-qu-1ceff3'' (backlog/queued
+    shares quote)'
+- at: 2027-01-01 15:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/done shares change, list)'
+- at: 2027-01-01 15:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''oc-feed-devin-gov-trace'' (backlog/failed shares 3940, feedstock)'
+- at: 2027-01-01 15:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''oc-feed-disk-timer-health'' (review/done shares 3940, feedstock)'
+- at: 2027-01-01 15:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''oc-feed-stage-machine'' (backlog/failed shares 3940, feedstock)'
