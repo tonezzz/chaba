@@ -1,7 +1,7 @@
 id: mddb-fork-collection-embed-policy-scalab-45de73
 title: 'mddb-fork: collection embed policy + scalable stats walk (cms-scale DBs)'
 column: backlog
-updated: 2027-01-02 04:23
+updated: 2027-01-02 04:35
 tags:
 - mddb
 - idc03
@@ -24,13 +24,6 @@ spec: 'Follow-up from card mddb-cms-cpu-saturation-embed-retry-stor-a6c528 (2026
   on tony-dell -> staged quadlet rollout.'
 ref: MEM-0132
 comms:
-- at: 2026-12-19 21:37
-  from: devin
-  text: 'new evidence from mddb-embed-throughput-idc03 investigation (2026-12-19 ~21:45 ICT): DB now 39.0GB; /v1/stats
-    shows job-runs = 553,143 docs + 563,623 revisions + 5,201,756 metaIndexCount — the dominant DB mass driving
-    stats-walk cost (~5-6min), bbolt commit latency, and the ~3min/354k-vector rebuild on every restart (only chaba-glossary
-    has quantization=int8 so only it gets .ann checkpoints; flat indexes are not persistable). Host context: idc03
-    4-core/16GB at 0% idle, load ~10-12, mddbd ~165% C'
 - at: 2026-12-24 22:16
   from: devin
   text: 'card stamped: ansible=na: predates OPS-3150 gate — triaged on next touch by devin: OPS-3150 ansible-first
@@ -696,6 +689,9 @@ comms:
 - at: 2027-01-02 04:23
   from: chaba
   text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2027-01-02 04:35
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.88 > 0.75)'
 spec_verified: '2026-12-29'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 action:
