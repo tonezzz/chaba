@@ -210,6 +210,26 @@ DRYRUN_HOST_LIMITS = {"idc03", "tony-dell", "tony-omen", "tony-macbook",
                       "mn01", "con01", "idc02", "kk-mac", "kk-macbook"}
 
 
+def _bounded(cmd: list, secs: int) -> tuple[list, int]:
+    """Wrap cmd in `timeout -k` so expiry kills the whole process group.
+
+    subprocess.run(timeout=...) only signals the direct child — for
+    ansible-run.sh that is the bash wrapper, so ansible-playbook and its
+    forked workers survive as orphans stuck writing results to dead
+    pipes (zombie playbook processes, card
+    zombie-ansible-playbook-processes-on-ton-2ce972). timeout(1) puts
+    the command in its own process group and signals the group,
+    reaching grandchildren. Returns (argv, subprocess-timeout-backstop);
+    the backstop only fires if timeout(1) itself wedges. Without a
+    timeout binary (non-Linux) fall back to the unwrapped command +
+    plain timeout.
+    """
+    t = shutil.which("timeout")
+    if not t:
+        return list(cmd), secs
+    return [t, "-k", "30", str(secs), *cmd], secs + 90
+
+
 def _dryrun_limit(cid: str) -> str | None:
     if (cid or "").startswith("runner-auto-"):
         host = cid[len("runner-auto-"):]
@@ -334,14 +354,17 @@ def run_playbook_check(repo: Path, playbook_rel: str,
             argv = [exe, playbook_rel, "--check", "--diff", *extra]
 
         def runner():
-            return subprocess.run(argv, cwd=repo, capture_output=True,
-                                  text=True, timeout=timeout)
+            cargv, stimeout = _bounded(argv, timeout)
+            return subprocess.run(cargv, cwd=repo, capture_output=True,
+                                  text=True, timeout=stimeout)
     try:
         r = runner()
     except subprocess.TimeoutExpired:
         return {"error": f"timeout after {timeout}s"}
     except Exception as e:  # noqa: BLE001 — ledger must record, not crash
         return {"error": f"{type(e).__name__}: {e}"}
+    if r.returncode == 124:
+        return {"error": f"timeout after {timeout}s"}
     out = (r.stdout or "") + (r.stderr or "")
     changed = sum(int(m) for m in _RECAP_CHANGED.findall(out))
     res = {"playbook": playbook_rel, "rc": r.returncode,
@@ -417,14 +440,17 @@ def run_playbook_audit(repo: Path, playbook_rel: str,
             argv = [exe, playbook_rel]
 
         def runner():
-            return subprocess.run(argv, cwd=repo, capture_output=True,
-                                  text=True, timeout=timeout)
+            cargv, stimeout = _bounded(argv, timeout)
+            return subprocess.run(cargv, cwd=repo, capture_output=True,
+                                  text=True, timeout=stimeout)
     try:
         r = runner()
     except subprocess.TimeoutExpired:
         return {"error": f"timeout after {timeout}s"}
     except Exception as e:  # noqa: BLE001
         return {"error": f"{type(e).__name__}: {e}"}
+    if r.returncode == 124:
+        return {"error": f"timeout after {timeout}s"}
     out = (r.stdout or "") + (r.stderr or "")
     res = {"playbook": playbook_rel, "rc": r.returncode,
            "changed": sum(int(m) for m in _RECAP_CHANGED.findall(out)),
@@ -488,14 +514,17 @@ def run_playbook_apply(repo: Path, playbook_rel: str,
         argv = [exe, playbook_rel, "-e", f"card_id={card_id}", *extra]
     if runner is None:
         def runner():
-            return subprocess.run(argv, cwd=repo, capture_output=True,
-                                  text=True, timeout=timeout)
+            cargv, stimeout = _bounded(argv, timeout)
+            return subprocess.run(cargv, cwd=repo, capture_output=True,
+                                  text=True, timeout=stimeout)
     try:
         r = runner()
     except subprocess.TimeoutExpired:
         return {"error": f"timeout after {timeout}s"}
     except Exception as e:  # noqa: BLE001
         return {"error": f"{type(e).__name__}: {e}"}
+    if r.returncode == 124:
+        return {"error": f"timeout after {timeout}s"}
     out = (r.stdout or "") + (r.stderr or "")
     changed = sum(int(m) for m in _RECAP_CHANGED.findall(out))
     res = {"playbook": playbook_rel, "rc": r.returncode,

@@ -1,0 +1,103 @@
+title: "Zombie ansible-playbook orphans — root cause + group-kill timeout fix (card zombie-ansible-playbook-processes-on-ton-2ce972)"
+date: 2026-01-01
+dispatch: 25700101-214300-found-during-ops-3876-stage-1-
+card: zombie-ansible-playbook-processes-on-ton-2ce972
+ref: OPS-3876
+
+context: |
+  Card spec: two ansible-playbook --check runs on tony-dell never exited
+  (deploy-runner-tools.yml 9h28m, secrets-converge.yml --check 23h48m,
+  found during OPS-3876 Stage-1 dry-run verification 2026-12-31 ~20:10).
+  Suspected flock/ledger/runner-agent interference and a possible cause
+  of runner-auto-* drift refiling.
+
+root_cause: |
+  Python `subprocess.run(timeout=N)` kills ONLY the direct child on
+  expiry. ansible-playbook's linear strategy forks worker processes
+  (same cmdline, single-threaded) that inherit every fd — including the
+  result pipes back to the parent. When the parent is killed, workers
+  reparent to init (PPID=1) and block forever in `anon_pipe_write`
+  delivering results to pipes whose readers are dead (sibling orphans
+  keep the read ends open, so write() blocks instead of EPIPE).
+  Dispatch_iteration's dry-run checks (OPS-3876 Stage-1/2) invoke
+  scripts/ansible-run.sh via subprocess.run(timeout=300) — killing the
+  bash wrapper orphans BOTH ansible-playbook and its workers, the exact
+  shape of the reported zombies. The 12-31 zombies died in the
+  2026-12-31 20:21 reboot before this dispatch could inspect them.
+
+  Second mechanism (confirmed live 2026-01-01 ~14:21): a converge-check
+  style run inside a devin-desktop session left 4 orphaned
+  systemd-governance.yml --check --diff workers (idc03/con01/tony-omen/
+  tony-dell — exactly converge-check's CHECK_WORKERS=4 parallel lanes).
+  Forensics on the live orphans: PPID=1, 1 thread, no children, no TCP
+  sockets, wchan=anon_pipe_write, fd 5 = /tmp/pymp-*/listener-* unix
+  socket (multiprocessing listener inherited across fork), /proc/locks
+  showed ZERO locks held by the zombie pids — they do NOT hold the
+  flock, ansible-runs ledger, or runner-agent state. The ledger itself
+  (~/.local/state/chaba/ansible-runs.jsonl) writes only after ansible
+  exits, so hung runs simply never record — no corruption.
+
+verified_state: |
+  - 4 live orphans SIGTERM'd cleanly at ~21:50 (no SIGKILL needed);
+    /proc/<pid> gone, no ansible-playbook processes remain.
+  - No file locks held by orphans (checked /proc/locks for all 4 pids).
+  - runner-auto-* refiling is NOT zombie-caused: cards show
+    `review-sweep(runner-auto): still failing — N bootstrap violation(s)`
+    for genuine local-bin sha drift; convergence is tracked separately
+    (playbooks/local-bin-repo-converge.yml, PR #710). dispatch-iteration
+    iterations.jsonl shows zero timeout errors in scanned history.
+  - ansible.cfg had NO ssh keepalive: ~/.ssh/config carries only
+    ConnectTimeout=10 per host — an established-then-frozen ssh session
+    could hang forever (the original 9h/23h hangs).
+
+fix: |
+  Group-kill timeout everywhere ansible is spawned with a bound:
+  - scripts/ops/converge-check.py: _bounded() helper; run_check (420s)
+    + run_apply (APPLY_TIMEOUT) now wrap argv in `timeout -k 30 N`
+    (TERM at N, KILL at N+30, whole process group) + rc 124 -> the same
+    "timed out" verdict; subprocess backstop N+90.
+  - scripts/ops/config-drift-audit.py: same _bounded in run_audit.
+  - scripts/board/dispatch_iteration.py: same _bounded in
+    run_playbook_check / run_playbook_audit / run_playbook_apply
+    (DRYRUN_TIMEOUT=300) — covers both the ansible-run.sh wrapper path
+    and direct-binary fallback.
+  - scripts/ops/net-wedge-watchdog.py: ansible_restart ad-hoc restart
+    (ANSIBLE_TIMEOUT=180) same treatment.
+  - scripts/ada/disk-trend-watch.py: remediation --check/apply leg
+    (DISK_TREND_REMEDIATE_TIMEOUT=300) same treatment, inline.
+  - scripts/ops/ansible-doctor.py: become smoke ad-hoc (90s) same
+    treatment (also converts a previously uncaught TimeoutExpired
+    crash into a clean FAIL verdict).
+  - scripts/ansible-run.sh: opt-in ANSIBLE_RUN_TIMEOUT=<seconds> env
+    wraps "$BIN" in `timeout -k 30` for interactive/ad-hoc use. Header
+    documents the nesting hazard: a nested timeout() group escapes an
+    outer group kill, so programmatic callers must use their own
+    group-kill and NOT set the env.
+  - ansible/ansible.cfg [ssh_connection]: ssh_args now carries
+    ServerAliveInterval=30 ServerAliveCountMax=3 (~90s dead-peer
+    detection) while preserving the plugin defaults the option
+    replaces (-C -o ControlMaster=auto -o ControlPersist=60s).
+
+  timeout(1) verified on-host: `timeout -k 2 2` around a script that
+  forks `sleep 600 &` killed BOTH parent and grandchild (process-group
+  signal); plain subprocess.run(timeout=) would have orphaned the
+  grandchild — reproduced the bug class end-to-end.
+
+not_changed: |
+  - scripts/ops/triage-timer-alert-batch.py runs ansible-playbook with
+    NO timeout — manual --run remediation tool; attended use, left as
+    is (a bound could be added if it ever runs unattended).
+  - ansible-audit-board.sh / runner-tools-converge.sh / devin-fleet-
+    update.sh / security-plan-gate.sh call ansible-playbook from shell
+    with no inner timeout — their systemd units bound them via cgroup
+    kill (KillMode=control-group reaches every descendant regardless of
+    process group), so they cannot orphan through the timer path.
+  - No generalized orphaned-ansible reaper added — stray-process-
+    reaper.py only covers opencode-pty descendants; follow-up card
+    filed for an ansible-worker reaper if zombie recurrences appear.
+
+verify: |
+  - python3 -m pytest tests/ops tests/board — 940 tests pass.
+  - py_compile clean on all edited files; bash -n clean on ansible-run.sh.
+  - Live check: `ps -eo pid,ppid,etime,cmd | grep playbook` shows zero
+    orphaned ansible processes; /proc/locks clean.

@@ -49,6 +49,7 @@ Usage:
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -157,19 +158,41 @@ def probe_ssh(host: str) -> tuple[str, dict]:
 
 
 # ------------------------------------------------------------- remediation
+def _bounded(cmd: list, secs: int) -> tuple[list, int]:
+    """Wrap cmd in `timeout -k` so expiry kills the whole process group.
+
+    subprocess.run(timeout=...) only signals the direct child — for
+    ansible-run.sh that is the bash wrapper, so ansible and its children
+    survive as orphans (zombie playbook processes, card
+    zombie-ansible-playbook-processes-on-ton-2ce972). timeout(1) puts the
+    command in its own process group and signals the group, reaching
+    grandchildren. Returns (argv, subprocess-timeout-backstop); the
+    backstop only fires if timeout(1) itself wedges. Without a timeout
+    binary (non-Linux) fall back to the unwrapped command + plain
+    timeout.
+    """
+    t = shutil.which("timeout")
+    if not t:
+        return list(cmd), secs
+    return [t, "-k", "30", str(secs), *cmd], secs + 90
+
+
 def ansible_restart(host: str) -> tuple[bool, str]:
     """ansible ad-hoc NetworkManager restart via the repo's canonical
     entrypoint (pins ANSIBLE_CONFIG, vault password file, run ledger)."""
     script = REPO / "scripts" / "ansible-run.sh"
     cmd = [str(script), "ad", host, "-m", "service",
            "-a", "name=NetworkManager state=restarted", "--become"]
+    cargv, stimeout = _bounded(cmd, ANSIBLE_TIMEOUT)
     try:
-        r = subprocess.run(cmd, capture_output=True, text=True,
-                           timeout=ANSIBLE_TIMEOUT)
+        r = subprocess.run(cargv, capture_output=True, text=True,
+                           timeout=stimeout)
     except subprocess.TimeoutExpired:
         return False, "ansible-run.sh timed out"
     except Exception as e:
         return False, f"{type(e).__name__}: {e}"
+    if r.returncode == 124:
+        return False, "ansible-run.sh timed out"
     out = (r.stdout + r.stderr).strip()
     # ad-hoc recap prints e.g. "mn01 | CHANGED => {...}" / "SUCCESS =>";
     # rc==0 is the reliable signal — keep the tail for the card comment.
