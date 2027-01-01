@@ -115,6 +115,22 @@ class CardSetTaskClassTest(unittest.TestCase):
                 card, {"set": {"task_class": "report"},
                        "reason": "x"}, "devin")
 
+    def test_task_class_edit_clears_inconsistent_kk_mac_executor(self):
+        # OPS-3914: /card create auto-routed executor=kk_mac_local +
+        # task_class=summary, then /card-set landed task_class=report_triage
+        # + lane=free_lane without executor in set -> stale executor
+        # must be cleared so the card does not hard-stick.
+        card = self._card(action={
+            "type": "dispatch", "status": "queued",
+            "executor": "kk_mac_local", "task_class": "summary"})
+        self.api.do_card_set(
+            card, {"set": {"task_class": "report_triage",
+                           "lane": "free_lane"},
+                   "reason": "re-route to free_lane"}, "devin")
+        self.assertNotIn("executor", card["action"])
+        self.assertEqual(card["action"]["task_class"], "report_triage")
+        self.assertEqual(card["action"]["lane"], "free_lane")
+
 
 if __name__ == "__main__":
     unittest.main()
