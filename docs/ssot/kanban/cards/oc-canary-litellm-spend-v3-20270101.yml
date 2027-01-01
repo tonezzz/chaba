@@ -1,0 +1,78 @@
+id: oc-canary-litellm-spend-v3-20270101
+title: LiteLLM alias spend report, last 24h (opencode lane canary)
+column: backlog
+updated: 2027-01-01 09:20
+priority: low
+tags:
+- opencode-lane
+- canary
+- report
+spec: 'Read-only analysis. Report the last 24 hours of LiteLLM gateway usage per requested model alias: call counts,
+  success vs failure counts, total USD spend. Access path: the gateway spend data — see docs/ssot/infrastructure/ssot.llm-gateway.yml
+  for the declared query route (SpendLogs or the admin spend endpoints on idc02). List the top 5 aliases by spend
+  and flag any alias showing spend with zero successes. Deliverable: JSON artifact per the lane contract with fields
+  card, host, findings, evidence, recommendation. Observational task only; the read-only toolset suffices and no
+  system changes are expected.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798770048
+  touched_paths:
+  - docs/ssot/infrastructure/ssot.llm-gateway.yml
+  - host:idc02
+  task_class: verify_only
+  executor: antigravity
+  executor_source: queue
+comms:
+- at: 2027-01-01 09:20
+  from: chaba
+  text: auto-routed to executor=antigravity (task_class=verify_only; claude pool unavailable)
+- at: 2027-01-01 09:20
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 09:20
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 09:20
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 09:20
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 09:20
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): mddb-embed-coldcopy-delete-20261227 (host:idc02);
+    oc-canary-litellm-spend-20270101 (docs/ssot/infrastructure/ssot.llm-gateway.yml, host:idc02); oc-degraded-mode-canary-litellm-spend-20261231
+    (host:idc02); opencode-phone-termux-proxy-durable-spec-gap (host:idc02) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2027-01-01 09:20
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-01 09:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (doing/running shares change, field)'
+- at: 2027-01-01 09:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares artifact, total)'
+- at: 2027-01-01 09:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-set-fcf-scorer-consumer'' (backlog/queued shares field, zero)'
+- at: 2027-01-01 09:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cf-agents-platform-pilot'' (review/idle shares aliase)'
+- at: 2027-01-01 09:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-status-signals'' (review/done shares field)'
+- at: 2027-01-01 09:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares expected)'
+- at: 2027-01-01 09:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''declare-emergency-watchdog-user-units-in-a3363d'' (backlog/idle
+    shares expected)'
+ref: OPS-3915
