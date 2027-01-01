@@ -1,7 +1,7 @@
 id: fleet-status-distinguish-saturation-shed-388b6a
 title: 'fleet-status: distinguish saturation-shed skips from stale producers'
 column: review
-updated: 2027-01-01 18:00
+updated: 2027-01-01 18:06
 priority: low
 spec: 'Observed 2026-12-31 ~19:40 ICT: 4 idc03 backup producers (yomi-backup, secrets-backup, obsidian-vault-backend,
   restic-idc03-gdrive) flagged stale (>26h) in fleet-status/runner-auto review cards. Root cause: all show journal
@@ -78,5 +78,12 @@ comms:
 - at: 2027-01-01 18:00
   from: devin
   text: moved backlog -> review
+- at: 2027-01-01 18:06
+  from: devin
+  text: 'PR #728 MERGED (squash, admin — review-required branch policy). No install step: pure-python consumers
+    pick it up on next idc03 repo-sync/kanban-commit pull (~15min cadence). End-to-end verification pending next
+    real shed window: expect SHED tags in backup-freshness-watch output + "N shed-deferred" in fleet-status digest
+    + zero new backup-auto-freshness stale comments. Mechanism itself verified live: probe returns shed for shed-skipped
+    idc03 units, clean for healthy tony-dell units; probe failur'
 spec_verified: '2026-12-31'
 review_kind: verify
