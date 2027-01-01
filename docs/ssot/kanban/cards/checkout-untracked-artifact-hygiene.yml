@@ -1,7 +1,7 @@
 id: checkout-untracked-artifact-hygiene
 title: Checkout untracked-artifact hygiene — audit-auto cards, collision litter, fleet lint wiring
 column: backlog
-updated: 2026-12-31 17:14
+updated: 2027-01-01 10:59
 brief: 'Follow-up to PRs #555/#560 (stranded docs/ssot artifacts in tony-dell mirror).'
 priority: medium
 spec: 'Three leftovers from the 2026-12-30 untracked-artifact dig:
@@ -516,6 +516,13 @@ comms:
   from: devin
   text: 'put on hold — kanban-iteration-control consolidation (OPS-3866): Tony directive — all dispatch/ansible-iteration
     work consolidates into one session; do not re-queue until OPS-3866 releases it'
+- at: 2027-01-01 10:59
+  from: devin
+  text: 'mddb-binlog stray root cause FOUND+FIXED (PR #692, merged 075283b): the canary''s REPO=parents[2] resolved
+    to ~/CascadeProjects, so scripts/lib never hit sys.path, inbox_door import silently fell back, and local_writable()
+    returned True forever — every alert took the file-write branch into the readonly mirror. #565 fixed inbox_repo
+    but the fallback masked it; monitor log confirms 100% ''inbox written'', 0% ''/inbox'' since merge. 10 post-fix
+    strays tar-backed-up to /tmp/mddb-binlog-strays-2027-01-01.'
 spec_verified: '2026-12-30'
 ansible: 'na: repo-code-work, no infra mutation'
 action:
