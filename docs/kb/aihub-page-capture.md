@@ -72,8 +72,26 @@ the queue, so each runs once.
 |---|---|---|
 | `navigate_capture` | `url`, `slug?` | opens/finds the tab and dumps the page. **Preferred** — no eval, immune to CSP. |
 | `navigate` | `url`, `new_tab?`, `active?` | open/goto only. |
-| `eval_js` | `url` or `tab_id`, `code`, `world?` | needs the extension's "Allow User Scripts" toggle (Chrome ≥138) and a CSP that allows it; returns `data`. |
+| `eval_js` | `url` or `tab_id`, `code`, `world?`, `reload?` | needs the extension's "Allow User Scripts" toggle (Chrome ≥138) and a CSP that allows it; returns `data`. `reload:true` forces `chrome.tabs.reload` + `waitForComplete` before executing (works with `tab_id` since manifest 0.4.10). |
 | `click` / `fill` | `selector` or `text`, `value?` | ISOLATED world, no eval needed. |
+
+## Wedged-tab auto-recovery (card aihub-eval-js-wedged-tab-auto-recovery, 2027-01-01)
+
+`eval_js`/`click`/`fill` can fail with `Cannot access contents of the page.
+Extension manifest must request permission...` when the tab's **renderer is
+wedged** (stuck navigation/crashed page) — host permissions are fine, it is
+NOT a permission loss (observed 2026-12-30 ~10:36 ICT on the wma1 tab).
+
+- `aihub-cmd.py eval|cmd` auto-retries **once** with `reload:true` on that
+  error string (fresh `-reload` command id); every CLI caller inherits it.
+- `scripts/lib/settrade_api.py eval_js`, `settrade_aihub_portfolio._eval`
+  (navigate-reload for pinned `tab_id`, `reload:true` otherwise), and
+  `settrade-flow-capture.py` carry the same one-shot retry.
+- The retry **reloads the page** — SPA state is lost; consumers that depend
+  on page state (portfolio's clicked Portfolio view) must re-drive the UI.
+- Bridge note: `cmd.reload` was silently ignored when `tab_id` was set
+  before manifest 0.4.10 — the unpacked extension needs a manual reload in
+  `chrome://extensions` to pick up `background.js` changes.
 
 ## Usage
 

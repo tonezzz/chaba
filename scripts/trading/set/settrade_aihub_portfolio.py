@@ -492,13 +492,47 @@ def _ensure_tab(aihub):
     return None
 
 
+# chrome.scripting fails with this when the tab's renderer is wedged
+# (stuck navigation/crashed page) even though host permissions are
+# fine — observed 2026-12-30 ~10:36 ICT on the wma1 tab. Recovery is a
+# forced tab reload + one retry (same as scripts/lib/settrade_api.py).
+_WEDGED_TAB = "Cannot access contents of the page"
+
+# Set by _eval when it recovered a wedged tab via reload — the reload
+# resets SPA state, so extract() must re-click Portfolio afterwards.
+_PAGE_RELOADED = False
+
+
 def _eval(aihub, code, tag, tab_id=None):
+    global _PAGE_RELOADED
     cid = f"settrade-aihub-{tag}-{int(time.time())}"
     cmd = {"id": cid, "action": "eval_js", "url": PAGE_URL, "code": code,
            "tab_match": TAB_MATCH}
     if tab_id:
         cmd["tab_id"] = tab_id
     res = _enqueue_wait(aihub, cmd, EVAL_TIMEOUT)
+    if not res.get("ok") and _WEDGED_TAB in str(res.get("error") or ""):
+        if tab_id:
+            # Wedged renderer on the pinned tab. The deployed bridge
+            # ignores cmd.reload when tab_id is set, so reload via
+            # navigate (a tabs.update on that exact tab) first, then
+            # retry the eval on the fresh page. Fresh command id —
+            # wait_result matches the FIRST result carrying an id.
+            say(f"eval_js wedged tab {tab_id} — reloading and retrying once")
+            _enqueue_wait(aihub, {
+                "id": f"{cid}-reload", "action": "navigate",
+                "tab_id": tab_id, "url": PAGE_URL, "tab_match": TAB_MATCH,
+            }, EVAL_TIMEOUT)
+            res = _enqueue_wait(aihub, dict(cmd, id=f"{cid}-r"),
+                                EVAL_TIMEOUT)
+        else:
+            # No pinned tab: cmd.reload (chrome.tabs.reload +
+            # waitForComplete) is honored by the bridge's url/tab_match
+            # resolution path.
+            say("eval_js wedged tab — retrying once with reload")
+            res = _enqueue_wait(aihub, dict(cmd, id=f"{cid}-r", reload=True),
+                                EVAL_TIMEOUT)
+        _PAGE_RELOADED = True
     if not res.get("ok"):
         raise RuntimeError(f"eval_js failed: {res.get('error')}")
     return res.get("data") or {}
@@ -518,6 +552,7 @@ def _click_portfolio(aihub, tab_id=None):
 
 def extract() -> dict:
     """Pull the app store off the live page. Returns the eval payload."""
+    global _PAGE_RELOADED
     if MOCK_JSON:
         say(f"mock mode — replaying {MOCK_JSON}")
         return json.loads(Path(MOCK_JSON).read_text())
@@ -527,13 +562,22 @@ def extract() -> dict:
     last_err = None
     clicked = False
     for attempt in range(1, ATTEMPTS + 1):
+        _PAGE_RELOADED = False
         try:
             data = _eval(aihub, EXTRACT_JS, f"eval{attempt}", tab_id)
         except Exception as exc:
             last_err = exc
             say(f"eval attempt {attempt} failed: {exc}")
             time.sleep(20)
+            if _PAGE_RELOADED:
+                clicked = False
+                _PAGE_RELOADED = False
             continue
+        if _PAGE_RELOADED:
+            # _eval recovered a wedged tab by reloading it — SPA state
+            # (incl. the Portfolio view) is gone; re-click next pass.
+            clicked = False
+            _PAGE_RELOADED = False
         if data.get("ok") and data.get("equityItems"):
             say(f"store found via {data.get('storePath')} "
                 f"({data.get('nStoreHits', 1)} hit(s)), "
