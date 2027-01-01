@@ -1,7 +1,7 @@
 id: opencode-lane-s5-unattended-validation-con01
 title: OpenCode lane S5 branch-code unattended validation on con01
-column: doing
-updated: 2027-01-01 15:07
+column: review
+updated: 2027-01-01 15:09
 brief: 'First unattended S5 branch-code run after the 2027-01-01 unattended flip (PR #716): tiny probe module +
   tests via branch-code profile; must end pending_independent, never self-merge.'
 priority: high
@@ -73,12 +73,16 @@ action:
   - host:con01
   - scripts/devnest/s5_unattended_probe.py
   - tests/devnest/test_s5_unattended_probe.py
-  status: running
+  status: done
   queued_at: 1798790819
   paid_approved: true
   runner: con01
   attempts: 1
   task_id: opencode-lane-s5-unattended-validation-con01-17987908
+  result: 'exit=0 code-lane-s5-unattended-validation-con01-17987908.service - runner opencode-lane-s5-unattended-validation-con01
+    staged read-only profile. | devin-task-opencode-lane-s5-unattended-validation-con01-17987908.service: Consumed
+    15.899s CPU time.'
+  verified: false
 ref: OPS-3960
 comms:
 - at: 2027-01-01 15:06
@@ -143,6 +147,13 @@ comms:
   from: chaba
   text: started devin-task-opencode-lane-s5-unattended-validation-con01-17987908 on con01 (dispatch executor=opencode
     profile=branch-code model=litellm/or-deepseek-v4-flash)
+- at: 2027-01-01 15:09
+  from: con01
+  text: 'finished (ok): exit=0 code-lane-s5-unattended-validation-con01-17987908.service - runner opencode-lane-s5-unattended-validation-con01
+    s'
+- at: 2027-01-01 15:09
+  from: chaba
+  text: 'staged profile closeout held: profile event audit failed'
 claim:
   since: 2027-01-01 15:07
-  session: opencode-lane-s5-unattended-validation-con01-17987908
+review_kind: verify
