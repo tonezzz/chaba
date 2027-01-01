@@ -218,40 +218,98 @@ lines:
         mode: check
         every_ticks: 28
       # mode=audit rows (OPS-3930): audit-*.yml COLLECT producers run on
-      # a weekly cadence (168 hourly ticks, tick_offset staggers the
-      # day). failed/unreachable recap counts become audit-finding-*
-      # would-card plan items — the iteration loop is the single
-      # scheduler; findings carry carried-streaks like any verdict.
+      # cadence (every_ticks hourly ticks, tick_offset staggers the
+      # day). failed/unreachable recap counts become findings — the
+      # iteration loop is the single scheduler; findings carry
+      # carried-streaks like any verdict.
+      # OPS-3866 sub-line (2026-01-01 design): findings now close the
+      # loop instead of accumulating on immortal standing cards.
+      #   remediation: <playbook> — finding opens audit-state.json;
+      #     every tick re-emits audit-remediate-<key> as would-assess-
+      #     drift -> --check --limit <finding hosts> -> changed>0 routes
+      #     into the Stage-2 apply path (apply-state streak caps,
+      #     card_id, --check-first); a later clean audit resolves.
+      #   suggested_card: — non-converge-able drift becomes a
+      #     would-card proposal with a rendered spec
+      #     (<date>/<host>/<playbook> tokens); deduped by
+      #     `signature: audit-fix:<key>` against open cards.
+      #   standing_card: — legacy ansible-*-alert card still open ->
+      #     finding reports observe (superseded-by comms live there);
+      #     retire those cards after the first clean audit cycle.
+      # Cadence split: high-churn audits (fleet-services, worktrees,
+      # board-pipeline) run daily (24); cold audits stay weekly (168).
       audit-vault-slots:
         playbook: ansible/playbooks/audit-vault-slots.yml
         mode: audit
         every_ticks: 168
         tick_offset: 0
+        suggested_card:
+          title: "vault slot drift — <date>"
+          spec: |
+            audit-vault-slots reported findings on <date>.
+            Playbook: <playbook>. Finding hosts: <host>.
+            Reconcile vault slot declarations vs live state per the
+            audit report; needs judgment on which slots are stale.
       audit-stale-checkouts:
         playbook: ansible/playbooks/audit-stale-checkouts.yml
         mode: audit
         every_ticks: 168
         tick_offset: 1
+        standing_card: ansible-stale-checkouts
+        suggested_card:
+          title: "stale chaba checkout cleanup — <date>"
+          spec: |
+            audit-stale-checkouts reported stale exec checkouts on
+            <date>. Playbook: <playbook>. Hosts: <host>.
+            Decide per checkout: sync, retire, or leave — needs
+            judgment, not a converge playbook.
       audit-worktrees:
         playbook: ansible/playbooks/audit-worktrees.yml
         mode: audit
-        every_ticks: 168
+        every_ticks: 24             # high-churn: worktree drift is daily
         tick_offset: 2
+        standing_card: ansible-worktree-audit-alert
+        suggested_card:
+          title: "worktree hygiene drift — <date>"
+          spec: |
+            audit-worktrees reported drift/fail on <date>.
+            Playbook: <playbook>. Finding hosts: <host>.
+            prune-worktrees.yml covers the mechanical cases; anything
+            left needs per-worktree judgment (uncommitted work,
+            active sessions).
       audit-container-env:
         playbook: ansible/playbooks/audit-container-env.yml
         mode: audit
         every_ticks: 168
         tick_offset: 3
+        suggested_card:
+          title: "container env drift — <date>"
+          spec: |
+            audit-container-env reported findings on <date>.
+            Playbook: <playbook>. Finding hosts: <host>.
+            Reconcile quadlet env drift against ssot declarations;
+            some deltas are intentional overrides needing review.
       audit-fleet-services:
         playbook: ansible/playbooks/audit-fleet-services.yml
         mode: audit
-        every_ticks: 168
+        every_ticks: 24             # high-churn: service drift is daily
         tick_offset: 4
+        standing_card: ansible-fleet-service-drift
+        suggested_card:
+          title: "fleet service drift reconcile — <date>"
+          spec: |
+            audit-fleet-services reported service drift on <date>.
+            Playbook: <playbook>. Finding hosts: <host>.
+            fleet-health.yml converges the mechanical cases; failed
+            units needing judgment (restart loops, missing deps) are
+            why this is a card, not an auto-apply.
       audit-log-shipper:
         playbook: ansible/playbooks/audit-log-shipper.yml
         mode: audit
         every_ticks: 168
         tick_offset: 5
+        standing_card: ansible-log-shipper-alert
+        remediation: ansible/playbooks/log-shipper.yml
       # board-pipeline runs tighter than the weekly audits: it is the
       # infra-stall detector for the surface users touch (api down,
       # statics stale, kanban-commit dead, shadow tick dead-man).
@@ -262,6 +320,27 @@ lines:
         mode: audit
         every_ticks: 24
         tick_offset: 5
+        remediation: ansible/playbooks/board-pipeline-converge.yml
+      # Audit remediation applies (OPS-3866 sub-line): mode=audit rows
+      # declaring `remediation:` emit audit-remediate-<key> would-
+      # assess items; these rows let their checks reach the gated
+      # apply path. apply_var is the playbook's gate var — passed on
+      # --check (gated tasks report real drift, not false-clean) and
+      # on apply (gated tasks actually remediate). Arm per playbook:
+      # DISPATCH_ITERATION_APPLY=1 (master) + the row's apply_env=1.
+      board-pipeline-converge-apply:
+        playbook: ansible/playbooks/board-pipeline-converge.yml
+        mode: apply
+        card_classes: ['^audit-remediate-audit-board-pipeline']
+        apply_var: board_pipeline_apply
+        max_changes: 20
+        apply_env: DISPATCH_ITERATION_APPLY_BOARD_PIPELINE
+      log-shipper-converge-apply:
+        playbook: ansible/playbooks/log-shipper.yml
+        mode: apply
+        card_classes: ['^audit-remediate-audit-log-shipper']
+        max_changes: 50
+        apply_env: DISPATCH_ITERATION_APPLY_LOG_SHIPPER
       # trading-research producers (OPS-3954/OPS-3819): check-mode
       # canaries only — TRL sweep + catalog audit + god-wave manifest
       # validation run read-only under --check; apply stays manual /

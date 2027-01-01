@@ -1856,5 +1856,406 @@ class CiFindings(unittest.TestCase):
         self.assertIsNotNone(p["ci_failures"])
 
 
+class AuditFindingSubline(unittest.TestCase):
+    """Audit -> assess -> apply -> verify loop (OPS-3866 child):
+    remediation:/suggested_card:/standing_card: policy fields on
+    mode:audit rows, audit-state.json finding persistence, signature
+    dedupe, and the cadence split in the real SSOT."""
+
+    POLICY = """
+lines:
+  infra-actuation:
+    ansible_actuation:
+      audit-demo:
+        playbook: ansible/playbooks/audit-demo.yml
+        mode: audit
+        every_ticks: 1
+        remediation: ansible/playbooks/fix-demo.yml
+      fix-demo-apply:
+        playbook: ansible/playbooks/fix-demo.yml
+        mode: apply
+        card_classes: ['^audit-remediate-audit-demo']
+        apply_var: fix_demo_apply
+        max_changes: 10
+        apply_env: DISPATCH_ITERATION_APPLY_FIX_DEMO
+"""
+
+    POLICY_SUGGEST = """
+lines:
+  infra-actuation:
+    ansible_actuation:
+      audit-jobs:
+        playbook: ansible/playbooks/audit-jobs.yml
+        mode: audit
+        every_ticks: 1
+        standing_card: stand-jobs-alert
+        suggested_card:
+          title: "jobs drift fix — <date>"
+          spec: |
+            audit-jobs findings on <date>: playbook=<playbook>
+            hosts=<host> failed=<failed> unreachable=<unreachable>
+"""
+
+    def _routes(self, *cards_):
+        return {"/queue": {"ok": True, "queued": [], "human_waiting": [],
+                           "claimed": [], "counts": {}, "hosts": {}},
+                "/cards": {"cards": list(cards_)},
+                "/devin-lane": {"ok": True, "would_deny": None,
+                                "inflight": 0, "cap": 8,
+                                "effective_cap": 8},
+                "/brake": {"ok": True, "families": {}},
+                "/board/needs-you": {"items": []},
+                "/fleet-vitals": {"ok": True}}
+
+    def _repo(self, td, policy):
+        repo = Path(td) / "repo"
+        ssot = (repo / "docs" / "ssot" / "infrastructure"
+                / "ssot.production-lines.yml")
+        ssot.parent.mkdir(parents=True, exist_ok=True)
+        ssot.write_text(policy)
+        for rel in ("ansible/playbooks/audit-demo.yml",
+                    "ansible/playbooks/fix-demo.yml",
+                    "ansible/playbooks/audit-jobs.yml"):
+            pb = repo / rel
+            pb.parent.mkdir(parents=True, exist_ok=True)
+            pb.write_text("- hosts: all\n  tasks: []\n")
+        return repo
+
+    @staticmethod
+    def _audit_res(findings, hosts=(), changed=0, rc=0):
+        return {"playbook": "ansible/playbooks/audit-demo.yml", "rc": rc,
+                "changed": changed, "failed": findings,
+                "unreachable": 0, "findings": findings,
+                "finding_hosts": list(hosts), "changed_hosts": []}
+
+    def _run_loop(self, td, audit_script, check_changes, apply_rc=0):
+        """Drive run_once ticks with mocked actuation playbooks.
+        Returns (records, check_calls, apply_calls)."""
+        import unittest.mock
+        repo = self._repo(td, self.POLICY)
+        sd = Path(td) / "state"
+        fetch = FakeFetch(self._routes())
+        check_calls, apply_calls = [], []
+        audit_iter = iter(audit_script)
+
+        def fake_audit(repo_, rel, **kw):
+            return next(audit_iter)
+
+        def fake_check(repo_, rel, **kw):
+            check_calls.append({"rel": rel, **kw})
+            return {"playbook": rel, "rc": 0,
+                    "changed": check_changes[len(check_calls) - 1],
+                    "failed": 0, "unreachable": 0}
+
+        def fake_apply(repo_, rel, **kw):
+            apply_calls.append({"rel": rel, **kw})
+            return {"playbook": rel, "rc": apply_rc, "changed": 1,
+                    "card_id": kw.get("card_id"),
+                    "limit": kw.get("limit")}
+
+        records = []
+        ticks = []
+        with unittest.mock.patch.dict(
+                "os.environ", {"DISPATCH_ITERATION_APPLY_FIX_DEMO": "1"}):
+            with unittest.mock.patch.object(
+                    di, "run_playbook_audit", side_effect=fake_audit), \
+                 unittest.mock.patch.object(
+                    di, "run_playbook_check", side_effect=fake_check), \
+                 unittest.mock.patch.object(
+                    di, "run_playbook_apply", side_effect=fake_apply):
+                for _ in range(4):
+                    records.append(di.run_once(
+                        "http://test", repo, fetch=fetch, state_dir=sd,
+                        dry_run=True, apply=True))
+                    ticks.append((len(check_calls), len(apply_calls)))
+        return records, check_calls, apply_calls, ticks
+
+    def test_remediation_loop_audit_assess_check_apply_verify(self):
+        # Done-when: seeded drift -> audit-finding -> would-assess ->
+        # --check -> gated apply -> next-tick verify-clean, all in
+        # iterations.jsonl.
+        dirty = self._audit_res(2, hosts=["testhost"], changed=1)
+        clean = self._audit_res(0)
+        with tempfile.TemporaryDirectory() as td:
+            records, checks, applies, ticks = self._run_loop(
+                td, [dirty, dirty, clean, clean], [2, 0])
+            sd = Path(td) / "state"
+            audit_state = json.loads(
+                (sd / "audit-state.json").read_text())
+            apply_state = json.loads(
+                (sd / "apply-state.json").read_text())
+            iter_lines = (sd / "iterations.jsonl").read_text().splitlines()
+
+        def plan_of(rec, pid):
+            return {p["id"]: p for p in rec["decision"]["plan"]}.get(pid)
+
+        # tick1: audit finding opens state; would-assess item emitted
+        # post-actuation (not yet checked — checks/applies still 0).
+        self.assertEqual(plan_of(records[0], "audit-remediate-audit-demo")
+                         ["verdict"], "would-assess-drift")
+        self.assertEqual(ticks[0], (0, 0))
+        audit_res = [r for r in records[0]["actuation"]["results"]
+                     if r["id"] == "audit:audit-demo"][0]
+        self.assertTrue(audit_res["drift_detected"])
+
+        # tick2: injected item runs --check scoped to finding hosts,
+        # changed>0 routes into the gated apply with card_id +
+        # apply_var. tick3: check clean, no apply; audit resolves.
+        # tick4: resolved — no further check/apply.
+        self.assertEqual(ticks, [(0, 0), (1, 1), (2, 1), (2, 1)])
+        self.assertEqual(len(checks), 2)
+        self.assertEqual(checks[0]["rel"],
+                         "ansible/playbooks/fix-demo.yml")
+        self.assertEqual(checks[0]["limit"], "testhost")
+        self.assertEqual(checks[0]["apply_var"], "fix_demo_apply")
+        self.assertEqual(len(applies), 1)
+        self.assertEqual(applies[0]["card_id"],
+                         "audit-remediate-audit-demo")
+        self.assertEqual(applies[0]["limit"], "testhost")
+        self.assertEqual(applies[0]["apply_var"], "fix_demo_apply")
+        applied = [r for r in records[1]["actuation"]["results"]
+                   if r["id"] == "audit-remediate-audit-demo"][0]
+        self.assertEqual(applied["applied"]["rc"], 0)
+
+        # tick3: check clean; audit resolves the finding —
+        # resolved_finding visible in the ledger.
+        audit_res3 = [r for r in records[2]["actuation"]["results"]
+                      if r["id"] == "audit:audit-demo"][0]
+        self.assertTrue(audit_res3["resolved_finding"])
+        self.assertFalse(audit_state["audit-demo"]["open"])
+        self.assertIn("resolved_at", audit_state["audit-demo"])
+
+        # tick4: resolved finding no longer emits the assess item.
+        self.assertIsNone(plan_of(records[3],
+                                  "audit-remediate-audit-demo"))
+
+        # apply-state streak ledger recorded the apply.
+        self.assertEqual(
+            apply_state["audit-remediate-audit-demo"]["applies"], 1)
+
+        # every stage visible in iterations.jsonl.
+        self.assertEqual(len(iter_lines), 4)
+        recs = [json.loads(l) for l in iter_lines]
+        self.assertTrue(any(
+            r["id"] == "audit:audit-demo" and r.get("drift_detected")
+            for r in recs[0]["actuation"]["results"]))
+        self.assertTrue(any(
+            r["id"] == "audit:audit-demo" and r.get("resolved_finding")
+            for r in recs[2]["actuation"]["results"]))
+
+    def test_remediation_needs_apply_row_and_env(self):
+        # No matching mode:apply row -> check runs but apply never
+        # fires even with drift (gate is policy, not hope).
+        dirty = self._audit_res(1, hosts=["h1"])
+        clean = self._audit_res(0)
+        policy = """
+lines:
+  infra-actuation:
+    ansible_actuation:
+      audit-demo:
+        playbook: ansible/playbooks/audit-demo.yml
+        mode: audit
+        every_ticks: 1
+        remediation: ansible/playbooks/fix-demo.yml
+"""
+        import unittest.mock
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo(td, policy)
+            sd = Path(td) / "state"
+            fetch = FakeFetch(self._routes())
+            audit_iter = iter([dirty, dirty])
+            applies = []
+
+            def fake_apply(*a, **kw):
+                applies.append(kw)
+                return {"rc": 0}
+            with unittest.mock.patch.object(
+                    di, "run_playbook_audit",
+                    side_effect=lambda *a, **k: next(audit_iter)), \
+                 unittest.mock.patch.object(
+                    di, "run_playbook_check",
+                    return_value={"rc": 0, "changed": 3}), \
+                 unittest.mock.patch.object(
+                    di, "run_playbook_apply", side_effect=fake_apply):
+                for _ in range(2):
+                    di.run_once("http://test", repo, fetch=fetch,
+                                state_dir=sd, dry_run=True, apply=True)
+        self.assertEqual(applies, [])
+
+    def _suggested_run(self, td, extra_cards):
+        import unittest.mock
+        repo = self._repo(td, self.POLICY_SUGGEST)
+        sd = Path(td) / "state"
+        fetch = FakeFetch(self._routes(*extra_cards))
+        dirty = {"playbook": "ansible/playbooks/audit-jobs.yml", "rc": 0,
+                 "changed": 0, "failed": 1, "unreachable": 1,
+                 "findings": 2, "finding_hosts": ["tony-dell"],
+                 "changed_hosts": []}
+        with unittest.mock.patch.object(
+                di, "run_playbook_audit", return_value=dirty):
+            rec = di.run_once("http://test", repo, fetch=fetch,
+                              state_dir=sd, dry_run=True)
+        return rec, sd
+
+    def test_suggested_card_emits_rendered_would_card(self):
+        with tempfile.TemporaryDirectory() as td:
+            rec, _ = self._suggested_run(td, [])
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        p = plan.get("audit-card-audit-jobs")
+        self.assertIsNotNone(p)
+        self.assertEqual(p["verdict"], "would-card")
+        self.assertEqual(p["kind"], "audit-suggested-card")
+        self.assertEqual(p["signature"], "audit-fix:audit-jobs")
+        spec = p["card_spec"]
+        self.assertIn("audit-jobs findings on", spec)
+        self.assertIn("ansible/playbooks/audit-jobs.yml", spec)
+        self.assertIn("tony-dell", spec)
+        self.assertIn("failed=1", spec)
+        self.assertIn("signature: audit-fix:audit-jobs", spec)
+        self.assertTrue(p["card_title"].startswith("jobs drift fix — "))
+        self.assertNotIn("<date>", p["card_title"])
+
+    def test_suggested_card_dedupes_on_open_signature(self):
+        # A fix card already carrying the audit-fix signature suppresses
+        # re-filing — exactly one card per signature.
+        existing = card("fix-card-1", column="backlog",
+                        spec="reconcile jobs drift\n"
+                             "signature: audit-fix:audit-jobs")
+        with tempfile.TemporaryDirectory() as td:
+            rec, _ = self._suggested_run(td, [existing])
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        p = plan.get("audit-card-audit-jobs")
+        self.assertEqual(p["verdict"], "observe")
+        self.assertIn("already open", p["reason"])
+
+    def test_standing_card_suppresses_to_observe(self):
+        # Legacy ansible-*-alert card still open -> observe, not
+        # would-card (superseded-by transition window).
+        standing = card("stand-jobs-alert", column="backlog",
+                        action={"status": "idle", "type": "manual"})
+        with tempfile.TemporaryDirectory() as td:
+            rec, _ = self._suggested_run(td, [standing])
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        p = plan.get("audit-card-audit-jobs")
+        self.assertEqual(p["verdict"], "observe")
+        self.assertIn("stand-jobs-alert", p["reason"])
+
+    def test_done_standing_card_does_not_suppress(self):
+        standing = card("stand-jobs-alert", column="done")
+        with tempfile.TemporaryDirectory() as td:
+            rec, _ = self._suggested_run(td, [standing])
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        self.assertEqual(plan["audit-card-audit-jobs"]["verdict"],
+                         "would-card")
+
+    def test_legacy_audit_finding_suppressed_by_standing(self):
+        # Rows with neither remediation nor suggested_card keep the
+        # legacy audit-finding-* item — now standing-card aware.
+        policy = """
+lines:
+  infra-actuation:
+    ansible_actuation:
+      audit-legacy:
+        playbook: ansible/playbooks/audit-jobs.yml
+        mode: audit
+        every_ticks: 1
+        standing_card: stand-legacy
+"""
+        import unittest.mock
+        standing = card("stand-legacy", column="backlog",
+                        action={"status": "idle", "type": "manual"})
+        dirty = {"playbook": "ansible/playbooks/audit-jobs.yml", "rc": 0,
+                 "changed": 0, "failed": 1, "unreachable": 0,
+                 "findings": 1, "finding_hosts": ["h1"],
+                 "changed_hosts": []}
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo(td, policy)
+            fetch = FakeFetch(self._routes(standing))
+            with unittest.mock.patch.object(
+                    di, "run_playbook_audit", return_value=dirty):
+                rec = di.run_once("http://test", repo, fetch=fetch,
+                                  state_dir=Path(td) / "state",
+                                  dry_run=True)
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        p = plan.get("audit-finding-audit-legacy")
+        self.assertEqual(p["verdict"], "observe")
+        self.assertIn("stand-legacy", p["reason"])
+
+    def test_run_playbook_audit_parses_finding_hosts(self):
+        # Per-host recap lines -> finding_hosts (failed/unreachable)
+        # and changed_hosts; | UNREACHABLE! markers count as findings.
+        import subprocess
+        out = (
+            "h1 : ok=5 changed=0 unreachable=0 failed=2 skipped=0\n"
+            "h2 : ok=9 changed=1 unreachable=0 failed=0 skipped=0\n"
+            "h3 | UNREACHABLE!\n"
+            "h3 : ok=0 changed=0 unreachable=1 failed=0 skipped=0\n"
+            "PLAY RECAP\n")
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo(td, self.POLICY)
+            pb = repo / "ansible/playbooks/audit-demo.yml"
+            with unittest.mock.patch.object(
+                    di.subprocess, "run",
+                    return_value=subprocess.CompletedProcess(
+                        args=[], returncode=0, stdout=out, stderr="")):
+                res = di.run_playbook_audit(repo, "ansible/playbooks/audit-demo.yml")
+        self.assertEqual(res["finding_hosts"], ["h1", "h3"])
+        self.assertEqual(res["changed_hosts"], ["h2"])
+        self.assertEqual(res["findings"], 3)
+
+    def test_apply_var_reaches_apply_argv(self):
+        # Gated converge playbooks need -e <var>=true on the REAL apply
+        # too — without it gated tasks skip and the apply false-cleans.
+        import subprocess
+        argv_seen = []
+
+        def fake_run(argv, **kw):
+            argv_seen.append(argv)
+            return subprocess.CompletedProcess(
+                args=argv, returncode=0, stdout="ok=1\n", stderr="")
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo(td, self.POLICY)
+            with unittest.mock.patch.object(
+                    di.subprocess, "run", side_effect=fake_run):
+                di.run_playbook_apply(
+                    repo, "ansible/playbooks/fix-demo.yml",
+                    card_id="audit-remediate-audit-demo",
+                    limit="testhost", apply_var="fix_demo_apply")
+        argv = argv_seen[0]
+        self.assertIn("-e", argv)
+        self.assertIn("card_id=audit-remediate-audit-demo", argv)
+        self.assertIn("fix_demo_apply=true", argv)
+        self.assertIn("--limit", argv)
+        self.assertIn("testhost", argv)
+
+    def test_ssot_cadence_split_and_policy_fields(self):
+        # The real production-lines file carries the 2026-01-01 cadence
+        # split + sub-line fields — guards against silent regressions.
+        import yaml
+        doc = yaml.safe_load((REPO / "docs" / "ssot" / "infrastructure"
+                              / "ssot.production-lines.yml").read_text())
+        aa = doc["lines"]["infra-actuation"]["ansible_actuation"]
+        for key in ("audit-fleet-services", "audit-worktrees",
+                    "audit-board-pipeline"):
+            self.assertEqual(aa[key]["every_ticks"], 24, key)
+        for key in ("audit-vault-slots", "audit-stale-checkouts",
+                    "audit-container-env", "audit-log-shipper"):
+            self.assertEqual(aa[key]["every_ticks"], 168, key)
+        self.assertEqual(aa["audit-board-pipeline"]["remediation"],
+                         "ansible/playbooks/board-pipeline-converge.yml")
+        self.assertEqual(aa["audit-log-shipper"]["remediation"],
+                         "ansible/playbooks/log-shipper.yml")
+        self.assertEqual(aa["audit-worktrees"]["standing_card"],
+                         "ansible-worktree-audit-alert")
+        self.assertTrue(aa["audit-fleet-services"]["suggested_card"])
+        apply_rows = {k: v for k, v in aa.items()
+                      if v.get("mode") == "apply"
+                      and "audit-remediate" in str(v.get("card_classes"))}
+        self.assertEqual(len(apply_rows), 2)
+        bp = aa["board-pipeline-converge-apply"]
+        self.assertEqual(bp["apply_var"], "board_pipeline_apply")
+        self.assertTrue(bp["apply_env"])
+
+
 if __name__ == "__main__":
     unittest.main()

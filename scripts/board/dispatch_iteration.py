@@ -255,6 +255,13 @@ DRIFT_DRYRUN_PLAYBOOKS = [
 _RECAP_CHANGED = re.compile(r"changed=(\d+)")
 _RECAP_FAILED = re.compile(r"failed=(\d+)")
 _RECAP_UNREACH = re.compile(r"unreachable=(\d+)")
+# Per-host recap lines ("host : ok=N changed=N unreachable=N failed=N")
+# and bare "host | UNREACHABLE!" markers — remediation needs the
+# offending host set for its --limit scope (OPS-3866 sub-line).
+_HOST_RECAP = re.compile(
+    r"^([A-Za-z0-9_.-]+)\s*:\s*ok=\d+\s+changed=(\d+)\s+unreachable=(\d+)"
+    r"\s+failed=(\d+)")
+_UNREACH_MARK = re.compile(r"^([A-Za-z0-9_.-]+)\s*\|\s*UNREACHABLE!")
 
 _POLICY_CACHE: dict = {}
 
@@ -384,6 +391,12 @@ def run_playbook_check(repo: Path, playbook_rel: str,
 # comment. The check IS the gate: next tick's --check must show
 # changed=0 or the finding refires. Everything else stays dry-run.
 APPLY_RUNNER_TOOLS_ENV = "DISPATCH_ITERATION_APPLY_RUNNER_TOOLS"
+# Generic apply master switch (OPS-3866 sub-line): audit remediation
+# rows arm per-playbook via their own apply_env, but the tick-level
+# apply flag still needs a master — DISPATCH_ITERATION_APPLY=1 arms
+# every declared apply row without borrowing the runner-tools name.
+# APPLY_RUNNER_TOOLS_ENV stays as the legacy master for back-compat.
+APPLY_MASTER_ENVS = (APPLY_RUNNER_TOOLS_ENV, "DISPATCH_ITERATION_APPLY")
 # Apply escalation (OPS-3927): a real apply that keeps finding drift
 # (persistent changed>0 across ticks) or keeps failing must not refire
 # forever — cap consecutive applies and consecutive failures per card,
@@ -414,6 +427,32 @@ def _save_apply_state(state_dir: Path | None, state: dict) -> None:
     try:
         state_dir.mkdir(parents=True, exist_ok=True)
         (state_dir / "apply-state.json").write_text(json.dumps(state))
+    except Exception:
+        pass
+
+
+# Audit finding state (OPS-3866 sub-line): mode:audit rows persist
+# their open findings here so the assess->check->apply->verify loop
+# survives across ticks — audits run on cadence (hourly..weekly) but
+# remediation checks run every tick. A clean audit (rc=0, findings=0)
+# resolves the record; an errored/missing audit run leaves it
+# untouched (never resolve on unknown state).
+def _load_audit_state(state_dir: Path | None) -> dict:
+    if not state_dir:
+        return {}
+    try:
+        d = json.loads((state_dir / "audit-state.json").read_text())
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_audit_state(state_dir: Path | None, state: dict) -> None:
+    if not state_dir:
+        return
+    try:
+        state_dir.mkdir(parents=True, exist_ok=True)
+        (state_dir / "audit-state.json").write_text(json.dumps(state))
     except Exception:
         pass
 
@@ -458,6 +497,31 @@ def run_playbook_audit(repo: Path, playbook_rel: str,
            "unreachable": sum(int(m)
                               for m in _RECAP_UNREACH.findall(out))}
     res["findings"] = res["failed"] + res["unreachable"]
+    # Offending-host extraction for remediation --limit scoping.
+    # `changed` is deliberately NOT a finding trigger: audit playbooks
+    # rewrite their report artifacts every run, so changed>0 fires on
+    # report churn (including the run that resolves the drift) and a
+    # finding keyed on it could never verify-clean. failed/unreachable
+    # are the unambiguous signals; changed hosts are recorded for
+    # context only.
+    bad_hosts, changed_hosts = set(), set()
+    for ln in out.splitlines():
+        s = ln.strip()
+        m = _UNREACH_MARK.match(s)
+        if m:
+            bad_hosts.add(m.group(1))
+            continue
+        m = _HOST_RECAP.match(s)
+        if not m:
+            continue
+        host, chg, unreach, failed = (m.group(1), int(m.group(2)),
+                                      int(m.group(3)), int(m.group(4)))
+        if failed or unreach:
+            bad_hosts.add(host)
+        if chg:
+            changed_hosts.add(host)
+    res["finding_hosts"] = sorted(bad_hosts)
+    res["changed_hosts"] = sorted(changed_hosts)
     tail = [ln for ln in out.splitlines() if ln.strip()][-5:]
     if tail:
         res["tail"] = tail
@@ -496,24 +560,31 @@ def _apply_max_changes(cid: str, policy: dict) -> int:
 def run_playbook_apply(repo: Path, playbook_rel: str,
                        card_id: str, limit: str | None = None,
                        timeout: int = DRYRUN_TIMEOUT,
-                       runner=None) -> dict:
+                       runner=None, apply_var: str | None = None) -> dict:
     """Real apply — the single Stage-2 mutation path. Only reachable
-    for runner-auto-* -> deploy-runner-tools via _is_applyable."""
+    for policy mode=apply rows via _is_applyable. `apply_var` names the
+    playbook's gate var — passed as -e <var>=true so gated tasks
+    actually remediate (same contract as the check side; without it a
+    gated converge apply would run detect-only and report a false
+    clean)."""
     pb = repo / playbook_rel
     if not pb.exists():
         return {"error": f"playbook missing: {playbook_rel}"}
     if runner is None:
         wrapper = repo / "scripts" / "ansible-run.sh"
-        extra = ["--limit", limit] if limit else []
+        extra = ["-e", f"card_id={card_id}"]
+        if apply_var:
+            extra += ["-e", f"{apply_var}=true"]
+        if limit:
+            extra += ["--limit", limit]
         if wrapper.exists():
             argv = [str(wrapper), playbook_rel.removeprefix("ansible/"),
-                    "-e", f"card_id={card_id}", *extra]
+                    *extra]
         else:
             exe = shutil.which("ansible-playbook")
             if not exe:
                 return {"error": "ansible-playbook not on PATH"}
-            argv = [exe, playbook_rel, "-e", f"card_id={card_id}",
-                    *extra]
+            argv = [exe, playbook_rel, *extra]
 
         def runner():
             cargv, stimeout = _bounded(argv, timeout)
@@ -554,6 +625,7 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
         return None
     policy = _actuation_policy(repo)
     a_state = _load_apply_state(state_dir)
+    audit_state = _load_audit_state(state_dir)
     results = []
     # OPS-3956: rotate the assessment window — plan order is stable, so
     # a fixed DRYRUN_MAX starved every finding past the cap permanently.
@@ -588,7 +660,14 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
         st["clean"] = st.get("clean", 0) + 1 \
             if res.get("rc") == 0 and res.get("changed", 0) == 0 else 0
         a_state[cid] = st
-        if st["clean"] >= ASSESS_CLEAN_MAX:
+        # audit-remediate items verify via the AUDIT cadence (up to
+        # 168 ticks), not the check — post-apply clean checks are the
+        # expected state, so the clean-streak escalation only applies
+        # before the first apply (remediation playbook can't see the
+        # drift class).
+        clean_escalate = st["clean"] >= ASSESS_CLEAN_MAX and not (
+            p.get("audit_finding") and st.get("applies", 0))
+        if clean_escalate:
             p["would_apply"]["apply_blocked"] = (
                 f"check clean {st['clean']} consecutive ticks but "
                 "finding still open — drift class outside this "
@@ -613,7 +692,8 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
             else:
                 ares = run_playbook_apply(repo, rel, card_id=cid,
                                           limit=limit,
-                                          runner=apply_runner)
+                                          runner=apply_runner,
+                                          apply_var=p.get("apply_var"))
                 res["applied"] = ares
                 p["applied"] = ares
                 if ares.get("rc") == 0:
@@ -679,7 +759,31 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
         res["mode"] = "audit"
         if res.get("rc") == 0 and res.get("findings", 0) > 0:
             res["drift_detected"] = True
+        # Audit finding state (OPS-3866 sub-line): findings open a
+        # persisted record that run_once re-emits as would-assess-drift
+        # items until a clean audit resolves it; rc!=0/error leaves the
+        # record untouched — an unknown audit run is not a verdict.
+        if res.get("rc") == 0:
+            if res.get("findings", 0) > 0:
+                st = audit_state.get(key) or {}
+                st.update({
+                    "open": True,
+                    "findings": res.get("findings"),
+                    "failed": res.get("failed"),
+                    "unreachable": res.get("unreachable"),
+                    "changed": res.get("changed"),
+                    "hosts": res.get("finding_hosts") or [],
+                    "changed_hosts": res.get("changed_hosts") or [],
+                    "last_seen": now_iso(),
+                })
+                st.setdefault("first_seen", now_iso())
+                audit_state[key] = st
+            elif (audit_state.get(key) or {}).get("open"):
+                audit_state[key]["open"] = False
+                audit_state[key]["resolved_at"] = now_iso()
+                res["resolved_finding"] = True
         results.append(res)
+    _save_audit_state(state_dir, audit_state)
     return results
 
 # Phase-3 resource model: per-line activation slots. devin is live
@@ -1944,6 +2048,209 @@ def _proposal_outcomes(iterations: list, card_by_id: dict,
             "items": items[:_FEEDBACK_ITEM_CAP]}
 
 
+# --- Audit -> assess -> apply -> verify sub-line (OPS-3866 child) ---
+#
+# mode:audit policy rows may declare:
+#   remediation: <playbook>   converge playbook run via the existing
+#       Stage-2 machinery: findings open audit-state.json, each tick
+#       re-emits a would-assess-drift item that gets a --check (with
+#       the finding hosts as --limit), and changed>0 routes through
+#       the apply-state streak caps into the gated apply path. A later
+#       clean audit resolves the finding.
+#   suggested_card: <str|dict>  for drift no playbook can converge
+#       (worktrees, judgment calls): the finding becomes a would-card
+#       proposal carrying a rendered spec. <date>/<host>/<playbook>
+#       (plus <key>/<findings>/<failed>/<unreachable>/<changed>) are
+#       substituted. Dedupe is by `signature: audit-fix:<key>` inside
+#       the open-card corpus so re-runs don't re-file while a fix card
+#       is open; `standing_card:` names the legacy ansible-*-alert
+#       cards that already track the drift — while one is open the
+#       finding reports observe, not would-card.
+
+
+def _suggested_card(row: dict) -> dict | None:
+    """Normalize a policy row's suggested_card (str -> spec-only)."""
+    sc = row.get("suggested_card")
+    if isinstance(sc, str):
+        return {"spec": sc}
+    if isinstance(sc, dict):
+        return sc
+    return None
+
+
+def _render_card_template(tpl, ctx: dict) -> str:
+    out = str(tpl or "")
+    for k, v in ctx.items():
+        out = out.replace(f"<{k}>", str(v))
+    return out
+
+
+def _card_carrying(cards: list, needle: str) -> str:
+    """Ref/id of an open card whose serialized payload contains
+    `needle` (the signature dedupe corpus — same substring approach as
+    ci-finding suppression)."""
+    for c in cards:
+        if isinstance(c, dict) and needle in json.dumps(c, default=str):
+            return str(c.get("ref") or c.get("id") or "")
+    return ""
+
+
+def _standing_card_open(card_by_id: dict, ids) -> str:
+    """First still-open standing card id from a row's standing_card
+    field (str or list)."""
+    if isinstance(ids, str):
+        ids = [ids]
+    for sid in _as_list(ids):
+        c = card_by_id.get(sid)
+        if isinstance(c, dict) and c.get("column") != "done":
+            return str(sid)
+    return ""
+
+
+def _audit_finding_ctx(key: str, res: dict, now) -> dict:
+    """Template context for suggested_card rendering."""
+    hosts = res.get("finding_hosts") or res.get("hosts") or []
+    return {
+        "key": key,
+        "date": now.strftime("%Y-%m-%d"),
+        "playbook": res.get("playbook") or "",
+        "host": ", ".join(hosts) if hosts else "unparsed-recap",
+        "hosts": ", ".join(hosts) if hosts else "unparsed-recap",
+        "findings": res.get("findings"),
+        "failed": res.get("failed"),
+        "unreachable": res.get("unreachable"),
+        "changed": res.get("changed"),
+    }
+
+
+def _audit_remediation_item(key: str, row: dict, policy: dict,
+                            findings_src: dict, prior: dict) -> dict:
+    """The would-assess-drift item that routes an open audit finding
+    into the Stage-2 check/apply machinery. `findings_src` is either
+    the live actuation result or the persisted audit-state record —
+    both carry findings/failed/unreachable/hosts."""
+    iid = f"audit-remediate-{key}"
+    remediation = row.get("remediation")
+    hosts = findings_src.get("finding_hosts") or findings_src.get("hosts") \
+        or []
+    hit = _policy_for_card(iid, policy)
+    prior_p = prior.get(iid) or {}
+    return {
+        "id": iid, "kind": "audit-remediation", "ref": "",
+        "title": f"audit remediation: {key}",
+        "executor": "ansible",
+        "line": "infra-actuation/drift-remediation",
+        "playbook_rel": remediation,
+        "host_limit": ",".join(hosts) if hosts else None,
+        "apply_var": (hit[1].get("apply_var") if hit else None),
+        "audit_finding": True,
+        "urgency": 50, "floor": 0,
+        "carried": prior_p.get("streak", 0)
+        if prior_p.get("verdict") == "would-assess-drift" else 0,
+        "verdict": "would-assess-drift",
+        "reason": (f"audit {key} findings={findings_src.get('findings')} "
+                   f"(failed={findings_src.get('failed')} "
+                   f"unreachable={findings_src.get('unreachable')}"
+                   + (f" changed={findings_src.get('changed')}"
+                      if findings_src.get("changed") else "")
+                   + f") — assess via {remediation}")}
+
+
+def _audit_finding_plan_items(key: str, arow: dict, res: dict,
+                              policy: dict, plan: list,
+                              open_cards: list, card_by_id: dict,
+                              prior: dict, now) -> list:
+    """Plan items emitted when a scheduled audit reports findings.
+
+    remediation: -> would-assess-drift item (id audit-remediate-<key>)
+        so the next tick's Stage-2 check owns it (skipped here when the
+        pre-actuation injection already placed it).
+    suggested_card: -> would-card item (id audit-card-<key>) carrying
+        the rendered spec + audit-fix signature, suppressed to observe
+        when a card already carries the signature or a declared
+        standing_card is still open.
+    neither -> legacy audit-finding-<key> would-card, same suppressions.
+    """
+    items = []
+    plan_ids = {p.get("id") for p in plan}
+    detail = (f"audit {key} findings={res.get('findings')} (failed="
+              f"{res.get('failed')} unreachable={res.get('unreachable')}"
+              + (f" changed={res.get('changed')}"
+                 if res.get("changed") else "") + ")")
+
+    def streak(cid, verdict):
+        pp = prior.get(cid) or {}
+        return pp.get("streak", 0) if pp.get("verdict") == verdict else 0
+
+    if arow.get("remediation"):
+        iid = f"audit-remediate-{key}"
+        if iid not in plan_ids:
+            items.append(_audit_remediation_item(
+                key, arow, policy, res, prior))
+
+    sc = _suggested_card(arow)
+    standing = _standing_card_open(card_by_id, arow.get("standing_card"))
+    signature = f"audit-fix:{key}"
+
+    if sc:
+        cid = f"audit-card-{key}"
+        if cid in plan_ids:
+            return items
+        ctx = _audit_finding_ctx(key, res, now)
+        title = _render_card_template(
+            sc.get("title")
+            or f"audit {key} drift ({ctx['date']})", ctx)
+        spec = _render_card_template(sc.get("spec") or "", ctx).rstrip()
+        if "signature:" not in spec:
+            spec += f"\nsignature: {signature}"
+        spec = (f"{detail}\nplaybook: {res.get('playbook')}\n"
+                f"{spec}\n")[:4000]
+        dup_ref = _card_carrying(open_cards, signature)
+        if dup_ref:
+            verdict, reason = ("observe",
+                               f"fix card already open ({dup_ref}) — "
+                               f"signature {signature}")
+        elif standing:
+            verdict, reason = ("observe",
+                               f"tracked by standing card {standing} — "
+                               "retire after clean audit cycle")
+        else:
+            verdict, reason = (
+                "would-card",
+                f"{detail} — non-converge-able drift, file fix card")
+        items.append({
+            "id": cid, "kind": "audit-suggested-card", "ref": "",
+            "title": title, "executor": "", "line": "",
+            "signature": signature, "card_title": title,
+            "card_spec": spec,
+            "priority": sc.get("priority") or "medium",
+            "urgency": 50, "floor": 0,
+            "carried": streak(cid, "would-card"),
+            "verdict": verdict, "reason": reason})
+    elif not arow.get("remediation"):
+        cid = f"audit-finding-{key}"
+        if cid in plan_ids:
+            return items
+        if standing:
+            verdict, reason = ("observe",
+                               f"tracked by standing card {standing} — "
+                               "retire after clean audit cycle")
+        else:
+            verdict, reason = ("would-card",
+                               f"{detail} — drift finding candidate "
+                               "(scheduled actuation)")
+        items.append({
+            "id": cid, "kind": "audit-finding", "ref": "",
+            "title": f"infra finding: {key}",
+            "executor": "ansible",
+            "line": "infra-actuation/drift-remediation",
+            "playbook_rel": res.get("playbook"),
+            "urgency": 50, "floor": 0,
+            "carried": streak(cid, "would-card"),
+            "verdict": verdict, "reason": reason})
+    return items
+
+
 def run_once(api: str, repo: Path, fetch=fetch_json,
              state_dir: Path = STATE_DIR, write_ledger: bool = True,
              dry_run: bool | None = None, apply: bool | None = None,
@@ -1982,9 +2289,32 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
     if dry_run is None:
         dry_run = os.environ.get(DRYRUN_ENV) == "1"
     if apply is None:
-        apply = os.environ.get(APPLY_RUNNER_TOOLS_ENV) == "1"
+        apply = any(os.environ.get(e) == "1" for e in APPLY_MASTER_ENVS)
     prior_iters = _read_iterations(state_dir) if write_ledger else []
     iteration_no = len(prior_iters) + 1 if write_ledger else 0
+
+    # Audit -> assess -> apply -> verify (OPS-3866 sub-line): open
+    # audit findings on rows declaring `remediation:` re-enter the
+    # plan as would-assess-drift items so the Stage-2 check/apply
+    # machinery owns them every tick until a clean audit resolves the
+    # finding in audit-state.json.
+    policy = _actuation_policy(repo)
+    audit_state = (_load_audit_state(state_dir) if write_ledger else {})
+    for akey, st in audit_state.items():
+        if not isinstance(st, dict) or not st.get("open"):
+            continue
+        arow = policy.get(akey) or {}
+        if not arow.get("remediation"):
+            continue
+        iid = f"audit-remediate-{akey}"
+        if any(p.get("id") == iid for p in decision["plan"]):
+            continue
+        decision["plan"].append(_audit_remediation_item(
+            akey, arow, policy, st, prior))
+    if audit_state:
+        decision["plan"].sort(key=lambda p: (
+            VERDICT_ORDER.get(p["verdict"], 9), -p["urgency"]))
+
     actuation = _actuation_dryrun(decision["plan"], repo, dry_run,
                                   apply=apply, runner=dry_runner,
                                   apply_runner=apply_runner,
@@ -2001,42 +2331,43 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
                                  .get("apply_blocked", "")))
     # Canary drift -> finding (OPS-3928): scheduled converge checks
     # that report changed>0 become would-card candidates so drift is a
-    # visible plan item, not ledger-only evidence.
+    # visible plan item, not ledger-only evidence. Audit findings route
+    # through the sub-line policy (remediation -> would-assess,
+    # suggested_card -> would-card, standing_card/signature ->
+    # observe) instead of the legacy audit-finding would-card.
+    open_cards = [c for c in cards
+                  if isinstance(c, dict) and c.get("column") != "done"]
     for res in (actuation or []):
         if not (res.get("scheduled") and res.get("drift_detected")):
             continue
         rid = str(res.get("id") or "")
         if rid.startswith("audit:"):
             key = rid.removeprefix("audit:")
-            cid = f"audit-finding-{key}"
-            kind = "audit-finding"
-            detail = (f"audit {key} findings="
-                      f"{res.get('findings')} (failed="
-                      f"{res.get('failed')} unreachable="
-                      f"{res.get('unreachable')})")
+            arow = policy.get(key) or {}
+            decision["plan"].extend(_audit_finding_plan_items(
+                key, arow, res, policy, decision["plan"],
+                open_cards, card_by_id, prior, now))
         elif rid.startswith("canary:"):
             key = rid.removeprefix("canary:")
             cid = f"canary-drift-{key}"
-            kind = "canary-drift"
             detail = (f"canary {key} --check changed="
                       f"{res.get('changed')} "
                       f"playbook={res.get('playbook')}")
-        else:
-            continue
-        if any(p.get("id") == cid for p in decision["plan"]):
-            continue
-        prior_p = prior.get(cid) or {}
-        decision["plan"].append({
-            "id": cid, "kind": kind, "ref": "",
-            "title": f"infra finding: {key}",
-            "executor": "ansible", "line": "infra-actuation/drift-remediation",
-            "playbook_rel": res.get("playbook"),
-            "urgency": 50, "floor": 0,
-            "carried": prior_p.get("streak", 0)
-            if prior_p.get("verdict") == "would-card" else 0,
-            "verdict": "would-card",
-            "reason": (f"{detail} — drift finding "
-                       "candidate (scheduled actuation)")})
+            if any(p.get("id") == cid for p in decision["plan"]):
+                continue
+            prior_p = prior.get(cid) or {}
+            decision["plan"].append({
+                "id": cid, "kind": "canary-drift", "ref": "",
+                "title": f"infra finding: {key}",
+                "executor": "ansible",
+                "line": "infra-actuation/drift-remediation",
+                "playbook_rel": res.get("playbook"),
+                "urgency": 50, "floor": 0,
+                "carried": prior_p.get("streak", 0)
+                if prior_p.get("verdict") == "would-card" else 0,
+                "verdict": "would-card",
+                "reason": (f"{detail} — drift finding "
+                           "candidate (scheduled actuation)")})
     if actuation is not None:
         decision["plan"].sort(key=lambda p: (
             VERDICT_ORDER.get(p["verdict"], 9), -p["urgency"]))
