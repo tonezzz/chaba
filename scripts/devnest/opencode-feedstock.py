@@ -165,6 +165,101 @@ FEEDSTOCK_TEMPLATES: list[dict[str, Any]] = [
             "No writes or service changes."
         ),
     },
+    {
+        "id": "oc-feed-kanban-stale-cards",
+        "title": "Audit kanban cards stuck in doing/review past their freshness window",
+        "profile": "ssot-research",
+        "task_class": "report",
+        "touched_paths": ["docs/ssot/kanban"],
+        "spec": (
+            "Read-only report: scan docs/ssot/kanban/cards/*.yml for cards in "
+            "column doing or review whose freshness timestamp shows an age "
+            "older than 14 days, and cards missing required fields (id, title, "
+            "spec, column, action). Emit counts, flagged card ids with their "
+            "column and age, and verbatim YAML citations. No edits."
+        ),
+    },
+    {
+        "id": "oc-feed-focus-inbox-stale",
+        "title": "Audit focus-inbox entries older than 14 days without resolution",
+        "profile": "ssot-research",
+        "task_class": "report",
+        "touched_paths": ["docs/ssot/focus-inbox"],
+        "spec": (
+            "Read-only report: scan docs/ssot/focus-inbox/*.yml for entries "
+            "whose timestamp field is older than 14 days and that carry no "
+            "resolved/closed/done marker field. Emit counts by age bucket, "
+            "the stale entry ids, and verbatim YAML citations. No edits."
+        ),
+    },
+    {
+        "id": "oc-feed-docs-kb-orphans",
+        "title": "Audit docs/kb runbooks not referenced by any index or AGENTS.md",
+        "profile": "ssot-research",
+        "task_class": "report",
+        "touched_paths": ["docs/kb"],
+        "spec": (
+            "Read-only report: list docs/kb/*.md files and check whether each "
+            "filename is referenced anywhere under docs/ssot/ or AGENTS.md. "
+            "Emit the count of orphaned runbooks, their paths, and one-line "
+            "summaries from each file's first heading. No edits."
+        ),
+    },
+    {
+        "id": "oc-feed-gha-timeouts",
+        "title": "Audit GitHub workflows for jobs missing timeout-minutes",
+        "profile": "ssot-research",
+        "task_class": "report",
+        "touched_paths": [".github/workflows"],
+        "spec": (
+            "Read-only report: inspect .github/workflows/*.yml and list every "
+            "job that does not declare `timeout-minutes`. Emit counts per "
+            "workflow, the job names, and verbatim YAML line citations. No edits."
+        ),
+    },
+    {
+        "id": "oc-feed-devnest-job-coverage",
+        "title": "Audit scripts/devnest producers not declared in ssot.jobs.yml",
+        "profile": "ssot-research",
+        "task_class": "report",
+        "touched_paths": ["scripts/devnest", "docs/ssot"],
+        "spec": (
+            "Read-only report: list scripts/devnest/*.py files and check "
+            "whether each filename is referenced by any exec:, condition_path:, "
+            "or note: field under docs/ssot/infrastructure/ssot.jobs.yml. Emit "
+            "the undeclared-script list with sizes and last git-log dates, plus "
+            "verbatim citations for declared ones sampled. No edits."
+        ),
+    },
+    {
+        "id": "oc-feed-opencode-fixture-coverage",
+        "title": "Audit enabled opencode profiles missing eval fixtures",
+        "profile": "ssot-research",
+        "task_class": "report",
+        "touched_paths": ["evals/opencode-lane/profiles"],
+        "spec": (
+            "Read-only report: for each evals/opencode-lane/profiles/*/profile.yml "
+            "with enabled: true, check whether a fixture/verify.py (or equivalent "
+            "fixture entrypoint) exists in the same profile directory. Emit the "
+            "coverage table, profiles lacking fixtures, and verbatim profile.yml "
+            "citations. No edits."
+        ),
+    },
+    {
+        "id": "oc-feed-report-ledger-freshness",
+        "title": "Audit report-ledger generated index freshness vs newest report cards",
+        "profile": "ssot-research",
+        "task_class": "report",
+        "touched_paths": ["docs/ssot/generated", "docs/ssot/kanban"],
+        "spec": (
+            "Read-only report: compare the newest timestamp in "
+            "docs/ssot/generated/report-ledger.yml against the newest card in "
+            "docs/ssot/kanban/cards/ tagged report-request or docs/reports/ "
+            "file mtime. Emit the skew in hours, the newest ledger entry, and "
+            "the newest unindexed report source with verbatim citations. "
+            "No edits."
+        ),
+    },
 ]
 
 
@@ -394,10 +489,11 @@ def select_candidates(
     target_host: str = "",
     cooldown_days: int = 7,
     iterations_tail: dict[str, Any] | None = None,
+    always_on: bool = False,
 ) -> dict[str, Any]:
     capped, cap_reasons = metered_lanes_capped(queue_data, iterations_tail)
     queued_oc = count_queued_opencode(queue_data)
-    need = max(0, target_queued - queued_oc) if (capped or force) else 0
+    need = max(0, target_queued - queued_oc) if (capped or force or always_on) else 0
     blocked_ids = existing_feed_ids(cards, cooldown_days=cooldown_days)
     hosts = [target_host] if target_host else online_pool_hosts(queue_data)
     chosen: list[dict[str, Any]] = []
@@ -422,6 +518,7 @@ def select_candidates(
             idx += 1
     return {
         "metered_capped": capped,
+        "always_on": always_on,
         "cap_reasons": cap_reasons,
         "queued_opencode": queued_oc,
         "target_queued": target_queued,
@@ -481,6 +578,11 @@ def main() -> int:
                     help="Skip feedstock IDs completed within N days (default: 7)")
     ap.add_argument("--force", action="store_true",
                     help="Top up even if metered lanes are not currently capped")
+    ap.add_argument("--always", action="store_true",
+                    help="Keep the staged opencode queue at --target-queued "
+                         "regardless of metered-lane cap state (the timer's "
+                         "steady-state mode; --force remains the one-shot "
+                         "manual override)")
     ap.add_argument("--target-host", default="",
                     help="Pin all filed envelopes to this host (default: round-robin online pool)")
     ap.add_argument("--board-api", default=BOARD_API,
@@ -502,10 +604,12 @@ def main() -> int:
         target_host=args.target_host,
         cooldown_days=args.cooldown_days,
         iterations_tail=iter_tail,
+        always_on=args.always,
     )
     out = {
         "mode": "apply" if (args.apply and not args.dry_run) else "dry-run",
         "metered_capped": plan["metered_capped"],
+        "always_on": plan["always_on"],
         "cap_reasons": plan["cap_reasons"],
         "queued_opencode": plan["queued_opencode"],
         "target_queued": plan["target_queued"],

@@ -95,6 +95,26 @@ class FeedstockTest(unittest.TestCase):
         self.assertFalse(plan["metered_capped"])
         self.assertEqual(len(plan["to_create"]), 2)
 
+    def test_always_on_tops_up_queue_without_cap(self):
+        # steady-state mode (timer --always): an uncapped queue below
+        # target still gets topped up; metered_capped stays False as
+        # telemetry only
+        q = {"hosts": {"idc02": {"stale": False}}, "queued": [], "claimed": []}
+        plan = mod.select_candidates(q, [], target_queued=2, always_on=True)
+        self.assertFalse(plan["metered_capped"])
+        self.assertTrue(plan["always_on"])
+        self.assertEqual(len(plan["to_create"]), 2)
+        # ...but a full queue still no-ops
+        full_q = {"hosts": {"idc02": {"stale": False}},
+                  "queued": [{"id": f"oc-{i}", "lane": "free_lane",
+                              "executor": "opencode",
+                              "lane_envelope": {"stage": "S1"}}
+                             for i in range(2)],
+                  "claimed": []}
+        plan2 = mod.select_candidates(full_q, [], target_queued=2,
+                                      always_on=True)
+        self.assertEqual(plan2["to_create"], [])
+
 
 if __name__ == "__main__":
     unittest.main()
