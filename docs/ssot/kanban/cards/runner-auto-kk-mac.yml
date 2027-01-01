@@ -13,7 +13,7 @@ help: 'Per-check fixes:
 
   - unreachable: ssh <host> fails — the runner can''t be probed, claimed, or salvaged. Check tailscale + sshd +
   the key on the host.'
-updated: 2027-01-01 13:49
+updated: 2027-01-01 14:17
 comms:
 - at: 2026-11-26 13:30
   from: devin
@@ -155,6 +155,13 @@ comms:
   from: devin
   text: host unreachable (ssh timeout, fleet shows down) — 62997-commit-stale clone + tool-pin drift can not be
     fixed remotely. Needs host back online, then deploy-runner-tools + repo-sync.
+- at: 2027-01-01 14:17
+  from: devin
+  text: 'Root-cause converge gap closed: the repo-canonical ~/.local/bin class had no ansible path (only deploy-runner-tools
+    pinned tools + per-host base playbooks). New playbook ansible/playbooks/local-bin-repo-converge.yml is data-driven
+    from runner-tooling.manifest.json deploys[] and wired into converge-check CONVERGES for all 7 hosts — drift
+    now auto-converges on the next sweep instead of waiting for bootstrap flags. PR https://github.com/tonezzz/chaba/pull/710
+    (auto-merge armed). Manual sha syncs al'
 action:
   status: done
 spec_verified: '2026-12-19'

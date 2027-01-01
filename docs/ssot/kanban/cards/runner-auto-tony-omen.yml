@@ -31,7 +31,7 @@ help: 'Per-check fixes:
   entries, or scp the repo source for ''manual'' entries. If the installed copy is intentionally ahead of repo,
   port it back into the repo FIRST — never redeploy over a newer host copy (the 2026-12-07 desktop-standard.sh power-profile
   regression).'
-updated: 2027-01-01 13:49
+updated: 2027-01-01 14:17
 comms:
 - at: 2026-12-25 21:15
   from: chaba
@@ -84,6 +84,13 @@ comms:
   from: devin
   text: '2 local-bin drifts synced: tony-dell-mcp-health.sh 70c73ae9, yt-live.sh 43e1a6a3 — match repo pins. runner-agent
     redeployed via deploy-runner-tools.'
+- at: 2027-01-01 14:17
+  from: devin
+  text: 'Root-cause converge gap closed: the repo-canonical ~/.local/bin class had no ansible path (only deploy-runner-tools
+    pinned tools + per-host base playbooks). New playbook ansible/playbooks/local-bin-repo-converge.yml is data-driven
+    from runner-tooling.manifest.json deploys[] and wired into converge-check CONVERGES for all 7 hosts — drift
+    now auto-converges on the next sweep instead of waiting for bootstrap flags. PR https://github.com/tonezzz/chaba/pull/710
+    (auto-merge armed). Manual sha syncs al'
 action:
   status: done
 ansible: ansible/playbooks/deploy-runner-tools.yml

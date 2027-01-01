@@ -31,7 +31,7 @@ help: 'Per-check fixes:
   entries, or scp the repo source for ''manual'' entries. If the installed copy is intentionally ahead of repo,
   port it back into the repo FIRST — never redeploy over a newer host copy (the 2026-12-07 desktop-standard.sh power-profile
   regression).'
-updated: 2027-01-01 13:49
+updated: 2027-01-01 14:17
 ansible: 'na: uncategorized — triage on first touch'
 comms:
 - at: 2027-01-01 12:01
@@ -43,3 +43,10 @@ comms:
   from: devin
   text: deploy-ada.sh synced from chaba repo (802f584b); embed-verify-gated-post.py synced (28132e81). runner-agent
     drift also fixed via deploy-runner-tools sync_mode=true + handler restart. All pin assertions pass.
+- at: 2027-01-01 14:17
+  from: devin
+  text: 'Root-cause converge gap closed: the repo-canonical ~/.local/bin class had no ansible path (only deploy-runner-tools
+    pinned tools + per-host base playbooks). New playbook ansible/playbooks/local-bin-repo-converge.yml is data-driven
+    from runner-tooling.manifest.json deploys[] and wired into converge-check CONVERGES for all 7 hosts — drift
+    now auto-converges on the next sweep instead of waiting for bootstrap flags. PR https://github.com/tonezzz/chaba/pull/710
+    (auto-merge armed). Manual sha syncs al'
