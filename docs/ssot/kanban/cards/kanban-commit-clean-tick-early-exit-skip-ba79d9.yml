@@ -1,7 +1,7 @@
 id: kanban-commit-clean-tick-early-exit-skip-ba79d9
 title: kanban-commit clean-tick early-exit skips git push — unpushed commits pile up
 column: backlog
-updated: 2027-01-01 13:53
+updated: 2027-01-01 14:26
 priority: high
 tags:
 - kanban
@@ -147,4 +147,11 @@ comms:
   text: 'mn01 defers: installed runner-agent drifted from canonical origin/master (/home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py)
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means the snapshot is genuinely
     behind master or pinned to an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2027-01-01 14:26
+  from: devin
+  text: 'FIXED in PR #714 (branch fix/kanban-commit-clean-tick-push). Root cause confirmed: clean-tick early-exit
+    at the staged-diff check ran before pull+push, so ticks with nothing staged never drained unpushed commits.
+    Fix: clean tick now checks @{u}..HEAD — exits only when staged_dirty=0 AND ahead=0; otherwise runs the existing
+    pull+push loop without committing. Regression test added (unpushed --allow-empty commit + clean tick -> origin/master
+    catches up); 6/6 guard tests pass. Live backlog on idc03 '
 ref: KNB-3945
