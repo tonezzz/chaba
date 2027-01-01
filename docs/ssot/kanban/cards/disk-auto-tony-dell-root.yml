@@ -15,7 +15,7 @@ help: 'Free space or slow the growth — check the top growers in reports/disk-t
   (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: 2027-01-01 20:27
+updated: 2027-01-01 20:54
 ansible: ansible/playbooks/disk-remediate.yml
 comms:
 - at: 2026-12-30 13:43
@@ -33,3 +33,10 @@ comms:
     1.7G, _versions 1.1G, summaries ~1G); ~/.cache=3.3G; journal only 245M; docker ~2.7G. ROOT CAUSE: dispatch worktree
     churn — each wt is a full repo checkout (docs/=384M), ~10-25 created/day (~8-20G/day). git-worktree-gc.sh runs
     daily 04:30 (verified ran 10:12 t'
+- at: 2027-01-01 20:54
+  from: devin
+  text: 'FIX APPLIED 2027-01-01 ~21:00 (devin, option a-adjacent): dispatch-wt-clean cadence daily->every 4h fleet-wide.
+    ssot.jobs.yml commit 4187dfc95e1 on idc03 served checkout (push pending via kanban-commit); rendered + installed
+    on tony-dell already — timer verified OnUnitActiveSec=240min, first 4h run just triggered. Rationale: cards
+    complete in <1h but daily GC left up to 24h of ~810M worktrees live; 4h caps reap lag while <24h-touched skips
+    protect in-flight work. Churn itself (~15-25 dispatches/'
