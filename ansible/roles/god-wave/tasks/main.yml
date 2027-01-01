@@ -1,0 +1,72 @@
+---
+# god-wave tasks — see defaults/main.yml for the mode contract.
+# Idempotent: check mode is read-only; apply runs the manifest evals
+# and writes only the tournament JSON report (no registry writes, no
+# board mutations — card comms are posted by the dispatch/close-out,
+# not this role).
+
+- name: Assert god-wave script + manifest + registry exist on target
+  ansible.builtin.stat:
+    path: "{{ item }}"
+  loop:
+    - "{{ god_wave_repo }}/scripts/trading/god-wave.py"
+    - "{{ god_wave_manifest }}"
+    - "{{ god_wave_repo }}/experiments/trading-strategy-eval/strategy-registry.json"
+    - "{{ god_wave_repo }}/experiments/gold-thb-usd-causality/data"
+  register: gw_files
+
+- name: Fail early when checkout artifacts missing
+  ansible.builtin.fail:
+    msg: >-
+      {{ item.item }} missing on {{ inventory_hostname }} —
+      repo-sync needed (chaba-repo-sync.timer) or wrong god_wave_host
+      (data tier lives on tony-dell)
+  loop: "{{ gw_files.results }}"
+  when: not item.stat.exists
+
+- name: Guard — apply requires explicit flag + card_id
+  ansible.builtin.fail:
+    msg: "apply needs -e god_wave_apply=true -e card_id=<card-id>"
+  when:
+    - god_wave_apply | bool
+    - card_id is undefined
+
+- name: god-wave manifest check (read-only — always runs, incl. --check)
+  ansible.builtin.command: >-
+    python3 {{ god_wave_repo }}/scripts/trading/god-wave.py
+    --check --repo {{ god_wave_repo }}
+    --manifest {{ god_wave_manifest }}
+  args:
+    chdir: "{{ god_wave_repo }}"
+  register: gw_check
+  changed_when: false
+  check_mode: false
+
+- name: god-wave eligibility report (read-only — item 2 self-report)
+  ansible.builtin.command: >-
+    python3 {{ god_wave_repo }}/scripts/trading/god-wave.py
+    --eligible --repo {{ god_wave_repo }}
+  args:
+    chdir: "{{ god_wave_repo }}"
+  register: gw_eligible
+  changed_when: false
+  check_mode: false
+
+- name: god-wave apply (run manifest evals -> tournament JSON)
+  ansible.builtin.command: >-
+    python3 {{ god_wave_repo }}/scripts/trading/god-wave.py
+    --repo {{ god_wave_repo }} --data {{ god_wave_repo }}/experiments/gold-thb-usd-causality/data
+  args:
+    chdir: "{{ god_wave_repo }}"
+  register: gw_run
+  when: god_wave_apply | bool
+  async: 14400
+  poll: 30
+
+- name: Outcome lines
+  ansible.builtin.debug:
+    msg: >-
+      mode={{ 'apply' if (god_wave_apply | bool) else 'check' }}
+      check={{ (gw_check.stdout_lines | default(['skipped'])) | last }}
+      eligible={{ (gw_eligible.stdout_lines | default(['skipped'])) | first | truncate(200) }}
+      run={{ (gw_run.stdout_lines | default(['skipped'])) | last }}

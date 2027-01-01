@@ -1,0 +1,23 @@
+---
+# god-wave defaults — batch God-eval runner actuator (OPS-3819 item 3).
+#
+# Modes mirror trading-lifecycle-sweep:
+#   CHECK/PREP (default): assert checkout + manifest + registry exist,
+#     then run `god-wave.py --check` (read-only manifest validation).
+#     Safe under ansible --check.
+#   APPLY (-e god_wave_apply=true -e card_id=<card>): run
+#     `god-wave.py` for real — executes each manifest eval sequentially,
+#     writes docs/reports/trading-strategy-eval/god-wave-<date>.json.
+#     The runner NEVER writes strategy-registry.json; registry changes
+#     stay with trl_stage.py registry-apply / dispatch merges.
+#
+# Host: defaults to tony-dell because the data tier
+# (experiments/gold-thb-usd-causality/data) lives on the exec checkout
+# there; override with -e god_wave_host=<inventory-host> if a wave's
+# data dependency moves.
+
+god_wave_host: tony-dell
+god_wave_repo: /home/tony/CascadeProjects/chaba
+god_wave_apply: false
+god_wave_manifest: "{{ god_wave_repo }}/experiments/trading-strategy-eval/god-wave-manifest.json"
+god_wave_report_dir: "{{ god_wave_repo }}/docs/reports/trading-strategy-eval"
