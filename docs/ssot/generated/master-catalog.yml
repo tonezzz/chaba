@@ -1,17 +1,17 @@
 schema_version: 1
-generated_at: 2027-01-01T03:58
+generated_at: 2027-01-01T11:39
 generator: scripts/master-catalog-build.py
 card: master-catalog-unified-discovery (OPS-3808)
 note: GENERATED — do not hand-edit. Rebuilt by scanner; staleness = rerun the generator. Searchable via scripts/chaba-find.py
   and (via sync-ssot-to-mddb) the infrastructure-ssot MDDB collection.
 kind_counts:
-  job: 500
-  playbook: 188
-  script: 875
+  job: 503
+  playbook: 191
+  script: 882
   agent-skill: 23
   runbook: 518
   http-door: 2
-n_entries: 2106
+n_entries: 2119
 entries:
 - id: job-ada-jobs-verify
   kind: job
@@ -1269,10 +1269,10 @@ entries:
   verified: '2027-01-01'
 - id: job-mddb-backup-remote-retention
   kind: job
-  name: mddb-backups-idc03 hot-tier retention (keep 2/bank, archive->gdrive cold)
+  name: mddb-backups-idc03 hot-tier retention (keep 1/bank, archive->gdrive cold)
   summary: 'Card idc02-disk-97 (2026-12-13, Tony approved): the offload target had NO retention — 56G and growing
     ~10G/week was the #1 idc02 disk consumer'
-  location: idc02 systemd (Sun *-*-* 12:00:00 Asia/Bangkok)
+  location: idc02 systemd (*-*-* 12:00:00 Asia/Bangkok)
   howto: 'declared in docs/ssot/infrastructure/ssot.jobs.yml #mddb-backup-remote-retention; trigger via unit or
     ansible'
   risk: declared-automation
@@ -1303,6 +1303,15 @@ entries:
     churn (~17G/day) outpaced the weekly cadence; merged fast-path reaps clean merged worktrees r
   location: idc02 systemd (*-*-* 04:30:00)
   howto: 'declared in docs/ssot/infrastructure/ssot.jobs.yml #dispatch-wt-clean; trigger via unit or ansible'
+  risk: declared-automation
+  source_scanner: jobs
+  verified: '2027-01-01'
+- id: job-session-hygiene-audit
+  kind: job
+  name: Session-close litter audit (stashes, conflict artifacts, worktrees, stale checkouts -> inbox on anomaly)
+  summary: OPS-3935 — between-iteration sub-line intake-services/hygiene/ session-hygiene-audit (cadence daily)
+  location: idc02 systemd (*-*-* 05:10:00)
+  howto: 'declared in docs/ssot/infrastructure/ssot.jobs.yml #session-hygiene-audit; trigger via unit or ansible'
   risk: declared-automation
   source_scanner: jobs
   verified: '2027-01-01'
@@ -2017,6 +2026,25 @@ entries:
     triage watches LIVE failure modes on devin_desktop_hosts'
   location: tony_dell systemd (*-*-* 00,06,12,18:50:00)
   howto: 'declared in docs/ssot/infrastructure/ssot.jobs.yml #devin-desktop-triage; trigger via unit or ansible'
+  risk: declared-automation
+  source_scanner: jobs
+  verified: '2027-01-01'
+- id: job-iteration-vitals
+  kind: job
+  name: Ansible iteration loop vitals (census + triage + dispatch-iteration lane health -> snapshot + inbox on degrade)
+  summary: 'Capstone observability for the ansible iteration complex (census lane OPS-3886, triage DEV-3912, dispatch-iteration
+    OPS-3866/3876): reads the co-located lane state files on tony-dell (converge-check'
+  location: tony_dell systemd (*-*-* *:53:00)
+  howto: 'declared in docs/ssot/infrastructure/ssot.jobs.yml #iteration-vitals; trigger via unit or ansible'
+  risk: declared-automation
+  source_scanner: jobs
+  verified: '2027-01-01'
+- id: job-opencode-feedstock
+  kind: job
+  name: OpenCode feedstock producer — envelope-staged cards while metered lanes capped (OPS-3940)
+  summary: Between-iteration producer for the agent-work/opencode-feedstock sub-line (OPS-3940, parent OPS-3866)
+  location: tony_dell systemd (manual)
+  howto: 'declared in docs/ssot/infrastructure/ssot.jobs.yml #opencode-feedstock; trigger via unit or ansible'
   risk: declared-automation
   source_scanner: jobs
   verified: '2027-01-01'
@@ -4868,6 +4896,17 @@ entries:
   risk: fleet-mutation-capable
   source_scanner: playbooks
   verified: '2027-01-01'
+- id: playbook-audit-board-pipeline
+  kind: playbook
+  name: audit-board-pipeline
+  summary: audit-board-pipeline.yml — read-only board-pipeline health probe (OPS-3866).  Detects INFRASTRUCTURE
+    stalls of the kanban board surface — the failure modes ansible can actually fix — as opposed to lane-capacity
+    stalls (d
+  location: tony-dell controller (ansible/)
+  howto: scripts/ansible-run.sh playbooks/audit-board-pipeline.yml [--limit host] — see header for apply vars
+  risk: fleet-mutation-capable
+  source_scanner: playbooks
+  verified: '2027-01-01'
 - id: playbook-audit-cloudflare-tokens
   kind: playbook
   name: audit-cloudflare-tokens
@@ -5031,6 +5070,17 @@ entries:
     item c).  Live since 2026-12-18: ~/.config/systemd/user/chaba-board-api.service.d/ devin-cap.conf s'
   location: tony-dell controller (ansible/)
   howto: scripts/ansible-run.sh playbooks/board-api-devin-cap.yml [--limit host] — see header for apply vars
+  risk: fleet-mutation-capable
+  source_scanner: playbooks
+  verified: '2027-01-01'
+- id: playbook-board-pipeline-converge
+  kind: playbook
+  name: board-pipeline-converge
+  summary: 'board-pipeline-converge.yml — gated remediation for board-pipeline infra stalls (OPS-3866, companion
+    to audit-board-pipeline.yml).  Reuses the audit playbook''s probe, then fixes each broken surface:  board-api-service
+    / '
+  location: tony-dell controller (ansible/)
+  howto: scripts/ansible-run.sh playbooks/board-pipeline-converge.yml [--limit host] — see header for apply vars
   risk: fleet-mutation-capable
   source_scanner: playbooks
   verified: '2027-01-01'
@@ -5823,6 +5873,16 @@ entries:
     (OPS-1788 pattern extension, Tony request via dispatch 2026-12-05). Sibling of home-catalog.yml / p
   location: tony-dell controller (ansible/)
   howto: scripts/ansible-run.sh playbooks/local-bin-census.yml [--limit host] — see header for apply vars
+  risk: fleet-mutation-capable
+  source_scanner: playbooks
+  verified: '2027-01-01'
+- id: playbook-local-bin-repo-converge
+  kind: playbook
+  name: local-bin-repo-converge
+  summary: local-bin-repo-converge.yml — converge repo-canonical ~/.local/bin helpers.  Companion to deploy-runner-tools.yml
+    (pinned `tools` set) and the <host>-base.yml local-bin deploys (ansible/files/<host>/local-bin). This play
+  location: tony-dell controller (ansible/)
+  howto: scripts/ansible-run.sh playbooks/local-bin-repo-converge.yml [--limit host] — see header for apply vars
   risk: fleet-mutation-capable
   source_scanner: playbooks
   verified: '2027-01-01'
@@ -10194,6 +10254,15 @@ entries:
   risk: varies-read-docstring
   source_scanner: scripts
   verified: '2027-01-01'
+- id: script-opencode-feedstock
+  kind: script
+  name: scripts/devnest/opencode-feedstock.py
+  summary: opencode-feedstock.py — read-only feedstock producer for the OpenCode lane
+  location: repo (any synced checkout)
+  howto: python3 scripts/devnest/opencode-feedstock.py — see docstring for usage
+  risk: varies-read-docstring
+  source_scanner: scripts
+  verified: '2027-01-01'
 - id: script-opencode-profiles
   kind: script
   name: scripts/devnest/opencode_profiles.py
@@ -10229,6 +10298,24 @@ entries:
   summary: Pilot slug generator for the supervised S5 branch-pilot step
   location: repo (any synced checkout)
   howto: python3 scripts/devnest/s5_pilot_slug.py — see docstring for usage
+  risk: varies-read-docstring
+  source_scanner: scripts
+  verified: '2027-01-01'
+- id: script-s5-unattended-probe
+  kind: script
+  name: scripts/devnest/s5_unattended_probe.py
+  summary: Validation probe for the unattended flip (Tony directive 2027-01-01)
+  location: repo (any synced checkout)
+  howto: python3 scripts/devnest/s5_unattended_probe.py — see docstring for usage
+  risk: varies-read-docstring
+  source_scanner: scripts
+  verified: '2027-01-01'
+- id: script-s5-unattended-probe2
+  kind: script
+  name: scripts/devnest/s5_unattended_probe2.py
+  summary: Validation probe 2 for the unattended flip (Tony directive 2027-01-01)
+  location: repo (any synced checkout)
+  howto: python3 scripts/devnest/s5_unattended_probe2.py — see docstring for usage
   risk: varies-read-docstring
   source_scanner: scripts
   verified: '2027-01-01'
@@ -12108,6 +12195,15 @@ entries:
   risk: varies-read-docstring
   source_scanner: scripts
   verified: '2027-01-01'
+- id: script-stage1-pc
+  kind: script
+  name: scripts/nestcode/stage1_pc.py
+  summary: NestCode Stage-1 pseudocode-only (pc) generator — module & CLI (OPS-3891 Phase 1)
+  location: repo (any synced checkout)
+  howto: python3 scripts/nestcode/stage1_pc.py — see docstring for usage
+  risk: varies-read-docstring
+  source_scanner: scripts
+  verified: '2027-01-01'
 - id: script-dead-tools
   kind: script
   name: scripts/nesttools/dead-tools.py
@@ -12427,6 +12523,16 @@ entries:
   risk: varies-read-docstring
   source_scanner: scripts
   verified: '2027-01-01'
+- id: script-devin-triage-notify
+  kind: script
+  name: scripts/ops/devin-triage-notify.py
+  summary: devin-triage-notify.py — turn devin-desktop-triage verdicts into focus-inbox signals (detect -> notify
+    bridge)
+  location: repo (any synced checkout)
+  howto: python3 scripts/ops/devin-triage-notify.py — see docstring for usage
+  risk: varies-read-docstring
+  source_scanner: scripts
+  verified: '2027-01-01'
 - id: script-devnest-lane-label
   kind: script
   name: scripts/ops/devnest_lane_label.py
@@ -12650,6 +12756,15 @@ entries:
   summary: hotmail-scan — Graph API metadata sweep of Hotmail mailbox -> JSONL
   location: repo (any synced checkout)
   howto: python3 scripts/ops/hotmail-scan.py — see docstring for usage
+  risk: varies-read-docstring
+  source_scanner: scripts
+  verified: '2027-01-01'
+- id: script-iteration-vitals
+  kind: script
+  name: scripts/ops/iteration-vitals.py
+  summary: iteration-vitals.py — "is the ansible iteration loop healthy" snapshot
+  location: repo (any synced checkout)
+  howto: python3 scripts/ops/iteration-vitals.py — see docstring for usage
   risk: varies-read-docstring
   source_scanner: scripts
   verified: '2027-01-01'
@@ -13014,6 +13129,16 @@ entries:
   summary: secrets-slot-audit — fleet ~/.config/secrets census vs ansible slot declarations
   location: repo (any synced checkout)
   howto: python3 scripts/ops/secrets-slot-audit.py — see docstring for usage
+  risk: varies-read-docstring
+  source_scanner: scripts
+  verified: '2027-01-01'
+- id: script-session-hygiene-audit
+  kind: script
+  name: scripts/ops/session-hygiene-audit.py
+  summary: session-hygiene-audit.py — detect session litter that survives because a session never ran finish-and-close
+    (OPS-3935)
+  location: repo (any synced checkout)
+  howto: python3 scripts/ops/session-hygiene-audit.py — see docstring for usage
   risk: varies-read-docstring
   source_scanner: scripts
   verified: '2027-01-01'
