@@ -1,13 +1,13 @@
 id: prune-old-docs-saturation-shed-starvation
 title: prune-old-docs starved by saturation-shed — retention sweep skips when idc03 loaded
-column: doing
-updated: 2027-01-01 20:41
+column: review
+updated: 2027-01-01 20:42
 spec: 'Card from inline dig — no dispatch needed unless option (a)/(b) chosen. Verify: journalctl --user -u prune-old-docs.service
   skip frequency vs saturation-shed.active windows on idc03.'
 ansible: 'na: uncategorized — triage on first touch'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798810840
   touched_paths:
   - host:idc03
@@ -61,6 +61,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: prune-old-docs-saturation-shed-starvation-1798810892
+  result: 'exit=0 MODIFIERS=''@im=BasicCheck'' |   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP=''LXQt''
+    | devin-task-prune-old-docs-saturation-shed-starvation-1798810892.service: Consumed 9.292s CPU time over 16.878s
+    wall clock time, 498.9M memory peak.'
+  verified: true
 comms:
 - at: 2027-01-01 20:40
   from: chaba
@@ -133,6 +137,21 @@ comms:
   from: chaba
   text: started devin-task-prune-old-docs-saturation-shed-starvation-1798810892 on tony-dell (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2027-01-01 20:42
+  from: tony-dell
+  text: 'finished (ok): exit=0 MODIFIERS=''@im=BasicCheck'' |   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP=''LXQt''
+    | devin-task-prune-old'
+- at: 2027-01-01 20:42
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/prune-old-docs-saturation-shed-starvation-1798810892/artifact.out
+    sha256=9f438549cc117d984a6787cca63ef2512f8190dc099fd9c773c36605c68fa2eb; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2027-01-01 20:42
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/prune-old-docs-saturation-shed-starvation-1798810892/artifact.out
+    sha256=9f438549cc117d984a6787cca63ef2512f8190dc099fd9c773c36605c68fa2eb; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-prune-old-docs-saturation-shed-starvation-1798810892'',
+    ''commit'', ''-q'', ''-m'', ''artifact: prune-old-docs-saturation-shed-starvation verified opencode profile-ru'
 note: 'Dig 2026-01-01 (mddb-ops growth investigation): prune-old-docs.service carries ConditionPathExists=!saturation-shed.active.
   idc03 load routinely exceeds shed enter threshold (1.5/core) during the day — today''s 09:34 run SKIPPED, and
   journal shows Dec 27/28 timeouts + Dec 29 signal on top of Dec 30/31 successes. When shed is active at 09:30,
@@ -142,4 +161,4 @@ ref: OPS-3994
 spec_verified: '2027-01-01'
 claim:
   since: 2027-01-01 20:41
-  session: prune-old-docs-saturation-shed-starvation-1798810892
+review_kind: verify
