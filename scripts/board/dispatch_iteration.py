@@ -1253,10 +1253,108 @@ def _hist(values) -> dict:
     return dict(sorted(out.items()))
 
 
+_FEEDBACK_WINDOW = 500   # ledger records scanned for proposal outcomes
+_FEEDBACK_ITEM_CAP = 50  # per-tick feedback detail cap
+_ACTIVE_STATUSES = {"queued", "running", "claimed", "in_progress"}
+_KNOWN_EXECUTORS = {"devin", "opencode", "antigravity", "manual", "jules"}
+
+
+def _proposal_outcomes(iterations: list, card_by_id: dict,
+                       queue_payload: dict, now: datetime) -> dict:
+    """Phase-4 feedback (OPS-3931): join each card's LATEST would-*
+    proposal across the ledger window to its CURRENT board state, so
+    adoption is measured every tick — not only in the weekly retro.
+    Long-running dispatches resolve here as their cards move
+    queued->claimed->done between ticks, and the resolved set feeds
+    the next tick's catalog context."""
+    active_ids = set()
+    for key in ("queued", "claimed", "human_waiting"):
+        for e in _as_list(_as_dict(queue_payload).get(key)):
+            if isinstance(e, dict) and e.get("id"):
+                active_ids.add(e["id"])
+
+    latest: dict[str, dict] = {}
+    for rec in iterations[-_FEEDBACK_WINDOW:]:
+        plan = _as_list(_as_dict(_as_dict(rec).get("decision"))
+                        .get("plan"))
+        at = rec.get("at")
+        for p in plan:
+            if not isinstance(p, dict):
+                continue
+            pid, verdict = p.get("id"), p.get("verdict")
+            if not pid or not isinstance(verdict, str) \
+                    or not verdict.startswith("would-"):
+                continue
+            if str(pid).startswith(("__", "canary", "audit")):
+                continue
+            e = latest.get(pid)
+            if e is None:
+                e = latest[pid] = {"id": pid, "verdict": verdict,
+                                   "kind": p.get("kind"),
+                                   "executor": p.get("executor"),
+                                   "reroute_to": p.get("reroute_to"),
+                                   "first_at": at, "last_at": at,
+                                   "ticks": 0}
+            e["verdict"], e["kind"] = verdict, p.get("kind")
+            e["last_at"], e["ticks"] = at, e["ticks"] + 1
+            if p.get("reroute_to"):
+                e["reroute_to"] = p["reroute_to"]
+
+    outcomes: dict[str, int] = {}
+    items = []
+    for pid, e in latest.items():
+        card = card_by_id.get(pid)
+        act = _act(card) if isinstance(card, dict) else {}
+        col = card.get("column") if isinstance(card, dict) else None
+        status = str(act.get("status") or "")
+        executor_now = act.get("executor")
+        verdict = e["verdict"]
+
+        if not isinstance(card, dict):
+            outcome = "gone"
+        elif col == "done":
+            outcome = "done"
+        elif verdict == "would-queue" and (
+                pid in active_ids or status in _ACTIVE_STATUSES):
+            outcome = "adopted"
+        elif verdict == "would-reroute" and executor_now \
+                and executor_now != e.get("executor"):
+            outcome = "adopted"
+        elif verdict == "would-answer" and not _open_requests(card) \
+                and not card.get("awaiting_action"):
+            outcome = "adopted"
+        elif pid in active_ids or status in _ACTIVE_STATUSES:
+            outcome = "active"
+        elif col in ("doing", "review"):
+            outcome = "progressing"
+        else:
+            outcome = "pending"
+        outcomes[outcome] = outcomes.get(outcome, 0) + 1
+
+        try:
+            age_h = round((now - datetime.fromisoformat(
+                str(e["last_at"]))).total_seconds() / 3600, 1)
+        except Exception:
+            age_h = None
+        items.append({"id": pid, "verdict": verdict, "kind": e["kind"],
+                      "outcome": outcome, "ticks": e["ticks"],
+                      "age_h": age_h, "last_at": e["last_at"],
+                      "executor_now": executor_now,
+                      "reroute_to": e.get("reroute_to")})
+
+    items.sort(key=lambda i: (-i["ticks"], str(i["last_at"])))
+    return {"window_iterations": min(len(iterations), _FEEDBACK_WINDOW),
+            "proposals": len(latest),
+            "outcomes": dict(sorted(outcomes.items())),
+            "by_verdict": _hist(i["verdict"] for i in items),
+            "items": items[:_FEEDBACK_ITEM_CAP]}
+
+
 def run_once(api: str, repo: Path, fetch=fetch_json,
              state_dir: Path = STATE_DIR, write_ledger: bool = True,
              dry_run: bool | None = None, apply: bool | None = None,
-             dry_runner=None, apply_runner=None) -> dict:
+             dry_runner=None, apply_runner=None,
+             trigger: str = "cli", note: str | None = None) -> dict:
     started = time.time()
     payloads, health = collect(fetch, api, repo)
     now = datetime.now(_BANGKOK)
@@ -1287,8 +1385,8 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
         dry_run = os.environ.get(DRYRUN_ENV) == "1"
     if apply is None:
         apply = os.environ.get(APPLY_RUNNER_TOOLS_ENV) == "1"
-    iteration_no = len(_read_iterations(state_dir)) + 1 \
-        if write_ledger else 0
+    prior_iters = _read_iterations(state_dir) if write_ledger else []
+    iteration_no = len(prior_iters) + 1 if write_ledger else 0
     actuation = _actuation_dryrun(decision["plan"], repo, dry_run,
                                   apply=apply, runner=dry_runner,
                                   apply_runner=apply_runner,
@@ -1343,15 +1441,27 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
         decision["plan"].sort(key=lambda p: (
             VERDICT_ORDER.get(p["verdict"], 9), -p["urgency"]))
 
+    # Proposal-outcome feedback (OPS-3931): resolve this tick's view of
+    # every past would-* proposal against current card state — live
+    # precision instead of waiting for the weekly retro.
+    feedback = _proposal_outcomes(prior_iters, card_by_id,
+                                  payloads.get("queue"), now) \
+        if write_ledger else None
+
     record = {
         "iteration": iteration_no,
         "at": now_iso(),
         "api": api,
+        "trigger": trigger,
         "duration_s": round(time.time() - started, 2),
         "mode": "shadow",
         "sources": health,
         "decision": decision,
     }
+    if note:
+        record["note"] = note
+    if feedback is not None:
+        decision["feedback"] = feedback
     if actuation is not None:
         record["actuation"] = {"mode": "dry-run" + ("+apply" if apply else ""),
                                "results": actuation}
@@ -1413,6 +1523,10 @@ def print_summary(record: dict) -> None:
             for line, r in res.items()))
     if s.get("carried"):
         print(f"  carried (same verdict as last tick): {s['carried']}")
+    fb = d.get("feedback")
+    if fb:
+        print(f"  feedback: {fb['proposals']} open proposals — "
+              + ", ".join(f"{k}={v}" for k, v in fb["outcomes"].items()))
     act = record.get("actuation")
     if act is not None:
         ran = [r for r in act["results"] if "skipped" not in r
@@ -1447,6 +1561,14 @@ def main(argv=None) -> int:
                          "runner-auto-* findings whose check shows "
                          "changed>0 (implies --dry-run)")
     ap.add_argument("--json", action="store_true", help="dump full record")
+    ap.add_argument("--trigger", default=None,
+                    choices=["timer", "manual", "cli"],
+                    help="what fired this tick (default: env "
+                         "DISPATCH_ITERATION_TRIGGER or 'cli') — "
+                         "scheduled units pass 'timer'")
+    ap.add_argument("--note", default=None,
+                    help="free-text reason stamped into the ledger "
+                         "record (e.g. 'policy table edit')")
     args = ap.parse_args(argv)
 
     if args.activate:
@@ -1461,7 +1583,10 @@ def main(argv=None) -> int:
                       write_ledger=not args.no_ledger,
                       dry_run=True if (args.dry_run or args.apply_runner_tools)
                       else None,
-                      apply=True if args.apply_runner_tools else None)
+                      apply=True if args.apply_runner_tools else None,
+                      trigger=args.trigger or os.environ.get(
+                          "DISPATCH_ITERATION_TRIGGER", "cli"),
+                      note=args.note)
     if args.json:
         print(json.dumps(record, indent=2, sort_keys=True))
     else:

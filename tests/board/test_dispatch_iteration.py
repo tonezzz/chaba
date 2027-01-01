@@ -1034,5 +1034,96 @@ class Chaos(unittest.TestCase):
                              "observe")
 
 
+class Feedback(unittest.TestCase):
+    """OPS-3931: proposal outcomes resolved against live card state."""
+
+    def _seed(self, state: Path, plans):
+        state.mkdir(parents=True, exist_ok=True)
+        with (state / "iterations.jsonl").open("a") as f:
+            for i, plan in enumerate(plans):
+                f.write(json.dumps({
+                    "iteration": i + 1,
+                    "at": (NOW - timedelta(hours=10 - i)).isoformat(),
+                    "decision": {"plan": plan}}) + "\n")
+
+    def _routes(self, cards, queued=None, claimed=None):
+        return {"/queue": {"ok": True, "queued": queued or [],
+                           "human_waiting": [], "claimed": claimed or [],
+                           "counts": {}, "hosts": {}},
+                "/cards": {"cards": cards},
+                "/devin-lane": {"ok": True, "would_deny": None,
+                                "inflight": 0, "cap": 8,
+                                "effective_cap": 8},
+                "/brake": {"ok": True, "families": {}},
+                "/board/needs-you": {"items": []},
+                "/fleet-vitals": {"ok": True}}
+
+    def test_would_queue_adopted_when_card_queued(self):
+        adopted = card("a", action={"status": "queued",
+                                    "executor": "devin"})
+        pending = card("b")
+        with tempfile.TemporaryDirectory() as td:
+            state = Path(td) / "state"
+            self._seed(state, [[
+                {"id": "a", "kind": "dispatch-candidate",
+                 "verdict": "would-queue", "executor": "devin",
+                 "urgency": 50},
+                {"id": "b", "kind": "dispatch-candidate",
+                 "verdict": "would-queue", "executor": "devin",
+                 "urgency": 40}]])
+            rec = di.run_once("http://test", Path(td),
+                              fetch=FakeFetch(self._routes(
+                                  [adopted, pending],
+                                  queued=[{"id": "a"}])),
+                              state_dir=state)
+        fb = rec["decision"]["feedback"]
+        self.assertEqual(fb["proposals"], 2)
+        by_id = {i["id"]: i for i in fb["items"]}
+        self.assertEqual(by_id["a"]["outcome"], "adopted")
+        self.assertEqual(by_id["b"]["outcome"], "pending")
+        self.assertEqual(fb["outcomes"].get("adopted"), 1)
+
+    def test_would_reroute_adopted_on_executor_change(self):
+        moved = card("a", action={"status": "queued",
+                                  "executor": "opencode"})
+        with tempfile.TemporaryDirectory() as td:
+            state = Path(td) / "state"
+            self._seed(state, [[
+                {"id": "a", "kind": "queued", "verdict": "would-reroute",
+                 "executor": "devin", "reroute_to": "opencode",
+                 "urgency": 50}]])
+            rec = di.run_once("http://test", Path(td),
+                              fetch=FakeFetch(self._routes(
+                                  [moved], queued=[{"id": "a"}])),
+                              state_dir=state)
+        item = rec["decision"]["feedback"]["items"][0]
+        self.assertEqual(item["outcome"], "adopted")
+        self.assertEqual(item["executor_now"], "opencode")
+
+    def test_internal_ids_never_become_proposals(self):
+        with tempfile.TemporaryDirectory() as td:
+            state = Path(td) / "state"
+            self._seed(state, [[
+                {"id": "__pipeline__", "kind": "pipeline",
+                 "verdict": "would-card", "urgency": 0},
+                {"id": "canary:x", "kind": "canary-drift",
+                 "verdict": "would-card", "urgency": 50},
+                {"id": "audit-finding-y", "kind": "audit-finding",
+                 "verdict": "would-card", "urgency": 50}]])
+            rec = di.run_once("http://test", Path(td),
+                              fetch=FakeFetch(self._routes([])),
+                              state_dir=state)
+        self.assertEqual(rec["decision"]["feedback"]["proposals"], 0)
+
+    def test_trigger_and_note_stamped(self):
+        with tempfile.TemporaryDirectory() as td:
+            rec = di.run_once("http://test", Path(td),
+                              fetch=FakeFetch(self._routes([])),
+                              state_dir=Path(td) / "state",
+                              trigger="manual", note="policy edit")
+        self.assertEqual(rec["trigger"], "manual")
+        self.assertEqual(rec["note"], "policy edit")
+
+
 if __name__ == "__main__":
     unittest.main()
