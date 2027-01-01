@@ -494,6 +494,72 @@ class PipelineAssessment(unittest.TestCase):
         self.assertEqual(pipe["verdict"], "observe")
 
 
+class Reroute(unittest.TestCase):
+    """would-reroute (OPS-3866 phase 4): queued cards the classifier
+    would place on an open line get a reroute proposal."""
+
+    def _routes(self, queued_cards):
+        queued = [{"id": c["id"]} for c in queued_cards]
+        return {"/queue": {"ok": True, "queued": queued,
+                           "human_waiting": [], "claimed": [],
+                           "counts": {"queued": len(queued),
+                                      "claimed": 0, "human_waiting": 0},
+                           "hosts": {}},
+                "/cards": {"cards": queued_cards},
+                "/devin-lane": {"ok": True, "would_deny": "daily_cap",
+                                "inflight": 0, "cap": 4,
+                                "effective_cap": 1},
+                "/brake": {"ok": True, "families": {}},
+                "/board/needs-you": {"items": []},
+                "/fleet-vitals": {"ok": True, "hosts": {}}}
+
+    def _run(self, cards, lane="free_lane"):
+        fetch = FakeFetch(self._routes(cards))
+        patcher = unittest.mock.patch.object(
+            di._dispatch_repos, "classify_lane", return_value=lane)
+        with tempfile.TemporaryDirectory() as td, patcher:
+            return di.run_once("http://test", Path(td), fetch=fetch,
+                               state_dir=Path(td) / "state",
+                               dry_run=False)
+
+    def test_queued_card_reroutes_to_open_free_lane(self):
+        c = card("q1", action={"status": "queued", "executor": "devin",
+                               "type": "repo"})
+        rec = self._run([c])
+        p = [x for x in rec["decision"]["plan"] if x["id"] == "q1"][0]
+        self.assertEqual(p["verdict"], "would-reroute")
+        self.assertEqual(p["reroute_to"], "free_lane")
+        self.assertIn("free-opencode", p["reason"])
+
+    def test_no_reroute_when_classifier_agrees(self):
+        c = card("q1", action={"status": "queued", "executor": "devin",
+                               "type": "repo"})
+        rec = self._run([c], lane="devin")
+        p = [x for x in rec["decision"]["plan"] if x["id"] == "q1"][0]
+        self.assertEqual(p["verdict"], "observe")
+
+    def test_no_reroute_when_target_line_full(self):
+        # fill the opencode pool: all 4 hosts overloaded
+        cards = [card(f"q{i}",
+                      action={"status": "queued", "executor": "devin",
+                              "type": "repo"}) for i in range(6)]
+        fetch = FakeFetch(self._routes(cards))
+        hosts = {h: {"load": 99.0, "mem_avail": 1}
+                 for h in di.OPENCODE_POOL_HOSTS}
+        fetch.routes["/fleet-vitals"] = {"ok": True, "hosts": hosts}
+        with tempfile.TemporaryDirectory() as td, \
+                unittest.mock.patch.object(di._dispatch_repos,
+                                           "classify_lane",
+                                           return_value="free_lane"):
+            rec = di.run_once("http://test", Path(td), fetch=fetch,
+                              state_dir=Path(td) / "state",
+                              dry_run=False)
+        rerouted = [p for p in rec["decision"]["plan"]
+                    if p["verdict"] == "would-reroute"]
+        # capacity 0 -> nothing reroutes
+        self.assertEqual(rerouted, [])
+
+
 class DryRunActuation(unittest.TestCase):
     """Stage-1 ansible actuation (OPS-3876): --check --diff dry-runs
     for would-assess-drift items. Read-only by contract."""

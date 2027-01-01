@@ -732,7 +732,8 @@ def _codemod_hit(title: str, text: str):
     return hits[0] if title_hits or len(hits) >= 2 else None
 
 
-def classify_lane(card: dict, with_detail: bool = False):
+def classify_lane(card: dict, with_detail: bool = False,
+                  use_jevos: bool = True):
     """Cheapest lane for this card: keyword-first, jevos gated fallback.
     with_detail=True returns (lane, source, conf) for audit comms;
     source is 'explicit', 'kw:<matched keyword>', 'jevos', or
@@ -830,6 +831,12 @@ def classify_lane(card: dict, with_detail: bool = False):
             (k for k in kws if _kw_hit(k, text)), None)
         if kw:
             return (lane, f"kw:{kw}", 1.0) if with_detail else lane
+    if not use_jevos:
+        # keyword-only mode (dispatch-iteration shadow tick): the jevos
+        # fallback is a 30s HTTP call per card — far too slow inside a
+        # collect->decide->ledger pass. Misses fall back to devin,
+        # same as jevos-down policy.
+        return ("devin", "fallback", 0.0) if with_detail else "devin"
     state = lane_state(card)
     try:
         ans = jevos_lane(state)

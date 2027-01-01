@@ -45,6 +45,11 @@ import urllib.request
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
 
+try:
+    import dispatch_repos as _dispatch_repos
+except Exception:  # classifier unavailable — reroute pass disables
+    _dispatch_repos = None
+
 API_DEFAULT = os.environ.get("BOARD_API") or "http://127.0.0.1:8787"
 STATE_DIR = Path.home() / ".local" / "state" / "dispatch-iteration"
 REPO_DEFAULT = Path(__file__).resolve().parents[2]
@@ -66,6 +71,22 @@ EXECUTOR_LINE = {
 }
 METERED_EXECUTORS = {"devin", "claude", "antigravity"}
 MANUAL_EXECUTORS = {"manual"}
+
+VERDICT_ORDER = {"would-queue": 0, "would-run-playbook": 1,
+                 "would-reroute": 2, "would-assess-drift": 3,
+                 "would-retry": 4, "would-answer": 5, "would-card": 6,
+                 "would-triage": 7, "would-flag": 8, "would-hold": 9,
+                 "observe": 10, "skip": 11}
+
+# classify_lane() lane name -> production line (reroute targets).
+CLASSIFY_LANE_TO_LINE = {
+    "free_lane": "agent-work/free-opencode",
+    "opencode": "agent-work/free-opencode",
+    "antigravity": "agent-work/antigravity",
+    "claude": "agent-work/claude",
+    "devin": "agent-work/devin",
+    "manual": "manual/operator",
+}
 
 PRIORITY_SCORE = {"high": 30, "medium": 20, "low": 10}
 AGE_CAP_SCORE = 30          # backlog age contributes up to +30
@@ -836,11 +857,8 @@ def decide(items: list[dict], payloads: dict,
                      "carried": carried,
                      "verdict": verdict, "reason": reason})
 
-    order = {"would-queue": 0, "would-run-playbook": 1,
-             "would-assess-drift": 2, "would-retry": 3, "would-answer": 4,
-             "would-card": 5, "would-triage": 6, "would-flag": 7,
-             "would-hold": 8, "observe": 9, "skip": 10}
-    plan.sort(key=lambda p: (order.get(p["verdict"], 9), -p["urgency"]))
+    plan.sort(key=lambda p: (VERDICT_ORDER.get(p["verdict"], 9),
+                             -p["urgency"]))
 
     # Capacity pass: would-queue proposals are only as real as the
     # line's remaining slots. Allocate highest-urgency first; overflow
@@ -860,7 +878,37 @@ def decide(items: list[dict], payloads: dict,
             p["reason"] = (f"line {p['line']} capacity full "
                            f"({s['claimed'] + s['queued'] + s.get('allocated', 0)}"
                            f"/{s['capacity']})")
-    plan.sort(key=lambda p: (order.get(p["verdict"], 9), -p["urgency"]))
+
+    # Reroute pass (OPS-3866 phase 4): a QUEUED card is stalled when its
+    # lane is gated but the classifier would place it on a line with
+    # open slots — e.g. 44 devin-pinned cards vs daily_cap while
+    # free-opencode sits idle. Shadow only PROPOSES the re-route; the
+    # actual executor change stays a gated board-api write.
+    if _dispatch_repos is not None:
+        for p in plan:
+            if p["kind"] != "queued" or p["verdict"] != "observe":
+                continue
+            card = card_by_id.get(p.get("id")) or {}
+            try:
+                lane = _dispatch_repos.classify_lane(card, use_jevos=False)
+            except Exception:
+                continue
+            lane = lane if isinstance(lane, str) else (lane or [""])[0]
+            target = CLASSIFY_LANE_TO_LINE.get(str(lane).strip())
+            if not target or target == p["line"]:
+                continue
+            s = slots.get(target)
+            if not s or s["open"] <= 0:
+                continue
+            s["open"] -= 1
+            p["verdict"] = "would-reroute"
+            p["reroute_to"] = lane
+            p["reason"] = (f"classifier->{lane} but pinned "
+                           f"{p['executor']} lane gated; {target} has "
+                           f"open slot")
+
+    plan.sort(key=lambda p: (VERDICT_ORDER.get(p["verdict"], 9),
+                             -p["urgency"]))
 
     # Shadow diff: what the board actually has queued vs what we would queue.
     actual_queued = {q.get("id") for q in (payloads.get("queue") or {}).get("queued") or []}
@@ -930,11 +978,7 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
          "floor": 0, "carried": 0,
          "verdict": pipe["verdict"], "reason": pipe["reason"],
          "pipeline": pipe})
-    order = {"would-queue": 0, "would-run-playbook": 1,
-             "would-assess-drift": 2, "would-retry": 3, "would-answer": 4,
-             "would-card": 5, "would-triage": 6, "would-flag": 7,
-             "would-hold": 8, "observe": 9, "skip": 10}
-    decision["plan"].sort(key=lambda p: (order.get(p["verdict"], 9),
+    decision["plan"].sort(key=lambda p: (VERDICT_ORDER.get(p["verdict"], 9),
                                          -p["urgency"]))
     decision["summary"]["pipeline"] = pipe
 
