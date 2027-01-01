@@ -255,6 +255,13 @@ DRIFT_DRYRUN_PLAYBOOKS = [
 _RECAP_CHANGED = re.compile(r"changed=(\d+)")
 _RECAP_FAILED = re.compile(r"failed=(\d+)")
 _RECAP_UNREACH = re.compile(r"unreachable=(\d+)")
+# Per-host recap lines ("host : ok=N changed=N unreachable=N failed=N")
+# and bare "host | UNREACHABLE!" markers — remediation needs the
+# offending host set for its --limit scope (OPS-3866 sub-line).
+_HOST_RECAP = re.compile(
+    r"^([A-Za-z0-9_.-]+)\s*:\s*ok=\d+\s+changed=(\d+)\s+unreachable=(\d+)"
+    r"\s+failed=(\d+)")
+_UNREACH_MARK = re.compile(r"^([A-Za-z0-9_.-]+)\s*\|\s*UNREACHABLE!")
 
 _POLICY_CACHE: dict = {}
 
@@ -418,6 +425,32 @@ def _save_apply_state(state_dir: Path | None, state: dict) -> None:
         pass
 
 
+# Audit finding state (OPS-3866 sub-line): mode:audit rows persist
+# their open findings here so the assess->check->apply->verify loop
+# survives across ticks — audits run on cadence (hourly..weekly) but
+# remediation checks run every tick. A clean audit (rc=0, findings=0)
+# resolves the record; an errored/missing audit run leaves it
+# untouched (never resolve on unknown state).
+def _load_audit_state(state_dir: Path | None) -> dict:
+    if not state_dir:
+        return {}
+    try:
+        d = json.loads((state_dir / "audit-state.json").read_text())
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_audit_state(state_dir: Path | None, state: dict) -> None:
+    if not state_dir:
+        return
+    try:
+        state_dir.mkdir(parents=True, exist_ok=True)
+        (state_dir / "audit-state.json").write_text(json.dumps(state))
+    except Exception:
+        pass
+
+
 def run_playbook_audit(repo: Path, playbook_rel: str,
                        timeout: int = DRYRUN_TIMEOUT,
                        runner=None) -> dict:
@@ -458,6 +491,31 @@ def run_playbook_audit(repo: Path, playbook_rel: str,
            "unreachable": sum(int(m)
                               for m in _RECAP_UNREACH.findall(out))}
     res["findings"] = res["failed"] + res["unreachable"]
+    # Offending-host extraction for remediation --limit scoping.
+    # `changed` is deliberately NOT a finding trigger: audit playbooks
+    # rewrite their report artifacts every run, so changed>0 fires on
+    # report churn (including the run that resolves the drift) and a
+    # finding keyed on it could never verify-clean. failed/unreachable
+    # are the unambiguous signals; changed hosts are recorded for
+    # context only.
+    bad_hosts, changed_hosts = set(), set()
+    for ln in out.splitlines():
+        s = ln.strip()
+        m = _UNREACH_MARK.match(s)
+        if m:
+            bad_hosts.add(m.group(1))
+            continue
+        m = _HOST_RECAP.match(s)
+        if not m:
+            continue
+        host, chg, unreach, failed = (m.group(1), int(m.group(2)),
+                                      int(m.group(3)), int(m.group(4)))
+        if failed or unreach:
+            bad_hosts.add(host)
+        if chg:
+            changed_hosts.add(host)
+    res["finding_hosts"] = sorted(bad_hosts)
+    res["changed_hosts"] = sorted(changed_hosts)
     tail = [ln for ln in out.splitlines() if ln.strip()][-5:]
     if tail:
         res["tail"] = tail
@@ -496,24 +554,31 @@ def _apply_max_changes(cid: str, policy: dict) -> int:
 def run_playbook_apply(repo: Path, playbook_rel: str,
                        card_id: str, limit: str | None = None,
                        timeout: int = DRYRUN_TIMEOUT,
-                       runner=None) -> dict:
+                       runner=None, apply_var: str | None = None) -> dict:
     """Real apply — the single Stage-2 mutation path. Only reachable
-    for runner-auto-* -> deploy-runner-tools via _is_applyable."""
+    for policy mode=apply rows via _is_applyable. `apply_var` names the
+    playbook's gate var — passed as -e <var>=true so gated tasks
+    actually remediate (same contract as the check side; without it a
+    gated converge apply would run detect-only and report a false
+    clean)."""
     pb = repo / playbook_rel
     if not pb.exists():
         return {"error": f"playbook missing: {playbook_rel}"}
     if runner is None:
         wrapper = repo / "scripts" / "ansible-run.sh"
-        extra = ["--limit", limit] if limit else []
+        extra = ["-e", f"card_id={card_id}"]
+        if apply_var:
+            extra += ["-e", f"{apply_var}=true"]
+        if limit:
+            extra += ["--limit", limit]
         if wrapper.exists():
             argv = [str(wrapper), playbook_rel.removeprefix("ansible/"),
-                    "-e", f"card_id={card_id}", *extra]
+                    *extra]
         else:
             exe = shutil.which("ansible-playbook")
             if not exe:
                 return {"error": "ansible-playbook not on PATH"}
-            argv = [exe, playbook_rel, "-e", f"card_id={card_id}",
-                    *extra]
+            argv = [exe, playbook_rel, *extra]
 
         def runner():
             cargv, stimeout = _bounded(argv, timeout)
@@ -554,6 +619,7 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
         return None
     policy = _actuation_policy(repo)
     a_state = _load_apply_state(state_dir)
+    audit_state = _load_audit_state(state_dir)
     results = []
     # OPS-3956: rotate the assessment window — plan order is stable, so
     # a fixed DRYRUN_MAX starved every finding past the cap permanently.
@@ -613,7 +679,8 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
             else:
                 ares = run_playbook_apply(repo, rel, card_id=cid,
                                           limit=limit,
-                                          runner=apply_runner)
+                                          runner=apply_runner,
+                                          apply_var=p.get("apply_var"))
                 res["applied"] = ares
                 p["applied"] = ares
                 if ares.get("rc") == 0:
@@ -679,7 +746,31 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
         res["mode"] = "audit"
         if res.get("rc") == 0 and res.get("findings", 0) > 0:
             res["drift_detected"] = True
+        # Audit finding state (OPS-3866 sub-line): findings open a
+        # persisted record that run_once re-emits as would-assess-drift
+        # items until a clean audit resolves it; rc!=0/error leaves the
+        # record untouched — an unknown audit run is not a verdict.
+        if res.get("rc") == 0:
+            if res.get("findings", 0) > 0:
+                st = audit_state.get(key) or {}
+                st.update({
+                    "open": True,
+                    "findings": res.get("findings"),
+                    "failed": res.get("failed"),
+                    "unreachable": res.get("unreachable"),
+                    "changed": res.get("changed"),
+                    "hosts": res.get("finding_hosts") or [],
+                    "changed_hosts": res.get("changed_hosts") or [],
+                    "last_seen": now_iso(),
+                })
+                st.setdefault("first_seen", now_iso())
+                audit_state[key] = st
+            elif (audit_state.get(key) or {}).get("open"):
+                audit_state[key]["open"] = False
+                audit_state[key]["resolved_at"] = now_iso()
+                res["resolved_finding"] = True
         results.append(res)
+    _save_audit_state(state_dir, audit_state)
     return results
 
 # Phase-3 resource model: per-line activation slots. devin is live
