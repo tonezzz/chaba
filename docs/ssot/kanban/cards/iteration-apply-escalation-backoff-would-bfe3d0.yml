@@ -1,7 +1,7 @@
 id: iteration-apply-escalation-backoff-would-bfe3d0
 title: iteration apply escalation — backoff + would-card on repeated apply failure/persistence (OPS-3866)
 column: doing
-updated: 2027-01-01 22:59
+updated: 2027-01-01 23:02
 priority: high
 tags:
 - ops-3866
@@ -21,6 +21,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20270101-225449-stage-2-apply-currently-refire
+  sweep:
+    stale_running: 2027-01-01 23:02
 comms:
 - at: 2027-01-01 10:40
   from: chaba
@@ -379,6 +381,10 @@ comms:
     APPLY_MAX=5 / APPLY_FAIL_MAX=3 caps, apply_blocked->would-card surfacing, fails reset on rc==0 — all verified
     live in dispatch_iteration.py + armed via dispatch-iteration-dryrun job (DISPATCH_ITERATION_APPLY_RUNNER_TOOLS=1).
     Found+fixed a real gap: run_playbook_apply probed PATH f'
+- at: 2027-01-01 23:02
+  from: chaba
+  text: 'merge-sweep: devin-task-20270101-225449-stage-2-apply-currently-refire no longer active on mn01 but card
+    still says running — sweeping its branch'
 ref: OPS-3927
 claim:
   since: 2027-01-01 22:53
