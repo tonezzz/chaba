@@ -1,7 +1,7 @@
 id: oc-feed-devin-gov-trace
 title: Trace devin-lane spend governance end to end
-column: doing
-updated: 2027-01-01 13:29
+column: backlog
+updated: 2027-01-01 13:30
 priority: medium
 tags:
 - opencode-lane
@@ -23,7 +23,7 @@ action:
   - ansible/playbooks/board-api-devin-cap.yml
   - host:idc03
   - scripts/board/board-api.py
-  status: running
+  status: failed
   queued_at: 1798784821
   executor: opencode
   task_class: report
@@ -65,11 +65,12 @@ action:
       stale_s: 300
     timeout_s: 420
   attempts: 2
-  result: 'exit=1 evin-task-oc-feed-devin-gov-trace-1798784706.service: Failed with result ''exit-code''. | devin-task-oc-feed-devin-gov-trace-1798784706.service:
-    Consumed 42.767s CPU time over 59.864s wall clock time, 1.3G memory peak, 15.5M memory swap peak.'
-  last_failure: 'exit=1 evin-task-oc-feed-devin-gov-trace-1798784706.service: Failed with result ''exit-code''.
-    | devin-task-oc-feed-devin-gov-trace-1798784706.service: Consumed 42.767s CPU time over 59.864s wall clock time,
-    1.3G memory peak, 15.5M memory swap peak.'
+  result: 'exit=1 tatus=1/FAILURE | devin-task-oc-feed-devin-gov-trace-1798784828.service: Failed with result ''exit-code''.
+    | devin-task-oc-feed-devin-gov-trace-1798784828.service: Consumed 40.632s CPU time over 2min 10.523s wall clock
+    time, 363M memory peak.'
+  last_failure: 'exit=1 tatus=1/FAILURE | devin-task-oc-feed-devin-gov-trace-1798784828.service: Failed with result
+    ''exit-code''. | devin-task-oc-feed-devin-gov-trace-1798784828.service: Consumed 40.632s CPU time over 2min
+    10.523s wall clock time, 363M memory peak.'
   runner: tony-omen
   task_id: oc-feed-devin-gov-trace-1798784828
 ansible: 'na: uncategorized — triage on first touch'
@@ -163,7 +164,11 @@ comms:
 - at: 2027-01-01 13:29
   from: chaba
   text: 'closeout reverify failed 3x, holding: staged profile closeout held: profile controller did not exit successfully'
+- at: 2027-01-01 13:30
+  from: tony-omen
+  text: 'finished (failed): exit=1 tatus=1/FAILURE | devin-task-oc-feed-devin-gov-trace-1798784828.service: Failed
+    with result ''exit-code''. | devin- — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
 ref: DEV-3942
 claim:
   since: 2027-01-01 13:27
-  session: oc-feed-devin-gov-trace-1798784828
