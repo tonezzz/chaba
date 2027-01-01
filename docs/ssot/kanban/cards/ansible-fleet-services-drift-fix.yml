@@ -1,7 +1,7 @@
 id: ansible-fleet-services-drift-fix
 title: 'Fleet service drift: reconcile expected/missing/failed/inactive units across all 7 hosts'
 column: doing
-updated: 2027-01-02 03:38
+updated: 2027-01-02 03:51
 priority: high
 tags:
 - ansible
@@ -438,6 +438,13 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/jobs-units-converge.yml limit=tony-dell apply=True check=False rc=0 dur=77s
     git=9d1398ef1dd host=idc02 user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2027-01-02 03:51
+  from: devin
+  text: 'DONE — fleet service-drift reconciled. Fresh probe+diff (faithful port of service-audit-deltas.j2): 90
+    -> 7 deltas, every remainder documented. Root causes fixed: (1) audit probe blind to .socket units — added socket
+    to both greps (audit-fleet-services.yml + audit-hosts.py), cleared the whole idc03 socket-forwarder false-missing
+    class; (2) ssot.audit.hosts.yml stale census entries removed (jobs moved hosts / never installed / retired),
+    ~25 legit undeclared units declared, known_failed reasons ad'
 ref: AUD-3946
 claim:
   since: 2027-01-02 03:10
