@@ -1,7 +1,7 @@
 id: mddb-fork-stale-quantized-ann-checkpoint-db70e3
 title: 'mddb-fork: stale quantized .ann checkpoint resurrects index after config rollback'
 column: doing
-updated: 2027-01-01 23:42
+updated: 2027-01-01 23:44
 brief: 'Found live 2026-12-30 during mddb-data-consolidation-eval rollback: after removing quantization+diskOnlyVectors
   from a collection config and restarting, the persisted quantized checkpoint (mddb.db.ann/<collection>.ann) still
   restores the QuantizedVectorIndex — planSearch then routes all flat/auto vector searches to raw int8 with NO disk
@@ -22,9 +22,6 @@ spec: 'In mddb-fork (persist-quantized branch lineage), checkpoint restore (rest
   addendum 2026-12-30; raw artifacts docs/reports/mddb-eval-2026-12-30/.'
 ref: MEM-3689
 comms:
-- at: 2026-12-30 02:29
-  from: tony
-  text: card captured via board-api
 - at: 2026-12-30 02:29
   from: chaba
   text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
@@ -704,6 +701,16 @@ comms:
 - at: 2027-01-01 23:42
   from: tony-omen
   text: claimed
+- at: 2027-01-01 23:44
+  from: chaba
+  text: started devin-task-20270101-234357-in-mddb-fork-persist-quantized on tony-omen (dispatch executor=devin)
+- at: 2027-01-01 23:44
+  from: chaba
+  text: 'primer injected 8 lesson(s): "QuantizedVectorIndex checkpoint (.ann) reloads regardless of current collection;
+    "On mddb 2.19.14-quantpersist, planSearch(QuantizedDefault) remaps flat/auto→qua; flat,quantized banks can still
+    have an EMPTY quantized index — the pin keeps the; [mddb-ops-plane-sq4-bq-vector-algorithm-e-f8ba5b-spec-gap]
+    Moot — resolved by ev; Disk-only collections skipped `restoreIndexes` entirely (guarded by `!diskOnly`); "Live
+    :11023 vector-stats re-verify is cheap (~1s) and catche'
 spec_verified: '2026-12-30'
 ansible: 'na: mddb-fork code fix + image rebuild; deploy via existing mddb rollout path'
 action:
@@ -716,5 +723,7 @@ action:
   runner: tony-omen
   repo: chaba
   attempts: 1
+  task_id: 20270101-234357-in-mddb-fork-persist-quantized
 claim:
   since: 2027-01-01 23:42
+  session: 20270101-234357-in-mddb-fork-persist-quantized
