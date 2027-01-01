@@ -1,7 +1,7 @@
 id: mddb-preupgrade-offsite-copies-no-prune-path
 title: mddb *-pre-* upgrade snapshots offloaded to idc02 have no prune path
 column: backlog
-updated: 2027-01-01 18:58
+updated: 2027-01-01 19:04
 brief: 'Found during idc02 disk cleanup 2027-01-01: ~/mddb-backups-idc03 on idc02 held ~4G of *-pre-2.19.14* snapshots
   (Dec 6) that nothing would ever delete. mddb-backup-remote-retention.sh explicitly EXCLUDES *-pre-* files (''they
   die via mddb-pre-upgrade-prune.py soak lifecycle'') — but that job runs on idc03 and scans only idc03''s local
@@ -136,5 +136,9 @@ comms:
 - at: 2027-01-01 18:58
   from: chaba
   text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2027-01-01 19:04
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2027-01-01T12:33:30Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 ref: MEM-3958
 spec_verified: '2027-01-01'
