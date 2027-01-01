@@ -1,0 +1,68 @@
+id: devin-lane-governance-soft-throttle-hone-c9d7bb
+title: 'devin-lane governance: soft-throttle + honest spend accounting + spillover signal'
+column: backlog
+updated: 2027-01-01 13:14
+priority: high
+tags:
+- devin-lane
+- governance
+- board-api
+- OPS-3866
+spec: 'Pros/cons review 2027-01-01 (53-card stall, daily_cap=20 hit). Three improvements: (1) SOFT-THROTTLE — daily_cap
+  is a cliff; at 20 completed the lane stops entirely (~2.5d drain for 47 queued). Consider graduated degradation:
+  completed>=cap -> effective_cap=1 trickle instead of 0, or an ACU-minute budget over the day. Keep DAY_CAP=60
+  hard bound. (2) HONEST SPEND — failed sessions burn ACUs but do not count toward DAILY_COMPLETED_CAP (today 26
+  claims / 23 completed / 3 failed): governor under-counts real spend; count completed+failed toward the daily budget.
+  (3) SPILLOVER SIGNAL — /devin-lane denial is local per-host; nothing tells the catalog the lane is capped so work
+  can reroute earlier. Iteration loop now measures this (would-hold daily_cap, would-reroute); wire lane-pressure
+  into /queue or fleet-vitals so the board shows devin-capped pressure proactively. Done when: a capped day still
+  trickles at least 1 job, failed sessions count toward spend, and the board surfaces lane-capacity pressure.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798784099
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2027-01-01 13:15
+  from: chaba
+  text: classified as devin (fallback conf 0.25)
+- at: 2027-01-01 13:15
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 13:15
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 13:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-01 13:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares governance, iteration,
+    nothing, stall)'
+- at: 2027-01-01 13:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''deploy-phoneapp-py-live-vitals-status-js-092889'' (backlog/idle
+    shares show, vital)'
+- at: 2027-01-01 13:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''radar-sector-source-switch-from-stale-le-dc4de7'' (review/idle
+    shares con, show)'
+- at: 2027-01-01 13:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-llm-scored-thb-set-news-senti-6ef514-spec-gap'' (backlog/queued
+    shares con)'
+- at: 2027-01-01 13:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''declare-emergency-watchdog-user-units-in-a3363d'' (backlog/idle
+    shares governance)'
+- at: 2027-01-01 13:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-dock-vitals-fresher-than-daily-hos-aee53d-spec-gap'' (backlog/queued
+    shares vital)'
+- at: 2027-01-01 13:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-memory-dropin-coverage-gaps-62svc-18cap'' (backlog/idle shares
+    capped)'
+ref: DEV-3939
