@@ -162,17 +162,19 @@ def market_brief_text(day: str, plans: list[dict], regime: dict,
                       n_open: int, errors: list[str],
                       sector: dict | None = None,
                       screen: dict | None = None,
-                      news: list | None = None) -> str:
+                      news: list | None = None,
+                      card_extra: list | None = None) -> str:
     """The consolidated 08:45 message — brief card + buy-zone screen +
     news digest, trimmed to the TG photo-caption budget. News items
     drop first (3 -> 0), then actionable plans shrink; hard-truncate
-    only as a last resort."""
+    only as a last resort. card_extra lines (e.g. panic-dip queue)
+    sit ahead of the news line in the caption budget."""
     scr_line = screen_brief_line(screen) if screen else None
     news = news or []
     txt = ""
     for n_news in range(min(len(news), 3), -1, -1):
         for n_act in (MARKET_BRIEF_MAX_ACTIONABLE, 3, 2):
-            extra = [x for x in (scr_line,
+            extra = [x for x in (scr_line, *(card_extra or []),
                                  _news_caption_line(news[:n_news]))
                      if x]
             txt = brief_card_text(day, plans, regime, n_open, errors,
