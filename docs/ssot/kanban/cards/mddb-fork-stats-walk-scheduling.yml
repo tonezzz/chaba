@@ -1,7 +1,7 @@
 id: mddb-fork-stats-walk-scheduling
 title: 'mddb-fork: stats-walk scheduling — post-boot warmup gate + low-traffic window'
 column: doing
-updated: 2027-01-01 23:57
+updated: 2027-01-02 00:03
 brief: TTL alone cannot gate the first-demand post-restart stats walk, which lands inside the fragile boot window
   next to the vector rebuild — schedule/defer it instead.
 priority: medium
@@ -665,6 +665,11 @@ comms:
     possible duplicate/overlap: live card ''devin-s; "Stale tests on master block every dispatch gate run: test_control_pane_projecti;
     "mddb restarts on idc03 are cheap (~5-26s index load) but each one resets the co; [test-agy-lane-gate-token-high-water-and-3f1cae]
     primer injec'
+- at: 2027-01-02 00:03
+  from: devin
+  text: 'dispatch started on con01: mddb-fork clone -> ./mddb-fork, base = deployed lineage fork/fix/delete-batch-benchmem3288
+    (image 2.19.16-deletebatch). Implementing MDDB_STATS_WARMUP_S + MDDB_STATS_WINDOW gates in db_stats.go with
+    deferred-start scheduling; will build/test via local golang:1.27.4 podman image (no host toolchain).'
 spec_verified: '2026-12-29'
 ansible: 'na: mddb-fork behavior change; rollout/deploy handled separately'
 action:
