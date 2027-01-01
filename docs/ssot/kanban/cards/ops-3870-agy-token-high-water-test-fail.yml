@@ -1,7 +1,7 @@
 id: ops-3870-agy-token-high-water-test-fail
 title: 'master CI: test_agy_lane_gate_token_high_water_and_usage_door fails — agy token high-water gate'
 column: backlog
-updated: 2027-01-01 09:35
+updated: 2027-01-01 10:54
 tags:
 - ci
 - board-api
@@ -49,3 +49,8 @@ comms:
 - at: 2027-01-01 09:35
   from: chaba
   text: 'possible duplicate/overlap: live card ''ops-digest-limit-100-arbitrary-page'' (backlog/queued shares recent)'
+- at: 2027-01-01 10:54
+  from: devin
+  text: 'Root cause found: not a code regression — ICT day-boundary flake. do_agy_usage writes quota under the real
+    clock; the test gate-checks use fixed now_ts=1798700000 (2026-12-31 ICT). Post new-year the days diverged, _agy_quota_load
+    day-reset hid the tokens, token_high_water never fired. Fix = pin time.time in the test (PR #690).'
