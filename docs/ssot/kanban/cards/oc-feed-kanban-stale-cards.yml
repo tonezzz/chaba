@@ -1,7 +1,7 @@
 id: oc-feed-kanban-stale-cards
 title: Audit kanban cards stuck in doing/review past their freshness window
-column: backlog
-updated: 2027-01-01 21:08
+column: doing
+updated: 2027-01-02 00:15
 priority: medium
 tags:
 - opencode-lane
@@ -58,17 +58,13 @@ action:
     timeout_s: 420
   touched_paths:
   - docs/ssot/kanban/cards
-  status: failed
-  queued_at: 1798812226
-  attempts: 2
+  status: running
+  queued_at: 1798823710
+  attempts: 1
   last_failure: 'exit=1 1.service: Main process exited, code=exited, status=1/FAILURE | devin-task-oc-feed-kanban-stale-cards-1798812281.service:
     Failed with result ''exit-code''. | devin-task-oc-feed-kanban-stale-cards-1798812281.service: Consumed 41.787s
     CPU time.'
-  result: 'exit=1 1.service: Main process exited, code=exited, status=1/FAILURE | devin-task-oc-feed-kanban-stale-cards-1798812281.service:
-    Failed with result ''exit-code''. | devin-task-oc-feed-kanban-stale-cards-1798812281.service: Consumed 41.787s
-    CPU time.'
   runner: idc02
-  task_id: oc-feed-kanban-stale-cards-1798812281
 ref: KNB-3986
 comms:
 - at: 2027-01-01 19:47
@@ -263,5 +259,12 @@ comms:
 - at: 2027-01-01 21:08
   from: chaba
   text: 'closeout reverify failed 3x, holding: staged profile closeout held: profile controller did not exit successfully'
+- at: 2027-01-02 00:15
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2027-01-02 00:15
+  from: idc02
+  text: claimed
 claim:
-  since: 2027-01-01 21:04
+  since: 2027-01-02 00:15
