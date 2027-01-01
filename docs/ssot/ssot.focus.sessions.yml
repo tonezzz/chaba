@@ -1387,6 +1387,33 @@ sessions:
   decisions:
   - 'Verdict is MONITOR/regime-feature candidate only: broad SET h21 effect survives strict screening, but rotation, tail-risk, gold-THB, post-control incremental explanatory power, PTT excess returns, and walk-forward prediction are not validated; no standalone trading rule.'
   handoff: docs/ssot/focus-inbox/2026-12-29-151147-session-handoff-usd-pressure-strict.yml
+- date: '2027-01-01'
+  session: devin-board5-shed-closeout
+  focus: Board UI flash stack + fleet saturation-shed alerting
+  source: user request (continue board-UI work, then OPS-3874 inline)
+  plan:
+  - Merge stranded board-flash fix stack, diagnose board slowness
+  - Ship shed-exempt watchdogs (OPS-3884) and shed-vs-stale alerting (OPS-3874)
+  done:
+  - PR #673 merged — static tw.css, per-card reconcile, desynced pulses, calm ticker (flash root cause was Tailwind Play CDN runtime re-injection, not DOM repaints)
+  - PR #686 preflight restore (font/color regression), PR #690 OPS-3920 date-boundary test flake
+  - PR #700 OPS-3884 — 14 watchdog/observability jobs exempt from saturation-shed on idc03, installed + verified
+  - PR #728 OPS-3874 — apply_shed_verdicts() downgrades stale->shed on journal condition-skip evidence; wired into backup-freshness-watch, fleet-status, review-sweep
+  - OPS-3905, KNB-3196, OPS-3920, OPS-3884 cards closed done; OPS-3874 in review pending next shed window
+  - Board-slowness diagnosed as host CPU starvation (tony-dell OPS-3856, idc03 OPS-3884), not board code
+  follow_up:
+  - OPS-3874 end-to-end verify at next real idc03 shed window (expect SHED tags, zero stale-backup cards)
+  - OPS-3856 tony-dell chronic CPU pressure (ollama ~58%, Chrome ~65%, dual GPU monitors ~25%)
+  - OPS-3864 agy lane diversity (AGY_LANES on con01/mn01 — binaries+secrets already present)
+  - OPS-3799 kk-mac physical update — commands in Needs-Tony
+  next_action: Let OPS-3874 bake through one shed window; prioritize OPS-3336 poll-storm fix when it re-queues.
+  decisions:
+  - id: shed-alerting-scope
+    title: Fix shed false-positives in backup freshness path only
+    chosen_option: backup-freshness-watch + fleet-status + review-sweep evaluate() consumers; job-health-sweep chronic pins are failure-based, not staleness — out of scope
+  - id: shed-probe-fail-safe
+    title: Probe failure semantics
+    chosen_option: unknown -> keep stale (shed must never mask a dead producer); only freshness-only stale verdicts eligible, data-stale excluded
 
 related_files:
 - docs/ssot/ssot.focus.current.yml
