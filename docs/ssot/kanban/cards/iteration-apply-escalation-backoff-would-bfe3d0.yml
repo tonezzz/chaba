@@ -1,7 +1,7 @@
 id: iteration-apply-escalation-backoff-would-bfe3d0
 title: iteration apply escalation — backoff + would-card on repeated apply failure/persistence (OPS-3866)
 column: doing
-updated: 2027-01-01 22:54
+updated: 2027-01-01 22:58
 priority: high
 tags:
 - ops-3866
@@ -365,6 +365,13 @@ comms:
     human-gated items need done-with-delegation-note to t; "Spec-gap gen-N chains for human-gated items terminate
     via done-with-delegation-; [ansible-host-software-alert] kanban-iteration-control consolidation (OPS-3866, ;
     [ansible-log-shipper-alert] kanban-iteration-control consolid'
+- at: 2027-01-01 22:58
+  from: devin
+  text: 'dispatch started (mn01 worktree). Finding: spec already landed upstream in ad28bdea7b9 (OPS-3927/3928,
+    PR #684) — apply-state.json + APPLY_MAX=5/APPLY_FAIL_MAX=3 + apply_blocked->would-card all present. But 3 stage-2
+    tests are RED on hosts without the ansible binary: run_playbook_apply probes PATH before consulting the injected
+    runner (unlike run_playbook_check/run_playbook_audit). Fixing that inconsistency + adding the missing APPLY_MAX/reset
+    coverage.'
 ref: OPS-3927
 claim:
   since: 2027-01-01 22:53
