@@ -230,6 +230,34 @@ class HermesExecutorWiringTest(unittest.TestCase):
             finally:
                 Path.home = orig_home
 
+    def test_finish_hermes_lane_surfaces_bounded_response(self):
+        with tempfile.TemporaryDirectory() as td:
+            fake_home = Path(td)
+            tdir = fake_home / ".local/share/devin-dispatch/tasks/t2"
+            tdir.mkdir(parents=True)
+            (tdir / "meta.json").write_text(json.dumps({
+                "executor": "hermes", "task_class": "summary"}))
+            (tdir / "verdict.json").write_text(json.dumps({
+                "ok": True, "mode": "bounded-live", "passed": 1,
+                "total": 1, "upserted": 0,
+                "model": "gemini-3.5-flash-lite",
+            }))
+            (tdir / "hermes_bounded_result.json").write_text(json.dumps({
+                "response": "The lane gained bounded summary/extract classes.",
+            }))
+            orig_home = Path.home
+            try:
+                Path.home = staticmethod(lambda: fake_home)
+                may_merge, notes = self.ra.finish_hermes_lane(
+                    "c1", {"tid": "t2"}, {})
+                self.assertFalse(may_merge)
+                self.assertIn("hermes pass (bounded-live): 1/1", notes[0])
+                self.assertTrue(any("hermes summary result:" in n and
+                                    "bounded summary/extract" in n
+                                    for n in notes))
+            finally:
+                Path.home = orig_home
+
     def test_start_hermes_lane_forwards_seed_and_max_and_rejects_traversal(self):
         with tempfile.TemporaryDirectory() as td:
             fake_home = Path(td) / "home"
