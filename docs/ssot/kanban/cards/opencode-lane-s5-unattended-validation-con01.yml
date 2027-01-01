@@ -1,7 +1,7 @@
 id: opencode-lane-s5-unattended-validation-con01
 title: OpenCode lane S5 branch-code unattended validation on con01
 column: done
-updated: 2027-01-01 15:18
+updated: 2027-01-01 15:40
 brief: 'First unattended S5 branch-code run after the 2027-01-01 unattended flip (PR #716): tiny probe module +
   tests via branch-code profile; must end pending_independent, never self-merge.'
 priority: high
@@ -166,6 +166,13 @@ comms:
   text: 'pub milestone: card verified: opencode-lane-s5-unattended-validation-con01 on idc03 — merged e38d9b6d (dispatch/opencode-lane-s5-unattended-validation-con01-17987908
     from con01) -> origin/master — verified — merged e38d9b6d (dispatch/opencode-lane-s5-unattended-validation-con01-17987908
     from con01) -> origin/master — verified — auto-closed [evt-f7092d85924c3016]'
+- at: 2027-01-01 15:40
+  from: devin
+  text: 'INCIDENT RETRO (2027-01-01): this run''s merge was a PROCESS violation, content clean. Run evidence: zero
+    denials, zero mutating, exactly 3 in-scope writes, pending_independent as designed — but (1) closeout false-held
+    on a latent audit bug: absolute in-worktree write paths resolve against the module''s own REPO (the exec checkout),
+    not the dispatch worktree, so all 3 legit writes false-flagged as violations; the pilot passed only because
+    its agent used relative paths. (2) SAFETY-CRITICAL: merge-s'
 claim:
   since: 2027-01-01 15:07
 review_kind: verify
