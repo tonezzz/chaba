@@ -50,6 +50,9 @@ Standard workflow for ending a session when the user asks to finish/close.
      - `.local-conflict-*` artifacts: delete git-safe-pull leftover backups (resolved content is already tracked).
      - Session-generated strays in exec/readonly checkouts (manual bench/report outputs, temp files): delete or land them properly — exec checkouts cannot commit, so artifacts left there are local-only and die with the checkout.
      - Capability catalog: if this session added or changed scripts/skills/playbooks/jobs, regenerate `docs/ssot/generated/master-catalog.yml` (`scripts/master-catalog-build.py` then `scripts/catalog/master-catalog-commit.sh`) so `chaba-find` sees it now rather than next weekly scan.
+     - Kill session-started background processes: dev servers, `exec` background shells, browser previews — stop what you started so nothing holds ports or dies messily after close.
+     - `git fetch --prune` before the final verify — stale remote-tracking refs produce phantom "N commits behind" readings (burned a runner-auto audit once).
+     - Canonical-doc sync: if this session changed durable state others rely on (lane verdicts, gates, retired mechanisms, moved services), patch the canonical doc — card comms + SSOT + MDDB ref docs must tell the same story at close, not drift for days.
      - Verify: `git status --porcelain` shows only job-output churn, no session litter; `git worktree list` shows only live/retained trees.
 
 3. Summarize and review
