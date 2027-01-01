@@ -30,6 +30,15 @@
 #     regardless of age — the commits provably live on the remote, so a
 #     squash-merge (never an ancestor of default) loses nothing.
 #     Disable with WT_GC_PUSHED_FP=0.
+#   - generalized pushed fast-path (2027-01-01): the same proof applied
+#     to NON-dispatch worktrees (chaba-wt-*, wt-*, named session trees).
+#     dispatch-wt-* keeps its stricter card_settled gate; everything else
+#     qualifies on clean + inactive + HEAD-on-origin alone — `worktree
+#     remove` never deletes the branch ref, so committed work survives
+#     even for unmerged branches; only ignored files (node_modules,
+#     .venv) are lost, same risk class as the dispatch path. Without this
+#     named session trees waited out the full WT_GC_RETAIN_DAYS window.
+#     Disable with WT_GC_SESSION_FP=0.
 #   - WT_GC_SAFE_ONLY=1 restricts removal to the two proof fast-paths —
 #     no age-based clean removal, no dirty salvage. This is the
 #     disk-remediate T2 actuator mode: dirty/unmerged trees stay for
@@ -57,6 +66,7 @@ REPOS="${WT_GC_REPOS:-}"
 MERGED_FP="${WT_GC_MERGED_FP:-1}"
 PUSHED_FP="${WT_GC_PUSHED_FP:-1}"
 SAFE_ONLY="${WT_GC_SAFE_ONLY:-0}"
+SESSION_FP="${WT_GC_SESSION_FP:-1}"
 DRY="${DRY_RUN:-0}"
 LIVE_HOURS="${WT_GC_LIVE_HOURS:-24}"
 SELF="$(cd "$(dirname "$PWD")" && pwd)/$(basename "$PWD")"
@@ -200,6 +210,29 @@ for repo in $REPOS; do
           continue
         fi
         echo "SKIP pushed-unproven: $wt (card settled but HEAD not on origin)"
+      fi
+    fi
+    # generalized pushed fast-path: non-dispatch worktrees (named session
+    # trees) — clean + inactive + HEAD advertised by origin. No card gate:
+    # worktree remove keeps the branch ref, so commits survive regardless
+    # of merge state; only ignored files are at risk.
+    if [ "$PUSHED_FP" = 1 ] && [ "$SESSION_FP" = 1 ] && [ -n "$head" ]; then
+      if [ "${bname#dispatch-wt-}" = "$bname" ]; then
+        sdirty=$(git -C "$wt" status --porcelain 2>/dev/null | wc -l)
+        if [ "$sdirty" -eq 0 ] && ! worktree_active "$wt"; then
+          if [ "$lsremote_ready" = 0 ]; then
+            lsremote_shas=$(git -C "$repo" ls-remote origin 2>/dev/null \
+                            | awk '{print $1}')
+            lsremote_ready=1
+          fi
+          if printf '%s\n' "$lsremote_shas" | grep -qx "$head"; then
+            [ "$DRY" = 1 ] && { echo "WOULD-RM session-pushed-clean: $wt"; continue; }
+            git -C "$repo" worktree remove "$wt" 2>/dev/null \
+              && echo "REMOVED session-pushed-clean: $wt"
+            continue
+          fi
+          echo "SKIP session-pushed-unproven: $wt (HEAD not on origin)"
+        fi
       fi
     fi
     # safe-only mode (disk-remediate T2): nothing beyond the two proof
