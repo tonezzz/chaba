@@ -24,6 +24,11 @@ runner_lane_dropins:
   hermes-lane.conf:
   - HERMES_LANES=1
   - HERMES_LIVE_UPSERT=1
+  # OPS-3891 Phase 2 canary: enable fail-open Stage-1 pc advisory primer
+  # on idc02 only (strictly gated on card tag `nestcode-pc`; free LiteLLM).
+  # Env-only rollback: set NESTCODE_PC_PRIMER=0 and re-run runner-lane.yml.
+  nestcode-pc-primer.conf:
+  - NESTCODE_PC_PRIMER=1
 # Netdata streaming: send every chart to the tony-omen parent (fleet
 # default — only idc03 filters, see its host_vars). Managed by
 # playbooks/netdata-streaming.yml.
