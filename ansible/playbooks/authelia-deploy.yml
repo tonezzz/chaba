@@ -156,13 +156,23 @@
       register: authelia_users_db
       when:
         - authelia_apply | bool
+        # Never under --check: the argon2 hash is generated on-target with
+        # a fresh random salt every run, so a check-mode render can NEVER
+        # match the live file — permanent false drift (observed via
+        # converge-census 2027-01-01). The file is host-rendered by design;
+        # check mode has nothing meaningful to compare.
+        - not ansible_check_mode
         - authelia_hash is defined and authelia_hash.rc | default(1) == 0
 
     - name: Install configuration.yml
       ansible.builtin.copy:
         src: "{{ authelia_src_dir }}/configuration.yml"
         dest: "{{ authelia_conf_dir }}/configuration.yml"
-        mode: "0644"
+        # 0600 not 0644: the file holds no secrets (they live in
+        # authelia.env) but the live file was hardened to 0600 and the
+        # rootless container runs as the same uid — verified
+        # 2026-01-01. Declared mode matches live so --check stays clean.
+        mode: "0600"
       register: authelia_config
       when: authelia_apply | bool
 
