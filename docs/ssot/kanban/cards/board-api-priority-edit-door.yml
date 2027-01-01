@@ -1,7 +1,7 @@
 id: board-api-priority-edit-door
 title: 'board-api: admit priority in /card-set (or new door) — priority is create-time-only today'
-column: doing
-updated: 2027-01-01 09:20
+column: review
+updated: 2027-01-01 09:26
 brief: 'Found 2026-12-18: claim order in dispatch_repos.py respects card.priority (high>medium>low + starve escape),
   but no board-api write door can change priority on an existing card — /card is create-only, /card-set admits only
   lane|executor|model|tags|paid_approved. Consequence: cannot deprioritize noise cards (e.g. timer-alerts at priority:high)
@@ -14,7 +14,7 @@ spec: 'Add priority editing to board-api. Preferred: extend do_card_set admitted
   same as other routing fields. Update the /card-set docstring + ssot.board-api door docs.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798769952
   executor: antigravity
   executor_source: queue
@@ -22,6 +22,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25700101-092010-add-priority-editing-to-board-
+  result: 'exit=0 :39883,"output_tokens":2062,"thinking_tokens":734,"cache_read_tokens":136019,"total_tokens":41945}}}
+    | devin-task-25700101-092010-add-priority-editing-to-board-.service: Consumed 9.743s CPU time over 29.220s wall
+    clock time, 1G memory peak.'
+  verified: true
 ref: KNB-0080
 comms:
 - at: 2026-12-18 13:47
@@ -69,6 +73,39 @@ comms:
   from: devin
   text: 'no-op: priority editing in do_card_set (validated against PRIORITIES high|medium|low, with docstring) is
     already implemented in scripts/board/board-api.py; all 38 board-api card-set/action tests pass.'
+- at: 2027-01-01 09:26
+  from: tony-dell
+  text: 'finished (ok): exit=0 :39883,"output_tokens":2062,"thinking_tokens":734,"cache_read_tokens":136019,"total_tokens":41945}}}
+    | devin-task'
+- at: 2027-01-01 09:26
+  from: chaba
+  text: ran under executor=antigravity model=gemini-4-hydrogen-low
+- at: 2027-01-01 09:26
+  from: chaba
+  text: 'session-end artifact summary (antigravity): merged=770b9be4, outcome=dispatch-outcome-25700101-092010-add-priority-editing-to-board-.md'
+- at: 2027-01-01 09:26
+  from: chaba
+  text: 'session-end checkpoint 167791d3: 1 leftover file(s) committed'
+- at: 2027-01-01 09:26
+  from: chaba
+  text: pushed dispatch/25700101-092010-add-priority-editing-to-board- to origin
+- at: 2027-01-01 09:26
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2027-01-01 09:26
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2027-01-01 09:26
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2027-01-01 09:26
+  from: chaba
+  text: auto-merged 770b9be4 (dispatch/25700101-092010-add-priority-editing-to-board-) → origin/master
+- at: 2027-01-01 09:26
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25700101-092010-add-priority-editing-to-board-,
+    branch dispatch/25700101-092010-add-priority-editing-to-board-'
 claim:
   since: 2027-01-01 09:19
-  session: 25700101-092010-add-priority-editing-to-board-
+review_kind: verify
