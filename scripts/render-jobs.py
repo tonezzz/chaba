@@ -51,7 +51,7 @@ fleet-restic-backup gmail-token-watch google-calendar-token-watch job-health-swe
 log-shipper-severe mddb-backup mddb-pre-upgrade-prune
 memory-recall-ablation nest-orphan-reaper nest-worker-gc
 opencode-models-sync opencode-models-verify retry-storm-watch
-runner-tools-converge staleness-sentinel superseded-branch-audit
+runner-tools-converge session-hygiene-audit staleness-sentinel superseded-branch-audit
 takeout-nest-pack-worker tmp-reaper tool-events-emit-ada
 tool-events-emit-ada-ocb tool-events-emit-devin tool-events-emit-opencode
 """.split())

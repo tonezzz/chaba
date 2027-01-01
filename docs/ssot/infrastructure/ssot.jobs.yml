@@ -3367,6 +3367,61 @@ jobs:
     let dispatch churn (~17G/day on busy hosts) fill tony-omen /home to
     100%; idc02 got this fix 2026-12-12 (idc02-disk-97), tony_omen
     2026-12-31; remaining hosts aligned to prevent recurrence.'
+- id: session-hygiene-audit
+  name: Session-close litter audit (stashes, conflict artifacts, worktrees, stale checkouts -> inbox on anomaly)
+  host: idc02
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 05:10:00'
+  persistent: true
+  exec: 'python3 %h/CascadeProjects/chaba/scripts/ops/session-hygiene-audit.py'
+  note: 'OPS-3935 — between-iteration sub-line intake-services/hygiene/
+    session-hygiene-audit (cadence daily). Catches sessions that never
+    run finish-and-close; silent when clean.'
+- id: session-hygiene-audit
+  name: Session-close litter audit (stashes, conflict artifacts, worktrees, stale checkouts -> inbox on anomaly)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 05:10:00'
+  persistent: true
+  exec: 'python3 %h/CascadeProjects/chaba/scripts/ops/session-hygiene-audit.py'
+  note: 'OPS-3935 — between-iteration sub-line intake-services/hygiene/
+    session-hygiene-audit (cadence daily). Catches sessions that never
+    run finish-and-close; silent when clean.'
+- id: session-hygiene-audit
+  name: Session-close litter audit (stashes, conflict artifacts, worktrees, stale checkouts -> inbox on anomaly)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 05:10:00'
+  persistent: true
+  exec: 'python3 %h/CascadeProjects/chaba/scripts/ops/session-hygiene-audit.py'
+  note: 'OPS-3935 — between-iteration sub-line intake-services/hygiene/
+    session-hygiene-audit (cadence daily). Catches sessions that never
+    run finish-and-close; silent when clean.'
+- id: session-hygiene-audit
+  name: Session-close litter audit (stashes, conflict artifacts, worktrees, stale checkouts -> inbox on anomaly)
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 05:10:00'
+  persistent: true
+  exec: 'python3 %h/CascadeProjects/chaba/scripts/ops/session-hygiene-audit.py'
+  note: 'OPS-3935 — between-iteration sub-line intake-services/hygiene/
+    session-hygiene-audit (cadence daily). Catches sessions that never
+    run finish-and-close; silent when clean.'
+- id: session-hygiene-audit
+  name: Session-close litter audit (stashes, conflict artifacts, worktrees, stale checkouts -> inbox on anomaly)
+  host: mn01
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 05:10:00'
+  persistent: true
+  exec: 'python3 %h/CascadeProjects/chaba/scripts/ops/session-hygiene-audit.py'
+  note: 'OPS-3935 — between-iteration sub-line intake-services/hygiene/
+    session-hygiene-audit (cadence daily). Catches sessions that never
+    run finish-and-close; silent when clean.'
 - id: fleet-restic-backup
   name: Daily fleet restic backup to tony-dell sdb (rebuild set)
   host: idc02

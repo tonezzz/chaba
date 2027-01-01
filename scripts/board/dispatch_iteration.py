@@ -73,7 +73,8 @@ METERED_EXECUTORS = {"devin", "claude", "antigravity"}
 MANUAL_EXECUTORS = {"manual"}
 
 VERDICT_ORDER = {"would-queue": 0, "would-run-playbook": 1,
-                 "would-reroute": 2, "would-assess-drift": 3,
+                 "would-run-subline": 1, "would-reroute": 2,
+                 "would-assess-drift": 3,
                  "would-retry": 4, "would-answer": 5, "would-card": 6,
                  "would-triage": 7, "would-flag": 8, "would-hold": 9,
                  "observe": 10, "skip": 11}
@@ -1045,9 +1046,121 @@ def _prior_verdicts(state_dir: Path, limit: int = 200) -> dict:
     return out
 
 
+# --- sub-line scheduler (OPS-3936) -------------------------------------
+# ssot.production-lines.yml lines.<line>.sub_lines entries may be bare
+# strings (phase:per-tick, today's behavior) or objects
+# {id, phase, cadence, cost, emits}. phase:between-iteration sub-lines
+# have their own producer (systemd timer/job); DECIDE only decides
+# ELIGIBILITY — it emits would-run-subline when the cadence is due and
+# records last_proposed in sublines-state.json. Bare strings and dicts
+# without phase/cadence stay silent (structural, never scheduled).
+
+_SUBLINES_CACHE: dict[str, list] = {}
+
+_CADENCE_UNITS = {"m": 60, "h": 3600, "d": 86400}
+_CADENCE_NAMES = {"hourly": 3600, "daily": 86400, "weekly": 604800}
+
+
+def _cadence_seconds(raw) -> int | None:
+    """'30m'/'2h'/'7d' or hourly|daily|weekly -> seconds; else None."""
+    if raw is None:
+        return None
+    s = str(raw).strip().lower()
+    if s in _CADENCE_NAMES:
+        return _CADENCE_NAMES[s]
+    m = re.fullmatch(r"(\d+)\s*([mhd])", s)
+    if m:
+        return int(m.group(1)) * _CADENCE_UNITS[m.group(2)]
+    return None
+
+
+def _sub_lines(repo: Path) -> list[dict]:
+    """All declared sub-lines across production lines, normalized.
+
+    Returns [{key, line, id, phase, cadence_s, cost, emits}] for entries
+    that declare phase:between-iteration with a parseable cadence —
+    the only ones DECIDE ever schedules. Everything else is ignored."""
+    key = str(repo)
+    if key in _SUBLINES_CACHE:
+        return _SUBLINES_CACHE[key]
+    out: list[dict] = []
+    ssot = (repo / "docs" / "ssot" / "infrastructure"
+            / "ssot.production-lines.yml")
+    try:
+        import yaml  # lazy — runner hosts may lack it
+        data = yaml.safe_load(ssot.read_text())
+        lines = (data or {}).get("lines") or {}
+        for line_name, line in lines.items():
+            if not isinstance(line, dict):
+                continue
+            for entry in line.get("sub_lines") or []:
+                if isinstance(entry, str):
+                    continue                      # per-tick, unscheduled
+                if not isinstance(entry, dict):
+                    continue
+                sid = str(entry.get("id") or "").strip()
+                if not sid:
+                    continue
+                phase = str(entry.get("phase") or "per-tick")
+                cadence_s = _cadence_seconds(entry.get("cadence"))
+                if phase != "between-iteration" or not cadence_s:
+                    continue
+                out.append({
+                    "key": f"{line_name}/{sid}",
+                    "line": f"{line_name}/{sid}",
+                    "id": sid,
+                    "phase": phase,
+                    "cadence_s": cadence_s,
+                    "cadence": str(entry.get("cadence")),
+                    "cost": str(entry.get("cost") or ""),
+                    "emits": _as_list(entry.get("emits")),
+                })
+    except Exception:
+        out = []
+    _SUBLINES_CACHE[key] = out
+    return out
+
+
+def _load_sublines_state(state_dir: Path) -> dict:
+    f = state_dir / "sublines-state.json"
+    try:
+        d = json.loads(f.read_text())
+        return d if isinstance(d, dict) else {}
+    except Exception:
+        return {}
+
+
+def _save_sublines_state(state_dir: Path, state: dict) -> None:
+    state_dir.mkdir(parents=True, exist_ok=True)
+    tmp = state_dir / "sublines-state.json.tmp"
+    tmp.write_text(json.dumps(state, indent=1, sort_keys=True))
+    os.replace(tmp, state_dir / "sublines-state.json")
+
+
+def _due_sublines(repo: Path, state: dict,
+                  now: datetime) -> list[dict]:
+    """Between-iteration sub-lines whose cadence elapsed since the last
+    emitted proposal. state maps subline key -> {"last_proposed": iso}."""
+    out = []
+    for sl in _sub_lines(repo):
+        last = (state.get(sl["key"]) or {}).get("last_proposed")
+        if last:
+            try:
+                dt = datetime.fromisoformat(str(last))
+                if dt.tzinfo is None:
+                    dt = dt.replace(tzinfo=_BANGKOK)
+                if (now - dt).total_seconds() < sl["cadence_s"]:
+                    continue
+            except Exception:
+                pass                            # bad stamp -> treat due
+        out.append(sl)
+    return out
+
+
 def decide(items: list[dict], payloads: dict,
            card_by_id: dict, prior: dict | None = None,
-           repo: Path | None = None) -> dict:
+           repo: Path | None = None,
+           sublines_due: list | None = None) -> dict:
     """Score items and emit the shadow activation plan.
 
     Phase 3: urgency (priority + accelerating age + failure/blocked
@@ -1120,6 +1233,23 @@ def decide(items: list[dict], payloads: dict,
                      "line": line, "urgency": urgency, "floor": floor,
                      "carried": carried,
                      "verdict": verdict, "reason": reason})
+
+    # Between-iteration sub-lines (OPS-3936): DECIDE only rules on
+    # eligibility — the sub-line's own producer executes between ticks.
+    # Emitted proposals are recorded by run_once so cadence gates the
+    # NEXT proposal, not the run itself.
+    for sl in sublines_due or []:
+        plan.append({"id": f"__sublime__:{sl['key']}", "kind": "subline",
+                     "ref": "", "title": f"sub-line {sl['key']}",
+                     "executor": "", "line": sl["line"], "urgency": 0,
+                     "floor": 0, "carried": 0,
+                     "verdict": "would-run-subline",
+                     "reason": (f"cadence {sl['cadence']} due — "
+                                f"between-iteration producer "
+                                f"(phase={sl['phase']}"
+                                + (f", cost={sl['cost']}" if sl["cost"] else "")
+                                + ")"),
+                     "subline": sl})
 
     plan.sort(key=lambda p: (VERDICT_ORDER.get(p["verdict"], 9),
                              -p["urgency"]))
@@ -1367,7 +1497,11 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
     cards = _as_list(_as_dict(payloads.get("cards")).get("cards"))
     card_by_id = {c.get("id"): c for c in cards if isinstance(c, dict)}
     prior = _prior_verdicts(state_dir) if write_ledger else {}
-    decision = decide(items, payloads, card_by_id, prior=prior, repo=repo)
+    sub_state = (_load_sublines_state(state_dir)
+                 if write_ledger else {})
+    sublines_due = _due_sublines(repo, sub_state, now)
+    decision = decide(items, payloads, card_by_id, prior=prior, repo=repo,
+                      sublines_due=sublines_due)
 
     # Board-pipeline assessment (OPS-3866): queued>0 with zero claims
     # is a stall, not a quiet board — streak it and surface it.
@@ -1478,6 +1612,15 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
 
     if write_ledger:
         state_dir.mkdir(parents=True, exist_ok=True)
+        # Record sub-line proposals so cadence gates the next emission.
+        for p in decision["plan"]:
+            if p.get("kind") == "subline" \
+                    and p.get("verdict") == "would-run-subline":
+                sl = p.get("subline") or {}
+                if sl.get("key"):
+                    sub_state[sl["key"]] = {"last_proposed": now_iso()}
+        if sublines_due:
+            _save_sublines_state(state_dir, sub_state)
         with (state_dir / "iterations.jsonl").open("a") as f:
             f.write(json.dumps(record, separators=(",", ":")) + "\n")
         tmp = state_dir / "latest.json.tmp"

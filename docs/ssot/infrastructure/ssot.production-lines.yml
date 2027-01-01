@@ -218,6 +218,16 @@ lines:
       - "sweeps: answer-sweep, request-sweep, focus-inbox-sweep, lane-reclass-sweep, lab-review-sweep"
       - "hygiene: board-janitor, merge-sweep, dispatch-wt-sweep, card-column-guard, board-invariants"
       - "worktree GC: dispatch-wt-clean job -> scripts/ops/git-worktree-gc.sh daily 04:30 on idc02/idc03/tony_dell/tony_omen/mn01 — merged fast-path (ancestor of default), pushed fast-paths (dispatch-wt-* + settled card; any clean inactive worktree with HEAD on origin), retention salvage to ~/wt-salvage; live-session guard via sessions.db + 24h file-activity probe"
+      - id: session-hygiene-audit
+        phase: between-iteration   # own timer; iteration decides eligibility only (OPS-3936)
+        cadence: daily
+        cost: zero
+        emits: [focus-inbox, job-ledger]
+        label: >-
+          session-close litter audit (OPS-3935) — per-host sweep for
+          stashes, .local-conflict-*, exec-checkout strays, worktree-gc
+          coverage gaps, canonical-doc drift, remote leftovers; catches
+          sessions that never run finish-and-close
       - "monitors: job-auto-health-*, timer-alert-*, report-watch, fleet-status, close-assessments"
     resources: {host: "mostly idc03 served checkout + per-host timers"}
     cost_classes: {zero: all}
