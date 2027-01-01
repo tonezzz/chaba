@@ -1,7 +1,7 @@
 id: nestcode-pc-primer-canary
 title: 'NestCode: stage-1 pseudocode (pc) advisory primer — CLI, canary, A/B on real dispatches'
 column: backlog
-updated: 2027-01-01 13:25
+updated: 2027-01-01 14:54
 brief: Wire OPS-3636's winning pc (pseudocode-only) stage-1 into real dispatches as a fail-open advisory primer,
   then A/B it on coding cards.
 priority: medium
@@ -142,4 +142,11 @@ comms:
     pin ac781f2a...) fail-open NESTCODE_PC_PRIMER=1 + tag nestcode-pc advisory primer hook; 24/24 unit/primer tests
     passed. Canary target prep verified on idc02 (already synced to ac781f2a... + stage1_pc.py + litellm-keys.env).
     Running runner-lane.yml --check --diff before requesting appl'
+- at: 2027-01-01 14:54
+  from: devin
+  text: '[antigravity] Canary ACTIVE on idc02 (OPS-3891 Phase 2 rollout complete): PR #704 merged (81900f3a355)
+    declaring nestcode-pc-primer.conf=NESTCODE_PC_PRIMER=1; backup=/home/tony/.config/systemd/user/runner-agent.service.d.bak-20270101-140518;
+    apply via scripts/ansible-run.sh playbooks/runner-lane.yml --limit idc02 -e runner_lane_only=nestcode-pc-primer.conf
+    -> ok=4 changed=2 unreachable=0 failed=0; post-apply --check -> ok=3 changed=0 failed=0 (idempotent); live verify
+    -> Result=success, NESTCODE'
 spec_verified: '2026-12-31'
