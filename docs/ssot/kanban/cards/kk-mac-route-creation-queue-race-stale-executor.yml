@@ -1,0 +1,66 @@
+id: kk-mac-route-creation-queue-race-stale-executor
+title: 'kk_mac_route misroute race: card auto-queues at creation, later card-set leaves executor/task_class inconsistent'
+column: backlog
+updated: 2027-01-01 09:21
+priority: medium
+tags:
+- board-api
+- routing
+- kk-mac
+spec: 'Observed 2027-01-01 on OPS-3914 (oc-canary-litellm-spend-20270101). Sequence: POST /card created the card
+  already queued -> queue-time classify ran kk_mac_route on spec keyword ''Summarize'' -> stamped executor=kk_mac_local
+  + inferred class -> THEN /card-set landed task_class=report_triage + lane=free_lane. Result: executor=kk_mac_local
+  pinned with task_class=report_triage, which kk_mac does not admit (structured_extract, summary only) -> every
+  host deferred ''task_class report_triage not admitted'', card hard-stuck until manual card-set executor clear
+  + hold->queue restage. Two candidate fixes (pick at implementation): (a) suppress auto-queue/classify until spec_verified
+  or first explicit queue action, or (b) card-set routing edits re-validate the executor/task_class pair and clear
+  a now-inconsistent executor stamp. Evidence: card comms 09:20 defers on all 6 hosts; fix verified live via hold->queue
+  restage.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798770114
+  task_class: verify_only
+  executor: antigravity
+  executor_source: queue
+comms:
+- at: 2027-01-01 09:21
+  from: chaba
+  text: auto-routed to executor=antigravity (task_class=verify_only; claude pool unavailable)
+- at: 2027-01-01 09:21
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 09:21
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (doing/running shares admit, admitted,
+    edit, stuck)'
+- at: 2027-01-01 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lane-envelope-restage-path-undocumented-7c427c'' (backlog/queued
+    shares already, classify, hold, queued, restage)'
+- at: 2027-01-01 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares hold,
+    leave, until)'
+- at: 2027-01-01 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares pick, sequence)'
+- at: 2027-01-01 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-reps-ref-tests'' (review/done shares doe,
+    spend)'
+- at: 2027-01-01 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-pairs-hedged-groups-explore-spec-gap'' (backlog/queued
+    shares 20270101, pair)'
+- at: 2027-01-01 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-shadow-race-verdict'' (lab/idle shares 2027, race)'
+- at: 2027-01-01 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-selftest-actionable-and-ws'' (review/idle shares clear)'
+ref: OPS-3916
