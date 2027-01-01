@@ -6105,13 +6105,32 @@ def finish_hermes_lane(cid: str, ent: dict, card: dict) -> tuple:
         except Exception as e:
             return False, [f"hermes verdict.json unreadable: {e}"]
         status = "pass" if v.get("ok") else "fail"
-        return False, [
+        notes = [
             f"hermes {status} ({v.get('mode', 'shadow')}): "
             f"{v.get('passed', 0)}/{v.get('total', 0)} passed, "
             f"{v.get('upserted', 0)} upserted, "
             f"model={v.get('model', '?')} "
             f"({vpath})"
         ]
+        # Bounded classes (summary/structured_extract): the response IS
+        # the deliverable — surface it on the card (truncated) since the
+        # non-git lane has no worktree merge to carry it.
+        if (v.get("ok") and
+                str(meta.get("task_class") or "") in
+                HERMES_BOUNDED_TASK_CLASSES):
+            try:
+                res = json.loads(
+                    (taskdir / "hermes_bounded_result.json").read_text())
+                text = str(res.get("response") or "").strip()
+                if text:
+                    cap = 3000
+                    body = text if len(text) <= cap else \
+                        text[:cap] + f"… [+{len(text) - cap} chars]"
+                    notes.append(
+                        f"hermes {meta.get('task_class')} result:\n{body}")
+            except Exception:
+                pass
+        return False, notes
     log = ""
     try:
         log = (taskdir / "run.log").read_text()[-300:]
