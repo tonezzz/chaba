@@ -1,0 +1,72 @@
+id: bench-evalset-weekly-adjudication
+title: Weekly adjudication pass for bench-kanban-triage evalset (25 pinned refs)
+column: backlog
+updated: 2027-01-01 13:44
+priority: low
+tags:
+- nestbot
+- bench
+- evalset
+- maintenance
+spec: 'The pinned evalset (scripts/bench-kanban-triage-evalset.json, PR #674) is the promotion-gate exam — 25 refs
+  with adjudicated gold. Cards drift: comms tails grow, cards close/archive, gold classes go stale. Without refresh
+  the daily bench measures an increasingly stale exam.
+
+
+  Cadence: weekly (suggest Sunday after the 06:22 ICT bench). Procedure: fetch each pinned ref''s live comms via
+  GET /card/<id>?comms_tail=25, re-adjudicate gold where comms changed materially, add replacements for archived/closed
+  cards keeping ~25 refs, commit evalset json. Spot-check l0 acc stays ~0.76 — a big drop means taxonomy drift,
+  not evalset drift.
+
+
+  DONE WHEN: recurring calendar/reminder exists (ssot.jobs.yml job or calendar entry) and first adjudication pass
+  completed with a comms note recording per-card verdicts.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798785885
+  touched_paths:
+  - scripts/bench-kanban-triage-evalset.json
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2027-01-01 13:45
+  from: chaba
+  text: classified as devin (fallback conf 0.09)
+- at: 2027-01-01 13:45
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 13:45
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 13:45
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2027-01-01 13:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares archived,
+    commit, entry, exist, procedure)'
+- at: 2027-01-01 13:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/queued shares cadence,
+    maintenance, weekly)'
+- at: 2027-01-01 13:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''daily-trading-loop-phase-3-weekly-learni-2547b1'' (backlog/idle
+    shares sunday, weekly)'
+- at: 2027-01-01 13:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    commit, ict)'
+- at: 2027-01-01 13:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-fwd21-recheck-2027-01-21'' (backlog/idle shares
+    ict)'
+- at: 2027-01-01 13:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''crd-session-restart-wrapper'' (backlog/idle shares procedure)'
+- at: 2027-01-01 13:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares spot)'
+ref: BEN-3949
