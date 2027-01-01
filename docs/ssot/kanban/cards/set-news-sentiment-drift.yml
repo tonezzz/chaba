@@ -1,7 +1,7 @@
 id: set-news-sentiment-drift
 title: 'God candidate: SET news-sentiment drift (GDELT -> SET index/stocks)'
-column: doing
-updated: 2027-01-01 16:08
+column: backlog
+updated: 2027-01-01 16:10
 priority: medium
 tags:
 - trading
@@ -19,14 +19,6 @@ spec: 'TRL IDEA-stage candidate from trading-gods-assessment-2026-12-31. Data: d
   through the registry-sync/milestone path; add scorecard artifacts only.'
 ref: OPS-3814
 comms:
-- at: 2026-12-31 14:37
-  from: devin
-  text: queued for processing
-- at: 2026-12-31 14:37
-  from: chaba
-  text: 'idc02 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
-    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 - at: 2026-12-31 14:37
   from: chaba
   text: 'mn01 defers: host overloaded (5m load/core 1.40 > 0.75)'
@@ -723,19 +715,22 @@ comms:
 - at: 2027-01-01 16:08
   from: tony-omen
   text: claimed
+- at: 2027-01-01 16:10
+  from: tony-omen
+  text: 'finished (failed): start failed: devin-lane gate: fleet devin daily completed cap reached (~469m until
+    ICT reset) — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2027-01-01 16:10
+  from: chaba
+  text: 'tony-omen retry backoff: fail 1/3 — next claim not before 01-01 16:40'
 action:
   type: dispatch
-  status: running
+  status: failed
   queued_at: 1798719694
   task_class: verify_only
   repo: chaba
   attempts: 2
-  result: 'exit=3 evin-task-20261231-155553-trl-idea-stage-candidate-from-.service: Failed with result ''exit-code''.
-    | devin-task-20261231-155553-trl-idea-stage-candidate-from-.service: Consumed 3.003s CPU time over 3.460s wall
-    clock time, 488.1M memory peak.'
-  last_failure: 'exit=3 evin-task-20261231-155553-trl-idea-stage-candidate-from-.service: Failed with result ''exit-code''.
-    | devin-task-20261231-155553-trl-idea-stage-candidate-from-.service: Consumed 3.003s CPU time over 3.460s wall
-    clock time, 488.1M memory peak.'
+  result: 'start failed: devin-lane gate: fleet devin daily completed cap reached (~469m until ICT reset)'
+  last_failure: 'start failed: devin-lane gate: fleet devin daily completed cap reached (~469m until ICT reset)'
   sweep:
     stale_running: 2026-12-31 16:01
     verify_deferred: 2026-12-31 16:01
