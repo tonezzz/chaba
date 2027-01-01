@@ -5010,6 +5010,13 @@ jobs:
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/converge-check.py --emit-fixtures
   emit_run: true
   env_file: '%h/.config/secrets/litellm-ada.env'
+  env:
+    # Census lane slice 25->50 (2026-01-01): first live sweep showed the
+    # 4-worker pool finishes 130 checks in ~25min of a 2h budget —
+    # doubling the slice adds ~5-8min wall. Cycle over ~146 eligible
+    # digest pairs drops ~6d -> ~3d; errors still defer 1d->7d and
+    # manual tier is untouched. Revert by deleting this env block.
+    CONVERGE_CENSUS_DAILY: '50'
   note: 'OPS-1675 — runs the SAFE_CONVERGE playbook×host pairs (per-host
     base/net/services, wifi-profiles x4, deploy-mcp-scripts,
     mddb-ops-maintenance, ollama-models, systemd-governance,
