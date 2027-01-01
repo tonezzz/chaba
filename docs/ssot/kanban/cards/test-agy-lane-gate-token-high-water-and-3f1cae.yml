@@ -1,0 +1,65 @@
+id: test-agy-lane-gate-token-high-water-and-3f1cae
+title: test_agy_lane_gate_token_high_water_and_usage_door fails on clean master
+column: backlog
+updated: 2027-01-01 09:30
+priority: medium
+tags:
+- tests
+- lane-gate
+spec: 'tests/board/test_lanes_restructure.py::LanesRestructureTest::test_agy_lane_gate_token_high_water_and_usage_door
+  fails on clean master (verified via stash during OPS-3866 PR #671 work, 2026-12-31/01). AssertionError: token_high_water
+  not found in why — expected the agy lane gate to report token high-water but it returns empty. Likely lane_gate.py
+  drift vs test expectation (same class as KNB-3781 load_profile drift fixed in #621/#638). Fix the stale test or
+  restore the gate signal.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798770600
+  touched_paths:
+  - tests/board/test_lanes_restructure.py
+  executor: antigravity
+  executor_source: queue
+comms:
+- at: 2027-01-01 09:30
+  from: chaba
+  text: classified as free_lane (kw:report* conf 1.00)
+- at: 2027-01-01 09:30
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=antigravity
+- at: 2027-01-01 09:30
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 09:30
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 09:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cf-agents-platform-pilot'' (review/idle shares empty, token)'
+- at: 2027-01-01 09:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-access-probe-emit-inbox'' (doing/idle shares 3866, signal)'
+- at: 2027-01-01 09:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-bridge-auth-token-activation'' (backlog/queued shares token)'
+- at: 2027-01-01 09:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares expected)'
+- at: 2027-01-01 09:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares restore)'
+- at: 2027-01-01 09:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''declare-emergency-watchdog-user-units-in-a3363d'' (backlog/idle
+    shares expected)'
+- at: 2027-01-01 09:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares expectation)'
+- at: 2027-01-01 09:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lane-diversity-enable-agy-lanes-1-on-con-0830dc'' (backlog/idle
+    shares agy)'
+ref: OPS-3918
