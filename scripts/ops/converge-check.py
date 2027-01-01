@@ -449,6 +449,27 @@ CONVERGES = [
      "runner_tools_apply"),
     ("playbooks/deploy-runner-tools.yml", "con01",
      "runner_tools_apply"),
+    # local-bin-repo-converge.yml converges the manifest deploys[]
+    # "repo-canonical manual" class — ~/.local/bin convenience copies of
+    # repo scripts (deploy-ada.sh, yt-*, nlm-*, health-snapshot, ...) that
+    # previously had NO converge path and drifted until the runner
+    # bootstrap local-bin sha check flagged them (runner-auto-* cards,
+    # 2026-12-31). Data-driven from runner-tooling.manifest.json, copy-only,
+    # no apply gate, no handlers — auto-apply safe (copy is whitelisted).
+    ("playbooks/local-bin-repo-converge.yml", "tony-dell",
+     "local_bin_repo_apply"),
+    ("playbooks/local-bin-repo-converge.yml", "tony-omen",
+     "local_bin_repo_apply"),
+    ("playbooks/local-bin-repo-converge.yml", "tony-macbook",
+     "local_bin_repo_apply"),
+    ("playbooks/local-bin-repo-converge.yml", "mn01",
+     "local_bin_repo_apply"),
+    ("playbooks/local-bin-repo-converge.yml", "idc03",
+     "local_bin_repo_apply"),
+    ("playbooks/local-bin-repo-converge.yml", "idc02",
+     "local_bin_repo_apply"),
+    ("playbooks/local-bin-repo-converge.yml", "con01",
+     "local_bin_repo_apply"),
     # runner-cap.yml converges runner_cap / runner_max_load_pc from
     # host_vars into runner-agent.service.d/cap.conf (copy-only, no
     # apply gate — same shape as deploy-runner-tools). DIGEST-ONLY: a
