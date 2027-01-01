@@ -80,6 +80,20 @@ class DrDataLocalityTest(unittest.TestCase):
             self.assertEqual(self.dr.spec_host_pin({"spec": spec}), "",
                              spec)
 
+    def test_pin_is_soft_stamp_semantics(self):
+        # fleet-soft-host-pin: only the queue-time stamp on a
+        # spec-derived pin with no lane_envelope is soft
+        soft = {"action": {"target_host": "idc02", "pin_soft": True}}
+        self.assertTrue(self.dr.pin_is_soft(soft))
+        for bad in (
+            {"action": {"target_host": "idc02"}},                    # unstamped
+            {"action": {"target_host": "idc02", "pin_soft": False}},
+            {"action": {"pin_soft": True}},                          # no pin
+            {"action": {"target_host": "idc02", "pin_soft": True,
+                        "lane_envelope": {"profile": "p"}}},         # contract
+        ):
+            self.assertFalse(self.dr.pin_is_soft(bad), bad)
+
     def test_spec_data_local_surfaces(self):
         for spec in ("evaluate set_pit_stocks.py over experiments/ "
                      "gold-thb-usd-causality/data",

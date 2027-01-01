@@ -248,6 +248,19 @@ HOST = os.environ.get("RUNNER_HOST") or os.uname().nodename
 HOST_KEY = _canon_host(HOST)
 
 
+def _pin_soft(card: dict) -> bool:
+    """Mirror of dispatch_repos.pin_is_soft (fleet-soft-host-pin):
+    action.pin_soft is stamped at queue time only for spec-derived
+    'Runs on: <host>' pins with no host-local data signal — a
+    convenience pin any capable host may serve when the pinned host
+    can't. lane_envelope cards keep absolute pins (pool membership is
+    a contract, not a preference)."""
+    a = _act(card)
+    return (a.get("pin_soft") is True
+            and not isinstance(a.get("lane_envelope"), dict)
+            and bool(str(a.get("target_host") or "").strip()))
+
+
 def _host_key() -> str:
     """Call-time canonical host key — reads the (stubbable) module HOST
     rather than the import-time HOST_KEY constant so tests and
@@ -2734,9 +2747,11 @@ def _claimable(card: dict) -> tuple:
     if pinned and _canon_host(pinned) != _host_key():
         return "", f"host-pinned to {pinned}"
     # executor contract host pin (action.target_host) — independent of
-    # action.host; both must be satisfied.
+    # action.host; both must be satisfied. Soft pins (pin_soft stamp,
+    # no lane_envelope) are preference-only — a saturated/absent pin
+    # host must not dead-letter the card fleet-wide.
     th = str(a.get("target_host") or "").strip()
-    if th and _canon_host(th) != _host_key():
+    if th and _canon_host(th) != _host_key() and not _pin_soft(card):
         return "", f"target_host {th}"
     needs = set(a.get("labels") or [])
     if not needs <= LABELS:
@@ -3270,7 +3285,8 @@ def executor_defer_reason(card: dict) -> str:
     if a.get("status") != "queued" \
             or (a.get("runner") and _canon_host(a["runner"]) != _host_key()) \
             or (a.get("host") and _canon_host(a["host"]) != _host_key()) \
-            or (a.get("target_host") and _canon_host(a["target_host"]) != _host_key()) \
+            or (a.get("target_host") and _canon_host(a["target_host"]) != _host_key()
+                and not _pin_soft(card)) \
             or not set(a.get("labels") or []) <= LABELS:
         return ""
     if (a.get("type") or "dispatch") == "dispatch":

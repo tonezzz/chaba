@@ -509,6 +509,24 @@ def card_target_host(card: dict) -> str:
     return str((_act(card)).get("target_host") or "").strip()
 
 
+def pin_is_soft(card: dict) -> bool:
+    """True when action.target_host is an advisory pin rather than a
+    hard locality contract. board-api stamps action.pin_soft=true at
+    queue time for spec-derived 'Runs on: <host>' pins whose spec
+    carries no host-local data signal (spec_data_local); author-declared
+    target_host pins and opencode lane_envelope cards never get the
+    stamp. Claim gates (runner-agent, board-api /claim) treat soft pins
+    as preference-only: any capable host may claim when the pinned
+    host can't serve — the repo exists fleet-wide, so a convenience
+    pin must not dead-letter the card."""
+    a = _act(card)
+    if a.get("pin_soft") is not True:
+        return False
+    if isinstance(a.get("lane_envelope"), dict):
+        return False
+    return bool(str(a.get("target_host") or "").strip())
+
+
 def card_subject_host(card: dict) -> str:
     """Declared diagnosis SUBJECT (action.subject_host) — the host the
     task inspects, distinct from where it executes (OPS-1025: remote-read

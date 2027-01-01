@@ -187,6 +187,64 @@ class Catalog(unittest.TestCase):
         self.assertEqual(len(jf), 1)
         self.assertEqual(jf[0]["id"], "job:idc03:nightly-thing")
 
+    def _pinned_card(self, cid, **action_extra):
+        c = card(cid, action={"status": "queued",
+                              "executor": "devin",
+                              "type": "dispatch",
+                              "target_host": "mn01"})
+        c["action"].update(action_extra)
+        return c
+
+    def test_pin_stuck_hard_pin_not_eligible(self):
+        c = self._pinned_card("pin-1")
+        p = payloads(
+            cards={"cards": [c]},
+            queue={"queued": [{"id": "pin-1",
+                               "eligible": ["tony-dell", "idc02"],
+                               "blocked": {}}],
+                   "human_waiting": [], "claimed": [],
+                   "counts": {}, "hosts": {}})
+        items = di.catalog(p, NOW)
+        ps = [i for i in items if i["kind"] == "pin-stuck"]
+        self.assertEqual(len(ps), 1)
+        self.assertEqual(ps[0]["pin_host"], "mn01")
+
+    def test_pin_stuck_pin_host_eligible_no_item(self):
+        c = self._pinned_card("pin-2")
+        p = payloads(
+            cards={"cards": [c]},
+            queue={"queued": [{"id": "pin-2", "eligible": ["mn01"],
+                               "blocked": {}}],
+                   "human_waiting": [], "claimed": [],
+                   "counts": {}, "hosts": {}})
+        items = di.catalog(p, NOW)
+        self.assertFalse([i for i in items if i["kind"] == "pin-stuck"])
+
+    def test_pin_stuck_soft_pin_and_envelope_exempt(self):
+        soft = self._pinned_card("pin-3", pin_soft=True)
+        env = self._pinned_card("pin-4",
+                                lane_envelope={"profile": "ops-readonly"})
+        p = payloads(
+            cards={"cards": [soft, env]},
+            queue={"queued": [{"id": "pin-3", "eligible": ["tony-dell"],
+                               "blocked": {}},
+                              {"id": "pin-4", "eligible": ["tony-dell"],
+                               "blocked": {}}],
+                   "human_waiting": [], "claimed": [],
+                   "counts": {}, "hosts": {}})
+        items = di.catalog(p, NOW)
+        self.assertFalse([i for i in items if i["kind"] == "pin-stuck"])
+
+    def test_pin_stuck_decides_triage(self):
+        c = self._pinned_card("pin-5")
+        p = payloads(cards={"cards": [c]})
+        by_id = {"pin-5": c}
+        plan = di.decide(
+            [{"kind": "pin-stuck", "id": "pin-5", "pin_host": "mn01"}],
+            p, by_id)["plan"]
+        self.assertEqual(plan[0]["verdict"], "would-triage")
+        self.assertIn("mn01", plan[0]["reason"])
+
 
 class Decide(unittest.TestCase):
     def _plan(self, items, p):

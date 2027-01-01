@@ -956,6 +956,38 @@ def catalog(payloads: dict, now: datetime) -> list[dict]:
         add("claimed", card_by_id.get(c.get("id")), id=c.get("id"),
             host=c.get("host") or "", status=c.get("status") or "")
 
+    # Host-pin stalls (fleet-soft-host-pin): a queued card whose
+    # action.target_host hard-pins it to a host missing from the
+    # claimable set is invisible starvation — the pin vetoes every
+    # other host. pin_soft convenience pins and lane_envelope pool
+    # pins are exempt: soft pins legitimately appear eligible
+    # fleet-wide once runners honor the stamp, and envelope pins are
+    # pool contracts, not executor pins.
+    for q in _as_list(queue.get("queued")):
+        if not isinstance(q, dict):
+            continue
+        qc = card_by_id.get(q.get("id"))
+        if not isinstance(qc, dict):
+            continue
+        qa = _act(qc)
+        qth = str(qa.get("target_host") or "").strip()
+        if not qth:
+            continue
+        if isinstance(qa.get("lane_envelope"), dict):
+            continue
+        soft = (_dispatch_repos.pin_is_soft(qc)
+                if _dispatch_repos is not None
+                else qa.get("pin_soft") is True)
+        if soft:
+            continue
+        qelig = {str(h).replace("-", "_")
+                 for h in _as_list(q.get("eligible"))}
+        if qelig and qth.replace("-", "_") not in qelig:
+            add("pin-stuck", qc, id=q.get("id"), pin_host=qth,
+                eligible=sorted(qelig)[:8],
+                executor=qa.get("executor") or "",
+                age_days=round(_age_days(qc.get("updated"), now), 2))
+
     for c in cards:
         if not isinstance(c, dict):
             continue
@@ -1562,6 +1594,11 @@ def decide(items: list[dict], payloads: dict,
                 "machine alert — needs spec/triage before dispatch"
         elif kind == "job-failure":
             verdict, reason = "would-card", "job failure — intake producer candidate"
+        elif kind == "pin-stuck":
+            verdict, reason = "would-triage", \
+                (f"hard host pin {it.get('pin_host') or '?'} not in "
+                 f"claimable set — soften the pin (drop the "
+                 "host-local requirement) or repair the pinned host")
         elif kind == "lane-stage":
             verdict, reason = "observe", \
                 (f"opencode {it.get('stage') or '?'} — "
