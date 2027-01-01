@@ -51,7 +51,7 @@ Engine = versioned backend build — swappable per `ssot.apps.ada-engines.yml`.
 | Service | Host : port | Persona / PWA name | HA upstream | Memory/CMS | Tool profile | Status |
 |---|---|---|---|---|---|---|
 | `ada-ha-tony` | idc03 :8002 | **Ada** (was "Chaba AI" → renamed 2026-12-24) | tony-ha (prod) | all banks / ada-cms-pages | **full surface** — every declared tool except home_status/home_history | ✅ live |
-| `ada-chaba` | idc03 :8008 | **Chaba** — household/ops brain | tony-omen :8123 | instance `chaba` | ops keep-list (kanban, docs, ada_ops, report API…) | ✅ live — PWA at `/apps/ha/ada-chaba` (added 2026-12-24) |
+| `ada-chaba` | idc03 :8008 | **Chaba** — household/ops brain | tony-omen :8123 | instance `chaba` | ops keep-list (kanban, docs, ada_ops, report API…) | ✅ live — PWA at `/apps/ha/ada-chaba` (added 2026-12-24). **Household-only scope (ADA-3961, 2026-01-01):** audit found zero non-household consumers — non-household traffic belongs on Ada :8002 |
 | `ada-kk` | idc03 :8007 | **Kaewta** | kk-ha (virtual home) | personal-kk / ada-cms-pages-kk | persons.kk (CMS-only pilot) | ✅ live |
 | `ada-ai-kraut` | idc03 :8003 | **Kraut** (was ada-ha-michael) | mn-ha | instance-default / ada-cms-pages-mn | lane env keep-list | ✅ live |
 | `ada-ha-ada` | idc03 :8006 | **Ada Lab** | tony-omen :8125 | instance `ada` | lab | ✅ live |

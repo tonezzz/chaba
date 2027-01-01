@@ -96,6 +96,22 @@ instances:
       the keep-list had dead alias entries; wp/ada_info seats were
       silently OFF). Household Chaba stays :8008 (ada-chaba.service).
 
+  ada-chaba:
+    host: idc03
+    port: 8008
+    env_file: ada-chaba.env
+    instance_id: chaba         # ADA_INSTANCE_ID=chaba — chaba-scoped banks
+    cms_collection: ada-cms-pages-chaba
+    ha_upstream: tony-omen :8123   # house/ops-brain backend
+    line_persona: chaba        # @chaba + tony-ha group pin (C4fb0ce5...)
+    scope: household-only      # ADA-3961 (2026-01-01): audit found ZERO
+                               # non-household :8008 consumers — LINE @chaba,
+                               # tony-ha group, PWA /apps/ha/ada-chaba, app
+                               # HOUSE row, ada-guest :8011 are all
+                               # household surfaces; everything else routes
+                               # to Ada :8002. Do NOT point ops/agent traffic
+                               # here — non-household belongs on :8002.
+
   ada-kk:
     host: idc03
     port: 8007
