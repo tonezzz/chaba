@@ -143,6 +143,10 @@ def _drift_converge_hint(cid: str) -> str:
 DRYRUN_ENV = "DISPATCH_ITERATION_DRYRUN"
 DRYRUN_MAX = int(os.environ.get("DISPATCH_ITERATION_DRYRUN_MAX", "5"))
 DRYRUN_TIMEOUT = int(os.environ.get("DISPATCH_ITERATION_DRYRUN_TIMEOUT", "300"))
+# Scheduled canaries get their own budget — they must not starve
+# behind (or crowd out) card-driven checks; each can still hit the
+# per-playbook timeout.
+CANARY_MAX = int(os.environ.get("DISPATCH_ITERATION_CANARY_MAX", "3"))
 
 # runner-auto-<host> cards are per-host findings — scope the check to
 # that host or a fleet playbook --check takes >10min (measured
@@ -408,6 +412,7 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
             p["applied"] = ares
     # Scheduled canaries: converge playbooks double as drift detectors —
     # a --check that reports changed>0 IS the finding, card or not.
+    canary_n = 0
     for key, row in policy.items():
         every = row.get("every_ticks")
         try:
@@ -416,10 +421,11 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
             continue
         if every <= 0 or iteration % every != 0:
             continue
-        if len(results) >= DRYRUN_MAX:
+        if canary_n >= CANARY_MAX:
             results.append({"id": f"canary:{key}",
-                            "skipped": f"dry-run cap {DRYRUN_MAX}/tick"})
+                            "skipped": f"canary cap {CANARY_MAX}/tick"})
             continue
+        canary_n += 1
         res = run_playbook_check(repo, row["playbook"], runner=runner)
         res["id"] = f"canary:{key}"
         res["scheduled"] = True
