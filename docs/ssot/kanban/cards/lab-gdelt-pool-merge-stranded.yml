@@ -1,7 +1,7 @@
 id: lab-gdelt-pool-merge-stranded
 title: GDELT news-candidate merge stranded in deleted dispatch worktree — canonical pool missing +9,246
 column: doing
-updated: 2027-01-01 18:36
+updated: 2027-01-01 18:40
 brief: 'lab-gdelt-news-backfill (2026-12-18) merged +9,246 GDELT candidates into experiments/fdi-sector-impact/data/news_candidates.jsonl
   inside a dispatch worktree on tony-dell. That worktree was cleaned up; data/ is gitignored so the merge never
   reached the canonical store. Verified 2026-12-20: idc03 served checkout pool and GET /news-candidates?state=all
@@ -674,6 +674,13 @@ comms:
     writes to experiments/gold-thb-usd-causality/data rela; "merge-sweep''s `git worktree add` can time out at 60s
     on a busy served checkout ; These 5 units were already swept 3x (20261225/26/27 cards); verdict files from t;
     "A dispatch CAN land a file in the shared tier: git add -f a '
+- at: 2027-01-01 18:40
+  from: devin
+  text: 'progress: shard-survival check complete — all 5 remote fetch hosts (idc03/con01/idc02/tony-omen/tony-dell)
+    rebooted 12-25..12-30 so /tmp/gdelt_run is gone; deep find for gdelt_plan/cand.jsonl/gdelt_candidates/news_candidates
+    remnants across /tmp,/var/tmp,~ on all hosts + mn01 local = zero hits. Original merged pool existed only ~3h
+    in deleted worktree. Proceeding to plan-regeneration + fleet re-fetch (the documented fallback), then merge
+    into live canonical pool on idc03.'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
