@@ -349,5 +349,60 @@ class ManualKwPrecisionTest(_Base):
                              self.ra.classify_lane(card), title)
 
 
+class Aud3883CostRoutingTest(unittest.TestCase):
+    """AUD-3883 diffs 5.1 & 5.3 lockstep and cheap-first contract tests."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.dr = _load("dispatch_repos")
+        cls.ra = _load("runner-agent")
+
+    def test_diff_5_1_classifier_cleanup(self):
+        for mod in (self.dr, self.ra):
+            self.assertNotIn("paid_frontier", mod.LANE_KW)
+            self.assertNotIn("diagnos*", mod.LANE_KW["devin"])
+            self.assertIsNone(
+                __import__("re").search(mod.LANE_COMPARE, "pick a or option"))
+            self.assertIsNotNone(
+                __import__("re").search(mod.LANE_COMPARE, "pick a vs option"))
+
+        # free_lane beats LANE_COMPARE when both match
+        card_both = {
+            "id": "x",
+            "title": "weekly report: path a vs option b",
+            "action": {},
+        }
+        lane, src, _ = self.dr.classify_lane(card_both, with_detail=True)
+        self.assertEqual(lane, "free_lane")
+        self.assertEqual(src, "kw:report*")
+        self.assertEqual(self.ra.classify_lane(card_both), "free_lane")
+
+        # pure vs-option still routes devin via kw:compare
+        card_cmp = {
+            "id": "x",
+            "title": "decide alpha vs option beta",
+            "action": {},
+        }
+        lane, src, _ = self.dr.classify_lane(
+            card_cmp, use_jevos=False, with_detail=True)
+        self.assertEqual(lane, "devin")
+        self.assertEqual(src, "kw:compare")
+        self.assertEqual(self.ra.classify_lane(card_cmp), "devin")
+
+    def test_diff_5_3_cheap_first_profiles(self):
+        import yaml
+        for pid in ("ops-readonly", "ops-bounded-report"):
+            prof = yaml.safe_load(
+                (REPO / "evals/opencode-lane/profiles" / pid / "profile.yml").read_text())
+            self.assertEqual(prof["model"]["default"], "litellm/agent-local", pid)
+            self.assertEqual(prof["escalation"]["on_fail"], "retry_stronger", pid)
+            self.assertIn("retry_stronger", prof["escalation"]["allowed_on_fail"], pid)
+            self.assertIn("manual", prof["escalation"]["allowed_on_fail"], pid)
+        br = yaml.safe_load(
+            (REPO / "evals/opencode-lane/profiles/ops-bounded-report/profile.yml").read_text())
+        self.assertEqual(
+            br["model"]["default_for_lane"]["free_lane"], "litellm/agent-local")
+
+
 if __name__ == "__main__":
     unittest.main()
