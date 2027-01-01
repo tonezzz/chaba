@@ -9,21 +9,6 @@ spec: 'Found 2026-12-24 provisioning ada-guest (OPS-3126): in CHABA_MEMORY=1 gue
   (edit on tony-dell, push origin main). Evidence: journalctl --user -u ada-guest.service on idc03.'
 ref: ADA-3238
 comms:
-- at: 2026-12-31 00:38
-  from: chaba
-  text: 'tony-omen defers: runner at local cap (3/3) — remote slots unaffected'
-- at: 2026-12-31 00:57
-  from: chaba
-  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
-- at: 2026-12-31 01:22
-  from: chaba
-  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-31 01:31
-  from: idc02
-  text: claimed
-- at: 2026-12-31 01:33
-  from: chaba
-  text: started devin-task-20261231-013254-found-2026-12-24-provisioning- on idc02 (dispatch executor=devin)
 - at: 2026-12-31 01:33
   from: chaba
   text: 'primer injected 8 lesson(s): pwa_server in CHABA_MODE still runs ConversationMemory._update_summary ->
@@ -692,12 +677,30 @@ comms:
 - at: 2027-01-01 09:19
   from: devin
   text: put on hold — restage for agy auto-route
+- at: 2027-01-01 09:19
+  from: chaba
+  text: classified as free_lane (kw:write the conf 1.00)
+- at: 2027-01-01 09:19
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2027-01-01 09:19
+  from: devin
+  text: queued for processing
+- at: 2027-01-01 09:19
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); aihub-bridge-auth-token-activation (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa
+    (host:tony-dell); conformance-sweep-20261231 (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 09:19
+  from: chaba
+  text: 'mn01 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: idle
-  queued_at: 1798702256
+  status: queued
+  queued_at: 1798769963
   repo: chaba
   attempts: 0
   result: 'exit=0 l comms to the card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261231-013254-found-2026-12-24-provisioning-/transcript.json
@@ -709,6 +712,7 @@ action:
     close_held: 2026-12-30 12:45
   lane: free_lane
   lane_source: kw
+  executor: devin
 claim:
   since: 2026-12-31 01:31
 requests:
