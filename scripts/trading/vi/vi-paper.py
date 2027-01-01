@@ -2038,7 +2038,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("cmd", nargs="?", default="refresh",
                     choices=["refresh", "status", "selector",
-                             "seed-shadow"])
+                             "seed-shadow", "mark"])
     ap.add_argument("sel_arg", nargs="?",
                     help="selector subcommand arg: v1 or a "
                          "SHADOW_VARIANTS id (omit to show current)")
@@ -2067,6 +2067,8 @@ def main() -> int:
         return cmd_selector(ledger, args.sel_arg)
     if args.cmd == "status":
         return cmd_status(ledger, vietc, today)
+    if args.cmd == "mark":
+        return cmd_mark(ledger, vietc, today)
     if args.cmd == "seed-shadow":
         return cmd_seed_shadow(ledger, viscore, vietc, args, today)
 
@@ -2440,6 +2442,39 @@ def cmd_seed_shadow(ledger: dict, viscore, vietc, args,
     LEDGER_PATH.write_text(json.dumps(ledger, indent=1, default=str))
     print(f"wrote {LEDGER_PATH} — {len(missing)} shadow book(s) seeded; "
           "live book untouched (no rebalance, no period)")
+    return 0
+
+
+def cmd_mark(ledger: dict, vietc, today: str) -> int:
+    """Daily mark-to-market persistence (OPS-3992).
+
+    status marks but only prints — the ledger's nav_post/nav_date stay frozen
+    between quarterly refreshes, so vi-scoreboard's forward windows never
+    accumulate. mark appends {eff_date: {port_nav, bench_nav}} to
+    ledger['daily_marks'] (idempotent per date) without touching refresh
+    semantics. Shadow books are NOT re-marked here (phase-2)."""
+    need = set(ledger.get("positions") or {})
+    need |= set((ledger.get("bench") or {}).get("names") or [])
+    bars_map = fetch_bars_map(vietc, sorted(need), True)
+    marks = mark_positions(ledger["positions"], bars_map)
+    port_now = ledger["cash"] + sum(m["value"] for m in marks.values())
+    bench_now, bench_n = bench_value(ledger["bench"], bars_map, today)
+    eff = _last_bar_date(bars_map, today, vietc)
+    dm = ledger.setdefault("daily_marks", {})
+    dm[eff] = {
+        "port_nav": round(port_now, 2),
+        "bench_nav": round(bench_now, 2) if bench_now is not None else None,
+        "n_positions": len(marks),
+        "n_bench": bench_n,
+    }
+    LEDGER_PATH.parent.mkdir(parents=True, exist_ok=True)
+    LEDGER_PATH.write_text(json.dumps(ledger, indent=1, default=str))
+    nav0 = ledger.get("nav0") or 0
+    print(f"mark {eff}: port {port_now:,.0f} THB"
+          + (f" ({(port_now/nav0-1)*100:+.2f}% cum)" if nav0 else "")
+          + (f" | bench {bench_now:,.0f}"
+             if bench_now is not None else " | bench n/a"))
+    print(f"daily_marks: {len(dm)} dates, wrote {LEDGER_PATH}")
     return 0
 
 

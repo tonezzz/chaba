@@ -369,9 +369,39 @@ def _vi_book(ledger: dict, vp) -> tuple:
     d0 = min(starts) if starts else None
     d1 = _d(ledger.get("nav_date")) or (_d(dates[-1]) if dates else None)
 
-    n_obs = len(ledger.get("periods") or [])
+    # daily_marks (OPS-3992): vi-paper.py mark persists {eff_date:
+    # {port_nav, bench_nav}} — when present they are the freshest truth and
+    # extend the forward window/obs beyond quarterly refresh periods.
+    dm = ledger.get("daily_marks") or {}
+    dm_dates = sorted(k for k in dm if _d(k))
+    if dm_dates and nav0:
+        last_dm = dm[dm_dates[-1]]
+        pn = _f(last_dm.get("port_nav"))
+        bn = _f(last_dm.get("bench_nav"))
+        if pn is not None:
+            ret_pct = round((pn / nav0 - 1.0) * 100.0, 2)
+        if bn is not None:
+            bench_pct = round((bn / nav0 - 1.0) * 100.0, 2)
+        d1 = _d(dm_dates[-1]) or d1
+
+    n_obs = max(len(ledger.get("periods") or []), len(dm_dates))
     sharpe = None
-    if n_obs >= 20:
+    if len(dm_dates) >= 20:
+        rets = []
+        prev = None
+        for k in dm_dates:
+            pn = _f((dm.get(k) or {}).get("port_nav"))
+            if pn is None:
+                continue
+            if prev:
+                rets.append(pn / prev - 1.0)
+            prev = pn
+        if len(rets) >= 20:
+            mu = sum(rets) / len(rets)
+            var = sum((r - mu) ** 2 for r in rets) / (len(rets) - 1)
+            sd = math.sqrt(var)
+            sharpe = round(mu / sd * math.sqrt(252), 2) if sd > 0 else None
+    if sharpe is None and n_obs >= 20:
         rets = [_f(periods[d].get("port_ret")) for d in dates]
         rets = [r for r in rets if r is not None]
         if len(rets) >= 20:
