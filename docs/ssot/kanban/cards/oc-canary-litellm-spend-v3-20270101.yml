@@ -1,7 +1,7 @@
 id: oc-canary-litellm-spend-v3-20270101
 title: LiteLLM alias spend report, last 24h (opencode lane canary)
-column: doing
-updated: 2027-01-02 00:35
+column: review
+updated: 2027-01-02 00:43
 priority: low
 tags:
 - opencode-lane
@@ -16,7 +16,7 @@ spec: 'Read-only analysis. Report the last 24 hours of LiteLLM gateway usage per
 ansible: 'na: uncategorized — triage on first touch'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798770048
   touched_paths:
   - docs/ssot/infrastructure/ssot.llm-gateway.yml
@@ -29,6 +29,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20270102-003414-read-only-analysis-report-the-
+  result: 'exit=0 481916,"num_turns":1,"usage":{"input_tokens":45287,"output_tokens":6789,"thinking_tokens":1728,"cache_read_tokens":199511,"total_tokens":52076}}}
+    | devin-task-20270102-003414-read-only-analysis-report-the-.service: Consumed 4.814s CPU time.'
+  verified: true
 comms:
 - at: 2027-01-01 09:20
   from: chaba
@@ -249,7 +252,10 @@ comms:
     34 failures) across 44 aliases, $7.526794 total USD. Top 5 by spend: gemini-3.5-flash-lite ($6.495596), tool-call
     ($0.499407), or-gemini-3.5-flash-lite ($0.428356), chat ($0.061483), or-deepseek-v4-flash ($0.029243). Zero
     aliases had spend with zero successes. Deliverable: reports/oc-canary-litellm-spend-v3-20270101.json.'
+- at: 2027-01-02 00:43
+  from: con01
+  text: 'finished (ok): exit=0 481916,"num_turns":1,"usage":{"input_tokens":45287,"output_tokens":6789,"thinking_tokens":1728,"cache_read_tokens'
 ref: OPS-3915
 claim:
   since: 2027-01-02 00:33
-  session: 20270102-003414-read-only-analysis-report-the-
+review_kind: verify
