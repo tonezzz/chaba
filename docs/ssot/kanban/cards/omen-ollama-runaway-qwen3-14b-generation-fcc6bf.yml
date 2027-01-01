@@ -1,0 +1,30 @@
+id: omen-ollama-runaway-qwen3-14b-generation-fcc6bf
+title: omen ollama runaway qwen3:14b generation starved host 78min + open-jev :8777 too slow for command_lane
+column: backlog
+updated: 2027-01-01 19:17
+tags:
+- omen
+- ollama
+- command-lane
+- incident
+note: 'Incident 2027-01-01 ~17:53-19:12 ICT. idc02 POST /api/chat qwen3:14b on tony-omen ollama ran 78min at ~1t/s
+  (CPU-only, 556% CPU) — starved open-jev :8777 (gemma-3-4b CPU, 200% quota) so /v1/systemone took 75s vs 30s command_lane
+  timeout -> breaker OPEN on ada-ha-ada:8006 + ada-kk:8007. Actions taken: killed llama-server runner (pid 666863,
+  SIGTERM ignored -> SIGKILL), embeds recovered (200/2.3s). Repointed ADA_JEV_URL 8777->8780 (jev-student, ~1.3s)
+  in ada-ha/backend.env + kk-ha/backend.env, ...'
+ref: OPS-3979
+comms:
+- at: 2027-01-01 19:17
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 19:17
+  from: chaba
+  text: 'note truncated at 500 chars (306 dropped) — long spec/done-conditions text belongs in spec:'
+- at: 2027-01-01 19:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ncm-code-blocks-detail-composer'' (lab/idle shares generation,
+    jev)'
+- at: 2027-01-01 19:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares generation)'
