@@ -1,7 +1,7 @@
 id: ada-persona-refocus-household-only-chaba
 title: 'Persona refocus: Chaba :8008 = household-only; migrate non-household consumers to Ada :8002'
 column: backlog
-updated: 2027-01-01 15:10
+updated: 2027-01-01 15:15
 brief: 'Tony directive 2027-01-01: keep Chaba (:8008) for household surfaces; migrate all NON-household usage to
   Ada (:8002). Context: ada-chaba is effectively idle (~18 msg events/14d, only health-checks recently) — the household
   never adopted it, so refocus rather than expand (supersedes the TG-relay-for-:8008 question on OPS-3757 pending
@@ -115,5 +115,12 @@ comms:
   from: chaba
   text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2027-01-01T08:16:14Z)
     while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2027-01-01 15:15
+  from: devin
+  text: 'AUDIT COMPLETE 2027-01-01 (done inline per Tony — board slow). Result: ZERO non-household :8008 consumers
+    found. Enumerated: LINE_NAME_BACKENDS (@chaba->:8008, chaba-dev->omen:8005 unaffected), LINE_GROUP_PERSONA (tony-ha
+    group C4fb0ce5 pinned chaba = house group = household), PWA /apps/ha/ada-chaba, Caddyfile handle, Chaba App
+    HOUSE row, ada-guest :8011 (household guests stay Chaba family), ada-chaba.service env (instance_id=chaba, backend
+    tony-omen:8123). The only non-obvious hit was gpu-queue'
 ref: ADA-3961
 spec_verified: '2027-01-01'
