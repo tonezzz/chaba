@@ -1,0 +1,105 @@
+id: oc-feed-request-flow
+title: Map kanban request-response flow end to end
+column: backlog
+updated: 2027-01-01 13:46
+priority: medium
+tags:
+- opencode-lane
+- feedstock
+- OPS-3940
+spec: 'Research question: how do kanban card requests get created, answered, and escalated? Trace the /request and
+  /respond doors in scripts/board/board-api.py, the request-sweep job that escalates unanswered requests >12h, and
+  how awaiting_action flags interact with queueing. Name the exact functions and line ranges; every claim cited
+  to a resolvable repo path with a verbatim quote.'
+action:
+  type: dispatch
+  repo: chaba
+  model: litellm/gemini-3.5-flash-lite
+  agent_profile: ssot-research
+  artifact: evals/opencode-lane/out/oc-feed-request-flow.json
+  lane: free_lane
+  touched_paths:
+  - scripts/board/board-api.py
+  status: queued
+  queued_at: 1798785984
+  executor: opencode
+  task_class: report
+  lane_envelope:
+    id: oc-feed-request-flow
+    card: oc-feed-request-flow
+    task_class: report
+    stage: S1
+    target_host: idc02
+    executor: opencode
+    profile: ssot-research
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/oc-feed-request-flow.json
+      schema: 'evals/opencode-lane/profiles/ssot-research/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ssot-research/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+comms:
+- at: 2027-01-01 13:46
+  from: chaba
+  text: staged lane_envelope (profile=ssot-research model=litellm/gemini-3.5-flash-lite stage=S1 lane_pool=con01/idc02/idc03/mn01/tony-dell/tony-macbook/tony-omen
+    executor=opencode)
+- at: 2027-01-01 13:46
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 13:46
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 13:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''oc-feed-devin-gov-trace'' (backlog/failed shares 3940, end, feed,
+    feedstock, trace)'
+- at: 2027-01-01 13:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares door,
+    respond)'
+- at: 2027-01-01 13:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-research-repo-create'' (backlog/idle shares answered, map)'
+- at: 2027-01-01 13:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''banpu-tranche-exit-vi-rotation-order-sch-03525d'' (backlog/idle
+    shares awaiting)'
+- at: 2027-01-01 13:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/done shares exact)'
+- at: 2027-01-01 13:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''sector-mom12-ls-record-monthly-borrow-qu-1ceff3'' (backlog/queued
+    shares quote)'
+- at: 2027-01-01 13:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares flag, name)'
+- at: 2027-01-01 13:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares end,
+    feed)'
+ref: OPS-3950

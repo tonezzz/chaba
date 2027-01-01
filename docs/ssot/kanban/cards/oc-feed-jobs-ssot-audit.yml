@@ -1,0 +1,101 @@
+id: oc-feed-jobs-ssot-audit
+title: Audit ssot.jobs declarations vs repo unit files
+column: backlog
+updated: 2027-01-01 13:46
+priority: medium
+tags:
+- opencode-lane
+- feedstock
+- OPS-3940
+spec: 'Research question: which jobs declared in docs/ssot/infrastructure/ssot.jobs.yml lack a corresponding unit
+  file or ansible role in the repo, and which repo unit files are undeclared? Cross-reference the jobs entries against
+  ansible/ roles and scripts/ generators; report mismatches both directions with citations to resolvable paths and
+  verbatim quotes.'
+action:
+  type: dispatch
+  repo: chaba
+  model: litellm/gemini-3.5-flash-lite
+  agent_profile: ssot-research
+  artifact: evals/opencode-lane/out/oc-feed-jobs-ssot-audit.json
+  lane: free_lane
+  touched_paths:
+  - docs/ssot/infrastructure/ssot.jobs.yml
+  status: queued
+  queued_at: 1798785984
+  executor: opencode
+  task_class: report
+  lane_envelope:
+    id: oc-feed-jobs-ssot-audit
+    card: oc-feed-jobs-ssot-audit
+    task_class: report
+    stage: S1
+    target_host: idc02
+    executor: opencode
+    profile: ssot-research
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/oc-feed-jobs-ssot-audit.json
+      schema: 'evals/opencode-lane/profiles/ssot-research/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ssot-research/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+comms:
+- at: 2027-01-01 13:46
+  from: chaba
+  text: staged lane_envelope (profile=ssot-research model=litellm/gemini-3.5-flash-lite stage=S1 lane_pool=con01/idc02/idc03/mn01/tony-dell/tony-macbook/tony-omen
+    executor=opencode)
+- at: 2027-01-01 13:46
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 13:46
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 13:46
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): os-update-scheduled-cadence-20261222 (docs/ssot/infrastructure/ssot.jobs.yml)
+    — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 13:46
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2027-01-01 13:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''checkout-writer-audit-warn-burndown'' (backlog/idle shares role)'
+- at: 2027-01-01 13:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''sector-mom12-ls-record-monthly-borrow-qu-1ceff3'' (backlog/queued
+    shares quote)'
+- at: 2027-01-01 13:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-host-roles-missing-fleet-servers-20261230'' (backlog/idle
+    shares role)'
+- at: 2027-01-01 13:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''oc-feed-devin-gov-trace'' (backlog/failed shares 3940, feed, feedstock)'
+- at: 2027-01-01 13:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''oc-feed-request-flow'' (backlog/queued shares 3940, feed, feedstock)'
+ref: AUD-3951
