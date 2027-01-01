@@ -65,6 +65,12 @@ STATIC_DOORS = [
 ]
 
 
+def _cal_str(oc) -> str:
+    if isinstance(oc, list):
+        return "; ".join(str(c) for c in oc)
+    return str(oc or "")
+
+
 def scan_jobs() -> list[dict]:
     out = []
     base = ROOT / "docs" / "ssot" / "infrastructure"
@@ -88,7 +94,7 @@ def scan_jobs() -> list[dict]:
                 "name": j.get("name") or j["id"],
                 "summary": note or j.get("name", ""),
                 "location": f"{j.get('host', '?')} systemd "
-                            f"({j.get('on_calendar', 'manual')})",
+                            f"({_cal_str(j.get('on_calendar')) or 'manual'})",
                 "howto": f"declared in docs/ssot/infrastructure/{f} "
                          f"#{j['id']}; trigger via unit or ansible",
                 "risk": "declared-automation",
