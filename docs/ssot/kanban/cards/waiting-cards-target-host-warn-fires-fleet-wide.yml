@@ -1,0 +1,75 @@
+id: waiting-cards-target-host-warn-fires-fleet-wide
+title: 'waiting-cards gate: ''no explicit target_host'' warn fires on ~83% of the queue — rescope check #2'
+column: backlog
+updated: 2027-01-02 04:42
+priority: medium
+tags:
+- board
+- routing
+- OPS-3934
+spec: 'Found 2027-01-02 during OPS-3934 (dispatch-queued-cards-with-target-host-n-d4170a) verification: waiting_cards.evaluate
+  check #2 requires explicit action.target_host/host for eligibility, and both claim doors (kanban-dispatch KANBAN_WAITING_GATE,
+  runner-agent RUNNER_WAITING_GATE, default warn) print ''waiting-cards warn — no explicit action.target_host/host''
+  for EVERY unhosted queued card each pass. Live census: 50/60 queued cards carry neither target_host nor host —
+  the warn is pure noise that was misread as ''cards invisible to runners'' during the OPS-3866 stall investigation.
+
+
+  The contract intent (hands-off-waiting-card-procedure): unattended claims should have an explicit scheduling decision.
+  But absent target_host legitimately means fleet-any for the majority of dispatch cards (repo work runs on any
+  push-capable host) — the executor/lane/envelope contract already expresses capability routing.
+
+
+  WORK (pick after the parent card''s decision lands): rescope check #2 so the warn/strict hold only applies where
+  a host pin is actually meaningful — e.g. skip the check for fleet-any executor=devin/unset cards, keep it for
+  cards with host-local data signals (spec_data_local) or declared pins; OR reword the warn so it stops masquerading
+  as a skip reason; OR keep semantics and accept the noise. Mirror the change in all three twins: scripts/board/waiting_cards.py
+  (evaluate), scripts/board/kanban-dispatch.py (_verdict_reason path uses wc.evaluate), scripts/board/runner-agent.py
+  (_waiting_hold_reason single-file twin ~line 925-954). Update tests/board/test_waiting_cards*.py accordingly.
+
+
+  DONE: queued fleet-any cards no longer emit the target_host warn; strict-mode semantics for genuinely host-scoped
+  cards unchanged; unit tests pass.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - scripts/board/kanban-dispatch.py
+  - scripts/board/runner-agent.py
+  - scripts/board/waiting_cards.py
+  - tests/board/test_waiting_cards
+ref: KNB-4016
+comms:
+- at: 2027-01-02 04:42
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-02 04:42
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-02 04:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-queued-cards-with-target-host-n-d4170a'' (doing/running
+    shares d4170a, invisible, queued, routing, scoped, target)'
+- at: 2027-01-02 04:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-fwd21-recheck-2027-01-21'' (backlog/idle shares
+    2027, fire, parent)'
+- at: 2027-01-02 04:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares carry, have,
+    local, procedure, require)'
+- at: 2027-01-02 04:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''pr-review-autoapprove-low-risk-paths'' (review/idle shares already,
+    queued, require, waiting, wide)'
+- at: 2027-01-02 04:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-preupgrade-offsite-copies-no-prune-path'' (backlog/queued
+    shares 2027, have, local, neither)'
+- at: 2027-01-02 04:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-key-rotation-jan21-ada-ha-tony'' (backlog/idle shares 2027,
+    fire, hold, warn)'
+- at: 2027-01-02 04:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-shadow-race-verdict'' (lab/idle shares 2027, eligibility, land,
+    verdict)'
