@@ -1,0 +1,95 @@
+id: hermes-bounded-canary-20270101
+title: 'Hermes bounded-class canary: summary via real lane (post-#742)'
+column: review
+updated: 2027-01-01 20:56
+spec: 'First live-lane claim of a bounded hermes class after PR #742 merged (HERMES_TASK_CLASSES={lesson_polish,summary,structured_extract}).
+  executor=hermes, task_class=summary, target_host=idc02, bounded zero-toolset shadow run (HERMES_LIVE_UPSERT applies
+  only to lesson_polish upserts; bounded path writes artifact under evals/hermes-lane/out/ in the taskdir mirror
+  only — no repo writes). Evidence: ~/.local/share/devin-dispatch/tasks/<tid>/verdict.json on idc02; finish_hermes_lane
+  posts pass/fail to review. This is the stage-gate canary before any live-admit promotion on OPS-3959.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: hermes
+  target_host: idc02
+  artifact: evals/hermes-lane/out/hermes-bounded-canary-20270101.json
+  task_class: summary
+  prompt: 'Summarize the Hermes executor lane graduation in <=80 words: executor=hermes on idc02 gained bounded
+    summary/structured_extract classes (PR #742), shadow eval went 24/25 first-pass with the single failure a transient
+    CLI exit=2 that passed on retry, and canary OPS-3981 proved the lesson_polish lane end-to-end. Note what remains
+    before live admit.'
+  expect: {}
+  touched_paths:
+  - evals/hermes-lane/out
+  - host:idc02
+  status: done
+  queued_at: 1798811723
+  runner: idc02
+  attempts: 1
+  task_id: hermes-bounded-canary-20270101-1798811740
+  result: 'exit=0 Started devin-task-hermes-bounded-canary-20270101-1798811740.service - runner hermes-bounded-canary-20270101
+    hermes summary. | devin-task-hermes-bounded-canary-20270101-1798811740.service: Consumed 59.340s CPU time.'
+  verified: false
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3996
+comms:
+- at: 2027-01-01 20:55
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 20:55
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 20:55
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 20:55
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ansible-fleet-services-drift-fix (host:idc02); hermes-lane-expansion-eval-admit-bounded-e4923a
+    (host:idc02); mddb-preupgrade-offsite-copies-no-prune-path (host:idc02); oc-canary-litellm-spend-v3-20270101
+    (host:idc02) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 20:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hermes-lane-expansion-eval-admit-bounded-e4923a'' (backlog/queued
+    shares admit, bounded, extract, herme, lesson, polish)'
+- at: 2027-01-01 20:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mn01-xmeye-vms-archived-2027-01-01'' (backlog/idle shares local,
+    share)'
+- at: 2027-01-01 20:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-llm-packs-constrained-json-output-74391b'' (backlog/idle
+    shares structured)'
+- at: 2027-01-01 20:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-admit-mcp-profiles'' (backlog/idle shares admit)'
+- at: 2027-01-01 20:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-us-edgar-fox-shares-0-421-unit-scale-b178e5'' (backlog/queued
+    shares share)'
+- at: 2027-01-01 20:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/done shares apply, task, verdict)'
+- at: 2027-01-01 20:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (doing/running shares merged, verdict)'
+- at: 2027-01-01 20:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-pc-primer-canary'' (backlog/idle shares canary, stage)'
+- at: 2027-01-01 20:55
+  from: idc02
+  text: claimed
+- at: 2027-01-01 20:55
+  from: chaba
+  text: started devin-task-hermes-bounded-canary-20270101-1798811740 on idc02 (dispatch executor=hermes)
+- at: 2027-01-01 20:56
+  from: idc02
+  text: 'finished (ok): exit=0 Started devin-task-hermes-bounded-canary-20270101-1798811740.service - runner hermes-bounded-canary-20270101
+    herm'
+- at: 2027-01-01 20:56
+  from: chaba
+  text: 'hermes pass (bounded-shadow): 1/1 passed, 0 upserted, model=gemini-3.5-flash-lite (/home/tony/.local/share/devin-dispatch/tasks/hermes-bounded-canary-20270101-1798811740/verdict.json)'
+claim:
+  since: 2027-01-01 20:55
+review_kind: verify

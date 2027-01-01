@@ -443,6 +443,19 @@ NLM_LANES = os.environ.get("NLM_LANES", "0") == "1"
 HERMES_LANES = os.environ.get("HERMES_LANES", "0") == "1"
 HERMES_BIN = Path(os.environ.get("HERMES_BIN",
                                  str(Path.home() / ".local/bin/hermes")))
+# mirrors dispatch_repos.HERMES_TASK_CLASSES — lesson_polish is the
+# original MCP-tool class; summary/structured_extract are the bounded
+# zero-toolset text classes admitted by
+# hermes-lane-expansion-eval-admit-bounded-e4923a.
+HERMES_TASK_CLASSES = {
+    "lesson_polish", "summary", "structured_extract"}
+HERMES_BOUNDED_TASK_CLASSES = {"summary", "structured_extract"}
+# repo-relative roots a bounded hermes artifact may mirror under —
+# mirrors hermes_lesson_polish_runner.BOUNDED_ARTIFACT_ROOTS.
+HERMES_ARTIFACT_ROOTS = ("evals/hermes-lane/out/",
+                         "evals/kk-mac-lane/out/",
+                         "reports/", "docs/reports/")
+HERMES_MAX_PROMPT_CHARS = 6000
 NLM_BIN = Path(os.environ.get("NLM_BIN",
                               str(Path.home() / ".local/bin/nlm")))
 NLM_PROFILE = Path.home() / ".notebooklm"
@@ -5968,6 +5981,10 @@ def start_hermes_lane(card: dict, unit: str) -> tuple:
     if not script.is_file():
         return "", "", f"scripts/hermes/hermes_lesson_polish_runner.py missing in {root}"
     tc = str(a.get("task_class") or "lesson_polish").strip()
+    if tc not in HERMES_TASK_CLASSES:
+        return "", "", (f"executor=hermes needs action.task_class in "
+                        f"{sorted(HERMES_TASK_CLASSES)} — fail closed")
+    bounded = tc in HERMES_BOUNDED_TASK_CLASSES
     model = str(a.get("model") or os.environ.get("HERMES_MODEL",
                                                  "gemini-3.5-flash-lite")).strip()
     seed_rel = a.get("hermes_seed_file")
@@ -5984,12 +6001,40 @@ def start_hermes_lane(card: dict, unit: str) -> tuple:
             return "", "", f"hermes_max_lessons {max_l!r} must be int 1..20"
     tid = unit.removeprefix("runner-")
     taskdir = Path.home() / ".local/share/devin-dispatch/tasks" / tid
+    # Bounded classes (summary/structured_extract): build the same
+    # prompt/expect/artifact contract kk_mac_local gets — prompt falls
+    # back action.prompt -> spec -> title+note, artifact defaults under
+    # the hermes lane roots. Fail closed on contract violations.
+    bounded_files = {}
+    if bounded:
+        prompt = str(a.get("prompt") or "").strip() or \
+            str(card.get("spec") or "").strip() or \
+            f"{card.get('title', '')}\n\n{card.get('note', '')}".strip()
+        if not prompt:
+            return "", "", ("executor=hermes bounded task has no prompt "
+                            "(action.prompt/spec/title all empty)")
+        if len(prompt) > HERMES_MAX_PROMPT_CHARS:
+            return "", "", (f"hermes bounded prompt exceeds "
+                            f"{HERMES_MAX_PROMPT_CHARS} chars — fail closed")
+        expect = a.get("expect") if isinstance(a.get("expect"), dict) else {}
+        art = str(a.get("artifact") or "").strip() or \
+            f"evals/hermes-lane/out/{cid}.json"
+        if not any(art == r.rstrip("/") or art.startswith(r)
+                   for r in HERMES_ARTIFACT_ROOTS):
+            return "", "", (f"artifact {art!r} outside the hermes bounded "
+                            f"roots {HERMES_ARTIFACT_ROOTS} — fail closed")
+        bounded_files = {"prompt": prompt, "expect": expect,
+                         "artifact": art}
     try:
         taskdir.mkdir(parents=True, exist_ok=True)
         (taskdir / "meta.json").write_text(json.dumps({
             "card": cid, "task": tid, "host": HOST,
             "executor": "hermes", "repo": repo,
             "task_class": tc, "model": model}, indent=1))
+        if bounded:
+            (taskdir / "prompt.txt").write_text(bounded_files["prompt"])
+            (taskdir / "expect.json").write_text(
+                json.dumps(bounded_files["expect"], indent=1))
     except OSError as e:
         return "", "", f"taskdir: {e}"
     argv_h = [
@@ -6001,6 +6046,12 @@ def start_hermes_lane(card: dict, unit: str) -> tuple:
         "--repo-root", str(root),
         "--model", model,
     ]
+    if bounded:
+        argv_h += [
+            "--prompt-file", str(taskdir / "prompt.txt"),
+            "--expect-file", str(taskdir / "expect.json"),
+            "--artifact", bounded_files["artifact"],
+        ]
     if seed_rel:
         argv_h += ["--seed-file", seed_rel]
     if max_l is not None:
@@ -6054,13 +6105,32 @@ def finish_hermes_lane(cid: str, ent: dict, card: dict) -> tuple:
         except Exception as e:
             return False, [f"hermes verdict.json unreadable: {e}"]
         status = "pass" if v.get("ok") else "fail"
-        return False, [
+        notes = [
             f"hermes {status} ({v.get('mode', 'shadow')}): "
             f"{v.get('passed', 0)}/{v.get('total', 0)} passed, "
             f"{v.get('upserted', 0)} upserted, "
             f"model={v.get('model', '?')} "
             f"({vpath})"
         ]
+        # Bounded classes (summary/structured_extract): the response IS
+        # the deliverable — surface it on the card (truncated) since the
+        # non-git lane has no worktree merge to carry it.
+        if (v.get("ok") and
+                str(meta.get("task_class") or "") in
+                HERMES_BOUNDED_TASK_CLASSES):
+            try:
+                res = json.loads(
+                    (taskdir / "hermes_bounded_result.json").read_text())
+                text = str(res.get("response") or "").strip()
+                if text:
+                    cap = 3000
+                    body = text if len(text) <= cap else \
+                        text[:cap] + f"… [+{len(text) - cap} chars]"
+                    notes.append(
+                        f"hermes {meta.get('task_class')} result:\n{body}")
+            except Exception:
+                pass
+        return False, notes
     log = ""
     try:
         log = (taskdir / "run.log").read_text()[-300:]

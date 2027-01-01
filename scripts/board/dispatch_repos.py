@@ -482,7 +482,10 @@ KK_MAC_ARTIFACT_ROOTS = ("evals/kk-mac-lane/out/", "reports/",
                          "docs/reports/")
 # Bounded task classes the hermes executor may ever run — mirrors
 # scripts/hermes/hermes_lesson_polish_runner.py ALLOWED_TASKS.
-HERMES_TASK_CLASSES = {"lesson_polish"}
+# summary/structured_extract are the bounded zero-toolset text classes
+# (hermes-lane-expansion-eval-admit-bounded-e4923a); lesson_polish is
+# the original MCP-tool class.
+HERMES_TASK_CLASSES = {"lesson_polish", "summary", "structured_extract"}
 MODEL_ID_RE = re.compile(r"^[a-zA-Z0-9._/-]{1,80}$")
 PROFILE_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,60}$")
 HOST_ID_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{0,62}$")

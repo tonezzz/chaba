@@ -230,6 +230,34 @@ class HermesExecutorWiringTest(unittest.TestCase):
             finally:
                 Path.home = orig_home
 
+    def test_finish_hermes_lane_surfaces_bounded_response(self):
+        with tempfile.TemporaryDirectory() as td:
+            fake_home = Path(td)
+            tdir = fake_home / ".local/share/devin-dispatch/tasks/t2"
+            tdir.mkdir(parents=True)
+            (tdir / "meta.json").write_text(json.dumps({
+                "executor": "hermes", "task_class": "summary"}))
+            (tdir / "verdict.json").write_text(json.dumps({
+                "ok": True, "mode": "bounded-live", "passed": 1,
+                "total": 1, "upserted": 0,
+                "model": "gemini-3.5-flash-lite",
+            }))
+            (tdir / "hermes_bounded_result.json").write_text(json.dumps({
+                "response": "The lane gained bounded summary/extract classes.",
+            }))
+            orig_home = Path.home
+            try:
+                Path.home = staticmethod(lambda: fake_home)
+                may_merge, notes = self.ra.finish_hermes_lane(
+                    "c1", {"tid": "t2"}, {})
+                self.assertFalse(may_merge)
+                self.assertIn("hermes pass (bounded-live): 1/1", notes[0])
+                self.assertTrue(any("hermes summary result:" in n and
+                                    "bounded summary/extract" in n
+                                    for n in notes))
+            finally:
+                Path.home = orig_home
+
     def test_start_hermes_lane_forwards_seed_and_max_and_rejects_traversal(self):
         with tempfile.TemporaryDirectory() as td:
             fake_home = Path(td) / "home"
@@ -318,6 +346,86 @@ class HermesExecutorWiringTest(unittest.TestCase):
                 ) = saved
                 Path.home = orig_home
 
+    def test_start_hermes_lane_bounded_forwards_prompt_expect_artifact(self):
+        with tempfile.TemporaryDirectory() as td:
+            fake_home = Path(td) / "home"
+            fake_home.mkdir()
+            fake_root = Path(td) / "repo"
+            runner = fake_root / "scripts" / "hermes" / "hermes_lesson_polish_runner.py"
+            runner.parent.mkdir(parents=True)
+            runner.write_text("# stub\n")
+            captured = []
+
+            class FakeDr:
+                @staticmethod
+                def repos():
+                    return {"chaba": {"path": str(fake_root)}}
+
+            saved = (
+                self.ra.HERMES_LANES,
+                self.ra.hermes_available,
+                self.ra.dr_module,
+                self.ra.rt_launch,
+            )
+            orig_home = Path.home
+            try:
+                self.ra.HERMES_LANES = True
+                self.ra.hermes_available = lambda: True
+                self.ra.dr_module = lambda: FakeDr
+                self.ra.rt_launch = lambda u, desc, shell, timeout_s=900, env=None: (
+                    captured.append(shell) or "")
+                Path.home = staticmethod(lambda: fake_home)
+
+                u, tid, err = self.ra.start_hermes_lane({
+                    "id": "hermes-bounded-1",
+                    "title": "Summarize the fleet",
+                    "action": {
+                        "type": "dispatch", "repo": "chaba",
+                        "executor": "hermes", "task_class": "summary",
+                        "prompt": "Summarize idc02 health in one line.",
+                        "expect": {"facts": ["idc02"]},
+                    },
+                }, "runner-hb1")
+                self.assertEqual(err, "")
+                self.assertEqual(u, "devin-task-hb1")
+                self.assertIn("--task-class summary", captured[0])
+                self.assertIn("--prompt-file", captured[0])
+                self.assertIn("--expect-file", captured[0])
+                self.assertIn("--artifact evals/hermes-lane/out/hermes-bounded-1.json",
+                              captured[0])
+                self.assertNotIn("--seed-file", captured[0])
+
+                # artifact outside roots fails closed
+                u2, tid2, err2 = self.ra.start_hermes_lane({
+                    "id": "hermes-bounded-bad",
+                    "action": {
+                        "type": "dispatch", "repo": "chaba",
+                        "executor": "hermes", "task_class": "summary",
+                        "prompt": "x", "artifact": "scripts/evil.py",
+                    },
+                }, "runner-hb2")
+                self.assertEqual(u2, "")
+                self.assertIn("outside the hermes bounded roots", err2)
+
+                # unadmitted class fails closed
+                u3, tid3, err3 = self.ra.start_hermes_lane({
+                    "id": "hermes-bad-class",
+                    "action": {
+                        "type": "dispatch", "repo": "chaba",
+                        "executor": "hermes", "task_class": "repo_fix",
+                    },
+                }, "runner-hb3")
+                self.assertEqual(u3, "")
+                self.assertIn("task_class", err3)
+            finally:
+                (
+                    self.ra.HERMES_LANES,
+                    self.ra.hermes_available,
+                    self.ra.dr_module,
+                    self.ra.rt_launch,
+                ) = saved
+                Path.home = orig_home
+
 
 class HermesBoardApiAndRunnerSafetyTest(unittest.TestCase):
     @classmethod
@@ -351,8 +459,23 @@ class HermesBoardApiAndRunnerSafetyTest(unittest.TestCase):
                 self.assertEqual(res["id"], "hermes-canary-ok")
                 self.assertTrue((cdir / "hermes-canary-ok.yml").is_file())
 
+                # bounded classes admitted (hermes-lane-expansion card)
+                res2 = self.api.do_create({
+                    "id": "hermes-bounded-ok",
+                    "title": "Hermes bounded extract",
+                    "column": "backlog",
+                    "action": {
+                        "type": "dispatch", "repo": "chaba",
+                        "executor": "hermes", "task_class": "structured_extract",
+                        "target_host": "idc02",
+                        "prompt": "Extract the hosts from this text.",
+                        "expect": {"required_keys": ["hosts"]},
+                    },
+                }, "tony")
+                self.assertEqual(res2["id"], "hermes-bounded-ok")
+
                 bad_cases = [
-                    {"task_class": "summary"},
+                    {"task_class": "bogus_class"},
                     {"task_class": "lesson_polish", "hermes_seed_file": "evals/hermes-lesson-polish/../secret.json"},
                     {"task_class": "lesson_polish", "hermes_seed_file": "/etc/passwd"},
                     {"task_class": "lesson_polish", "hermes_seed_file": "evals/other/seed.json"},

@@ -1,7 +1,7 @@
 id: oc-feed-profiles-allowlist-audit
 title: Audit OpenCode profile model allowlists and escalation defaults
-column: doing
-updated: 2027-01-01 20:38
+column: review
+updated: 2027-01-01 21:03
 priority: medium
 tags:
 - opencode-lane
@@ -58,17 +58,20 @@ action:
     timeout_s: 420
   touched_paths:
   - evals/opencode-lane/profiles
-  status: running
-  queued_at: 1798810586
+  status: done
+  queued_at: 1798812095
   attempts: 2
-  last_failure: 'exit=1  devin-task-oc-feed-profiles-allowlist-audit-1798810421.service: Failed with result ''exit-code''.
-    | devin-task-oc-feed-profiles-allowlist-audit-1798810421.service: Consumed 53.872s CPU time over 2min 1.859s
-    wall clock time, 346M memory peak.'
-  result: 'exit=1  devin-task-oc-feed-profiles-allowlist-audit-1798810421.service: Failed with result ''exit-code''.
-    | devin-task-oc-feed-profiles-allowlist-audit-1798810421.service: Consumed 53.872s CPU time over 2min 1.859s
-    wall clock time, 346M memory peak.'
-  runner: tony-dell
-  task_id: oc-feed-profiles-allowlist-audit-1798810591
+  last_failure: 'exit=1 owlist-audit-1798811917.service: Failed with result ''exit-code''. | devin-task-oc-feed-profiles-allowlist-audit-1798811917.service:
+    Consumed 1min 14.798s CPU time over 1min 57.501s wall clock time, 645.1M memory peak, 18.7M memory swap peak.'
+  result: 'exit=0 les-allowlist-audit-1798812101.service - runner oc-feed-profiles-allowlist-audit staged read-only
+    profile. | devin-task-oc-feed-profiles-allowlist-audit-1798812101.service: Consumed 27.794s CPU time, 464.7M
+    memory peak, 0B memory swap peak.'
+  runner: idc02
+  task_id: oc-feed-profiles-allowlist-audit-1798812101
+  sweep:
+    stale_running: 2027-01-01 21:02
+    session_gone: 2027-01-01 21:02
+  verified: true
 ref: AUD-3966
 comms:
 - at: 2027-01-01 15:54
@@ -237,6 +240,73 @@ comms:
 - at: 2027-01-01 20:38
   from: chaba
   text: 'closeout reverify failed 3x, holding: staged profile closeout held: profile controller did not exit successfully'
+- at: 2027-01-01 20:39
+  from: tony-dell
+  text: 'finished (failed): exit=1 devin-task-oc-feed-profiles-allowlist-audit-1798810591.service: Failed with result
+    ''exit-code''. | devin-task-oc-f — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2027-01-01 20:39
+  from: chaba
+  text: 'tony-dell retry backoff: fail 1/3 — next claim not before 01-01 21:09'
+- at: 2027-01-01 20:41
+  from: chaba
+  text: 'closeout reverify failed 3x, holding: staged profile closeout held: profile controller did not exit successfully'
+- at: 2027-01-01 20:58
+  from: tony
+  text: retry requested
+- at: 2027-01-01 20:58
+  from: tony-dell
+  text: claimed
+- at: 2027-01-01 20:58
+  from: chaba
+  text: 'tony-omen defers: {"error": "not claimable (status=running)"}'
+- at: 2027-01-01 20:58
+  from: chaba
+  text: started devin-task-oc-feed-profiles-allowlist-audit-1798811917 on tony-dell (dispatch executor=opencode
+    profile=ssot-research model=litellm/gemini-3.5-flash-lite)
+- at: 2027-01-01 21:01
+  from: tony-dell
+  text: 'finished (failed): exit=1 owlist-audit-1798811917.service: Failed with result ''exit-code''. | devin-task-oc-feed-profiles-allowlist-audit-17
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2027-01-01 21:01
+  from: chaba
+  text: 'tony-dell retry backoff: fail 1/3 — next claim not before 01-01 21:31'
+- at: 2027-01-01 21:01
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.30 > 1.0)'
+- at: 2027-01-01 21:01
+  from: idc02
+  text: claimed
+- at: 2027-01-01 21:02
+  from: chaba
+  text: started devin-task-oc-feed-profiles-allowlist-audit-1798812101 on idc02 (dispatch executor=opencode profile=ssot-research
+    model=litellm/gemini-3.5-flash-lite)
+- at: 2027-01-01 21:02
+  from: chaba
+  text: 'merge-sweep: devin-task-oc-feed-profiles-allowlist-audit-1798811917 no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2027-01-01 21:02
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-oc-feed-profiles-allowlist-audit-1798811917 on idc02
+    — if the work was never pushed it may be gone'
+- at: 2027-01-01 21:03
+  from: idc02
+  text: 'finished (ok): exit=0 les-allowlist-audit-1798812101.service - runner oc-feed-profiles-allowlist-audit
+    staged read-only profile. | devi'
+- at: 2027-01-01 21:03
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/oc-feed-profiles-allowlist-audit-1798812101/artifact.out
+    sha256=fa93852452d2779b013323e594512d648f83ebae36659e8b45b154c1ff9ea3fa; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2027-01-01 21:03
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/oc-feed-profiles-allowlist-audit-1798812101/artifact.out
+    sha256=fa93852452d2779b013323e594512d648f83ebae36659e8b45b154c1ff9ea3fa; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-oc-feed-profiles-allowlist-audit-1798812101'',
+    ''commit'', ''-q'', ''-m'', ''artifact: oc-feed-profiles-allowlist-audit verified opencode profile-run output'',
+    ''--'', ''evals/ope'
+- at: 2027-01-01 21:03
+  from: chaba
+  text: 'closeout reverify failed 3x, holding: staged profile closeout held: profile controller did not exit successfully'
 claim:
-  since: 2027-01-01 20:36
-  session: oc-feed-profiles-allowlist-audit-1798810591
+  since: 2027-01-01 21:01
+review_kind: verify

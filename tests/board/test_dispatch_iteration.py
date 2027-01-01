@@ -442,6 +442,33 @@ class Decide(unittest.TestCase):
         self.assertEqual(plan["set-z"]["sub_line"], "trading-research")
         self.assertEqual(plan["set-z"]["verdict"], "observe")
 
+    def test_trading_queue_without_gate_evidence_flags(self):
+        c = card("set-new-god", tags=["trading"], priority="high")
+        c["updated"] = NOW.isoformat()
+        c["spec"] = "evaluate this idea"   # no TRL gate markers
+        p = payloads(cards={"cards": [c]})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertEqual(plan["set-new-god"]["verdict"], "would-flag")
+        self.assertIn("trl-gate", plan["set-new-god"]["reason"])
+
+    def test_trading_queue_with_gate_evidence_still_queues(self):
+        c = card("set-gated-god", tags=["trading"], priority="high")
+        c["updated"] = NOW.isoformat()
+        c["spec"] = "graveyard search first, then scorecard vs holdout"
+        p = payloads(cards={"cards": [c]})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertEqual(plan["set-gated-god"]["verdict"], "would-queue")
+
+    def test_non_trading_queue_never_flags(self):
+        c = card("ada-thing", priority="high")
+        c["updated"] = NOW.isoformat()
+        p = payloads(cards={"cards": [c]})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertEqual(plan["ada-thing"]["verdict"], "would-queue")
+
 
 class RunOnce(unittest.TestCase):
     def _routes(self):

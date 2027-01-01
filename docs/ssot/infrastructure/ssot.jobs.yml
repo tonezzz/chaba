@@ -3338,12 +3338,16 @@ jobs:
   env_file: '%h/.config/secrets/tony-ha/backend.env'
   exec: /usr/bin/python3 scripts/ada/memory-standard.py --notify
   note: 'codified 2026-12-05 (timer-catalog-audit batch-1).'
+# cadence 2027-01-01: every 4h fleet-wide (was daily 04:30) — dispatch
+# churn ~10-25 worktrees/day x ~810M each; daily GC let the live pool
+# outrun tony-dell / free space (disk-auto-tony-dell-root). GC skips
+# active (<24h-touched) worktrees so frequent runs are safe.
 - id: dispatch-wt-clean
   name: Dispatch worktree cleanup (merged/pushed fast-paths, 7d/3d-dispatch retention, salvage dirty)
   host: idc02
   dispatch: systemd
   emit_run: true
-  on_calendar: '*-*-* 04:30:00'
+  every: 4h
   persistent: true
   exec: '%h/CascadeProjects/chaba/scripts/ops/git-worktree-gc.sh'
   note: 'codified 2026-12-05 (timer-catalog-audit batch-2 fleet-shared);
@@ -3355,7 +3359,7 @@ jobs:
   host: idc03
   dispatch: systemd
   emit_run: true
-  on_calendar: '*-*-* 04:30:00'
+  every: 4h
   persistent: true
   exec: '%h/CascadeProjects/chaba/scripts/ops/git-worktree-gc.sh'
   note: 'daily since 2026-12-31 (OPS-3763 follow-through) — weekly cadence
@@ -3367,7 +3371,7 @@ jobs:
   host: tony_dell
   dispatch: systemd
   emit_run: true
-  on_calendar: '*-*-* 04:30:00'
+  every: 4h
   persistent: true
   exec: '%h/CascadeProjects/chaba/scripts/ops/git-worktree-gc.sh'
   note: 'daily since 2026-12-31 (OPS-3763 follow-through) — weekly cadence
@@ -3379,7 +3383,7 @@ jobs:
   host: tony_omen
   dispatch: systemd
   emit_run: true
-  on_calendar: '*-*-* 04:30:00'
+  every: 4h
   persistent: true
   exec: '%h/CascadeProjects/chaba/scripts/ops/git-worktree-gc.sh'
   note: 'daily on tony_omen since 2026-12-31 (OPS-3763) — dispatch churn
@@ -3390,7 +3394,7 @@ jobs:
   host: mn01
   dispatch: systemd
   emit_run: true
-  on_calendar: '*-*-* 04:30:00'
+  every: 4h
   persistent: true
   exec: '%h/CascadeProjects/chaba/scripts/ops/git-worktree-gc.sh'
   note: 'daily since 2026-12-31 (OPS-3763 follow-through) — weekly cadence

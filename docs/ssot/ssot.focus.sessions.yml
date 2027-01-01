@@ -1414,6 +1414,31 @@ sessions:
   - id: shed-probe-fail-safe
     title: Probe failure semantics
     chosen_option: unknown -> keep stale (shed must never mask a dead producer); only freshness-only stale verdicts eligible, data-stale excluded
+- date: '2027-01-01'
+  decisions:
+  - chosen_option: card OPS-3994 with options exempt/move-slot/leave; recommend exempt
+    id: prune-shed-starvation
+    title: prune-old-docs vs saturation-shed
+  done:
+  - 'mddb-ops +28G/wk dig: managed bbolt churn sawtooth (host-logs ~90-100k docs/day, 3d TTL, ~4-5G/day regrowth, daily 06:31
+    compact lane reclaims at 12G floor; live data ~2.9G); findings commented on mddb-ops-db-regrowth card'
+  - 'OPS-3994 filed+spec_verified: prune-old-docs shed-starvation gap'
+  - 'KNB-3783 finance-dq port verified live + card closed (PRs #634/#644)'
+  - 'kk-mac rejoin kit on gdrive + PR #596 (prior segment)'
+  follow_up:
+  - OPS-3994 prune shed-starvation decision
+  - OPS-3740/3753/3776 backlog dispatch
+  - kk-mac + tony-macbook both dark (physical)
+  - board3 burn-in promote decision
+  - logs-report 7d-baseline vs 3d host-logs TTL question (noted on OPS-3994)
+  focus: 'Fleet-ops inline: kanban drain support + mddb-ops growth dig'
+  next_action: Await OPS-3994 triage; watch Jan-2 06:31 mddb-ops-compact run (db ~10.2G crossing 12G floor)
+  source: user request (status -> dig the mddb ops -> finish and close)
+  where_filed: mddb dig -> card:mddb-ops-db-regrowth-delete-churn-bloat-20261225 comms; shed gap -> OPS-3994; handoff -> focus-inbox
+    session-handoff-2027-01-01-fleet-ops-mddb-dig
+related_files:
+- docs/ssot/ssot.focus.current.yml
+
 
 related_files:
 - docs/ssot/ssot.focus.current.yml

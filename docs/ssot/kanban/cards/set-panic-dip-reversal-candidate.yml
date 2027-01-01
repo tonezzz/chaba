@@ -1,7 +1,7 @@
 id: set-panic-dip-reversal-candidate
 title: SET panic-dip reversal — first surviving positive signal (needs regime filter)
 column: backlog
-updated: 2027-01-01 20:38
+updated: 2027-01-01 21:00
 spec: '2027-01-01 event-drift study (2003-2026, 290 liquid syms, dedup>=30d, xs vs same-date universe median, baseline-calibrated):
   sharp down-day -> 5d excess vs ALL_BASE(+40bp). ret<-3% +55bp t4.3 | <-5% +223bp t5.4 | <-8% +557bp t7.7 | <-10%
   +858bp t7.1 — MONOTONE dose-response, year-consistent 16-21/24. HONESTY: medians positive (ret<-10% med +197bp
@@ -61,3 +61,17 @@ comms:
     tracks >=8% (p8) and >=5% (p5) tiers, entry=next open TR-adj, exit=+5d close, gross+net(30bp) columns. Backfilled
     full history: 6794 signals (NO dedup — every panic day counts; clusters = same-day market panics). HONEST HEADLINE:
     p8 net mean +165bp but MEDIAN -30bp (=cost, gross~0), pos'
+- at: 2027-01-01 20:43
+  from: devin
+  text: 'CLOSED LOOP NEEDED: shadow writes signals.jsonl but has NO consumer — if a real >=8% panic fires, nobody
+    gets alerted. Integration options: (a) daily_loop.py brief section reading ~/set-eval/panic-dip-shadow/status.json
+    (08:45 brief already exists — natural surface); (b) Telegram/board-api push on p8 signal days only. Recommend
+    (a) first — zero new alerting infra, brief already aggregates trading state. Also note regime gate currently
+    OFF (SET -3.1% vs 200sma, 40d) — tracker keeps marking for ev'
+- at: 2027-01-01 21:00
+  from: devin
+  text: 'Shadow tracker live since 2026-12-30: ~/set-eval/panic-dip-shadow/ (script ~/.local/share/chaba-ops/panic-dip-shadow.py,
+    timer panic-dip-shadow.timer daily 18:30 persistent). Backfilled 6,794 signals, 0 open. Honest raw-tape stats:
+    p8 n=1803 mean +165bp but MEDIAN -30bp, win 44% — mean carried by right tail; signals cluster per panic day
+    so per-day position cap is a required design decision before any live probe. Regime gate verified live: SET
+    1,487 vs 200sma 1,534 (-3.1%, 40d below) -> gate CLO'

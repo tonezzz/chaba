@@ -1,7 +1,7 @@
 id: vi-paper-daily-mark-mtm
 title: 'vi-paper: no daily mark-to-market — shadow books stale since 12-13'
 column: backlog
-updated: 2027-01-01 20:18
+updated: 2027-01-01 20:59
 spec: 'Found 2027-01-01 forensics: vi-paper.py has refresh (quarterly rebalance) + status (marks to market but PRINT-ONLY,
   does not persist). vi-paper-ledger.json nav_date stuck 2026-12-13 while file touched 12-30. vi-scoreboard.py is
   mark-only (reads ledger nav_post, never re-marks) -> vi-th:book shows ''2 obs'' and ALL shadow variants show +0.00
@@ -47,3 +47,10 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''set-usd-pressure-rotation-portfolio-validation'' (backlog/idle
     shares become, row, validation)'
+- at: 2027-01-01 20:59
+  from: devin
+  text: 'FIXED (PR #745, auto-merge armed): vi-paper.py gained a `mark` subcommand persisting {eff_date:{port_nav,bench_nav}}
+    to ledger.daily_marks idempotently — mark-only, no rebalance. vi-scoreboard _vi_book now reads daily_marks for
+    ret/bench/window/obs + daily Sharpe. New ssot.jobs.yml job vi-paper-mark (Mon-Fri 17:30) + rendered tony_dell
+    units. First live mark 2026-12-30: port 1,037,302 THB (+3.73% cum) vs bench +1.69% = +2.04pp excess; scoreboard
+    regen shows vi-th:book window 12-11->12-30 with re'
