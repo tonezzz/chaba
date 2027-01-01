@@ -1,7 +1,7 @@
 id: chaba-phone-status-signals
 title: 'Chaba App: enrich debug /status + instrument silent agents'
-column: review
-updated: 2027-01-01 19:16
+column: backlog
+updated: 2027-01-01 20:28
 brief: Debug /status emits only version/persona/ws_state/log_tail while the app knows far more. Merge DeviceOps.statusJson
   fields, expose per-agent Diagnostics chips, control/hb/screen-capture/dcim state; add Diagnostics.status emitters
   to agents that report nothing (dcim, location, wakeword, recorder, screencapture, debugserver).
@@ -28,32 +28,19 @@ spec: 'Two-part signal upgrade for the Chaba phone app debug plane.
   still green; assembleDebug builds.'
 action:
   type: dispatch
-  status: done
-  queued_at: 1798624134
+  status: queued
+  queued_at: 1798810111
   lane: devin
-  lane_source: kw
-  runner: con01
+  lane_source: fallback
   repo: chaba
-  attempts: 1
-  task_id: 20270101-002420-two-part-signal-upgrade-for-th
+  attempts: 0
   result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20270101-002420-two-part-signal-upgrade-for-th/transcript.json
     | devin-task-20270101-002420-two-part-signal-upgrade-for-th.service: Consumed 1min 14.493s CPU time, 694.8M
     memory peak, 0B memory swap peak.'
-  verified: true
   sweep:
     close_held: 2027-01-01 00:47
     spec_cov_carded: chaba-phone-status-signals-spec-gap
 comms:
-- at: 2026-12-30 16:51
-  from: chaba
-  text: 'idc02 defers: host overloaded (5m load/core 1.51 > 1.5)'
-- at: 2026-12-30 16:53
-  from: devin
-  text: 'Implemented on feat/debug-status-signals (pushed to origin). /status now merges DeviceOps vitals + agents{}
-    Diagnostics snapshot + control/heartbeat/dcim last result + mic_gated/earpiece/service_running/voice_active/screen_capture.
-    Silent agents instrumented: dcim, location, wake, rec, screencap, debugsrv, keepalive — all render as rows on
-    DiagnosticsScreen. DiagnosticsTest +1 (statusSnapshot). 67 JVM tests green (SpeakerApiLanesTest env failure
-    pre-existing). Next: on-device verify /status JSON'
 - at: 2026-12-30 17:01
   from: chaba
   text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -741,6 +728,12 @@ comms:
 - at: 2027-01-01 19:16
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2027-01-01 20:28
+  from: chaba
+  text: classified as devin (fallback conf 0.15)
+- at: 2027-01-01 20:28
+  from: tony
+  text: queued for processing
 note: Repo ~/CascadeProjects/chaba-phone. Follow-up to OPS-3760 debug server. Manual/session work — repo not in
   dispatch whitelist.
 ref: OPS-3775
@@ -774,4 +767,3 @@ requests:
   answer: Landed directly on chaba-phone origin/main (6be6864, 6ae16f1 + ba5a9ba); verified 140/140 tests + assembleDebug
     green. Not published (OPS-3754 release ownership).
 review_kind: verify
-awaiting_action: true
