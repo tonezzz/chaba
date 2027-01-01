@@ -523,6 +523,86 @@ class DryRunActuation(unittest.TestCase):
         self.assertIsNone(di._dryrun_limit("runner-auto-unknownhost"))
         self.assertIsNone(di._dryrun_limit("config-drift-v2"))
 
+    def test_stage2_apply_fires_only_on_changed_drift(self):
+        drift = card("runner-auto-idc03", column="review",
+                     action={"status": "idle"})
+        fetch = FakeFetch(self._routes(drift))
+        applies = []
+
+        def apply_runner():
+            import subprocess
+            applies.append(True)
+            return subprocess.CompletedProcess(
+                args=[], returncode=0,
+                stdout="idc03 : ok=7 changed=1 failed=0\n", stderr="")
+        with tempfile.TemporaryDirectory() as td:
+            rec = di.run_once("http://test", self._repo(td), fetch=fetch,
+                              state_dir=Path(td) / "state",
+                              dry_run=True, apply=True,
+                              dry_runner=self._runner(changed=2),
+                              apply_runner=apply_runner)
+        r = rec["actuation"]["results"][0]
+        self.assertEqual(rec["actuation"]["mode"], "dry-run+apply")
+        self.assertTrue(applies)
+        self.assertEqual(r["applied"]["rc"], 0)
+        self.assertEqual(r["applied"]["card_id"], "runner-auto-idc03")
+        self.assertEqual(r["applied"]["limit"], "idc03")
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        self.assertIn("applied", plan["runner-auto-idc03"])
+
+    def test_stage2_apply_skipped_when_check_clean(self):
+        drift = card("runner-auto-idc03", column="review",
+                     action={"status": "idle"})
+        fetch = FakeFetch(self._routes(drift))
+        with tempfile.TemporaryDirectory() as td:
+            rec = di.run_once("http://test", self._repo(td), fetch=fetch,
+                              state_dir=Path(td) / "state",
+                              dry_run=True, apply=True,
+                              dry_runner=self._runner(changed=0),
+                              apply_runner=lambda: self.fail(
+                                  "apply must not run on clean check"))
+        r = rec["actuation"]["results"][0]
+        self.assertNotIn("applied", r)
+
+    def test_stage2_apply_never_fires_for_non_runner_auto(self):
+        drift = card("ansible-log-shipper-x", column="review",
+                     action={"status": "idle"})
+        fetch = FakeFetch(self._routes(drift))
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo(td)
+            (repo / "ansible/playbooks/log-shipper.yml").write_text("x")
+            rec = di.run_once("http://test", repo, fetch=fetch,
+                              state_dir=Path(td) / "state",
+                              dry_run=True, apply=True,
+                              dry_runner=self._runner(changed=5),
+                              apply_runner=lambda: self.fail(
+                                  "apply must not fire for non-runner-auto"))
+        r = rec["actuation"]["results"][0]
+        self.assertNotIn("applied", r)
+
+    def test_stage2_apply_env_flag(self):
+        drift = card("runner-auto-idc03", column="review",
+                     action={"status": "idle"})
+        fetch = FakeFetch(self._routes(drift))
+        applies = []
+
+        def apply_runner():
+            import subprocess
+            applies.append(True)
+            return subprocess.CompletedProcess(
+                args=[], returncode=0, stdout="ok=1 changed=1\n", stderr="")
+        with tempfile.TemporaryDirectory() as td:
+            with unittest.mock.patch.dict(
+                    "os.environ",
+                    {di.DRYRUN_ENV: "1", di.APPLY_RUNNER_TOOLS_ENV: "1"}):
+                rec = di.run_once("http://test", self._repo(td),
+                                  fetch=fetch,
+                                  state_dir=Path(td) / "state",
+                                  dry_runner=self._runner(changed=1),
+                                  apply_runner=apply_runner)
+        self.assertTrue(applies)
+        self.assertEqual(rec["actuation"]["mode"], "dry-run+apply")
+
     def test_env_flag_enables_dry_run(self):
         drift = card("runner-auto-idc02", column="review",
                      action={"status": "idle"})
