@@ -1,0 +1,93 @@
+id: iteration-sublime-scheduler
+title: Iteration sub-line scheduler — per-tick vs between-iteration phases with cadence gating
+column: backlog
+updated: 2027-01-01 13:04
+priority: medium
+tags:
+- iteration
+- dispatch
+- production-lines
+- scheduler
+spec: 'GOAL: give ssot.production-lines.yml sub_lines a first-class scheduling mechanic so DECIDE chooses which
+  sub-line runs each iteration, including work that runs BETWEEN iterations on its own cadence.
+
+
+  CURRENT STATE: dispatch_iteration.py is item-reactive only — catalog()->decide() scores cards/findings per tick;
+  sub_lines in production-lines.yml are descriptive strings, never consulted by DECIDE. No concept of cadence or
+  between-tick execution.
+
+
+  DESIGN (agreed 2026-01-01 with Tony):
+
+  1. Schema: sub_lines entries become objects {id, phase, cadence, cost, emits} — bare strings remain valid = phase:per-tick
+  (backward compat).
+
+  2. phase:per-tick — today''s behavior explicit: items flow catalog->decide each tick.
+
+  3. phase:between-iteration — sub-line has own producer (systemd timer/job, e.g. dispatch-wt-clean pattern); iteration
+  COLLECT reads its emit_run ledger + inbox signals; DECIDE tracks last_run per sub-line in the iterations ledger
+  and emits would-run-subline:<id> only when now-last_run >= cadence. Eligibility decided inside loop, execution
+  on own schedule between ticks. Findings re-enter catalog as normal items next tick.
+
+  4. decide() addition: cadence gate + new verdict would-run-subline + last_run persistence (reuse carried-streak
+  hysteresis pattern). ~50 lines.
+
+  5. iteration_retro.py reports per-sub-line run stats.
+
+
+  FIRST CONSUMER: OPS-3935 session-close-hygiene-audit-job implements as intake-services/hygiene sub-line, phase:between-iteration,
+  cadence:daily, cost:zero — proves mechanic on a real consumer.
+
+
+  DONE WHEN: sub-line objects schema validated, would-run-subline verdicts appear in shadow plans for due between-iteration
+  sub-lines, OPS-3935''s timer declared in ssot.jobs.yml and its signals flow through COLLECT->DECIDE, retro reports
+  per-sub-line stats.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798783490
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2027-01-01 13:04
+  from: chaba
+  text: classified as devin (fallback conf 0.18)
+- at: 2027-01-01 13:04
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 13:04
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 13:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-cand1-breadth-tilt-card'' (backlog/idle shares cost, decide,
+    remain, signal, sub)'
+- at: 2027-01-01 13:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/queued shares inside,
+    schedule, scheduling, stat)'
+- at: 2027-01-01 13:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-access-probe-emit-inbox'' (review/idle shares collect, emit,
+    enter, inbox, iteration, signal)'
+- at: 2027-01-01 13:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares cost, design,
+    iteration, reuse, verdict)'
+- at: 2027-01-01 13:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-catalog'' (backlog/idle shares agreed, design, emit, pattern)'
+- at: 2027-01-01 13:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-pipeline-ansible-detect-fix-sub-li-2d1fd4'' (doing/idle shares
+    iteration, line, sub)'
+- at: 2027-01-01 13:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-shadow-race-verdict'' (lab/idle shares eligibility, shadow,
+    verdict)'
+- at: 2027-01-01 13:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''iteration-apply-escalation-backoff-would-bfe3d0'' (backlog/queued
+    shares iteration, persistence)'
+ref: OPS-3936
