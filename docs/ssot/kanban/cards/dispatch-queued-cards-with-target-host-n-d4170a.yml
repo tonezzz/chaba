@@ -1,6 +1,6 @@
 id: dispatch-queued-cards-with-target-host-n-d4170a
 title: 'dispatch: queued cards with target_host=None are invisible to host-scoped runners'
-column: doing
+column: review
 updated: 2027-01-02 04:43
 priority: high
 tags:
@@ -19,7 +19,7 @@ spec: 'Found 2027-01-01 during OPS-3866 stall investigation: queued dispatch car
 ansible: 'na: uncategorized — triage on first touch'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798783330
   touched_paths:
   - host:con01
@@ -29,6 +29,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25700102-043616-found-2027-01-01-during-ops-38
+  result: 'exit=0 rs.image.version=1.11.0, org.opencontainers.image.licenses=MIT) | devin-task-25700102-043616-found-2027-01-01-during-ops-38.service:
+    Consumed 1min 12.864s CPU time over 7min 2.677s wall clock time, 1.7G memory peak, 508.8M memory swap peak.'
 comms:
 - at: 2027-01-01 13:02
   from: chaba
@@ -501,11 +503,27 @@ comms:
     cited cards all ran). Real stalls: agy-lane caps/brake, devin daily_cap, single-host claude+hold, runner drift.
     a/b/c all flawed; decision request raised (suggested: close as refuted). Trail: docs/ssot/jobs/board/2027-01-02-unhosted-dispatch-cards-verification.yml;
     follow-up KNB-4016 filed unarmed; outcome doc in worktree.'
+- at: 2027-01-02 04:43
+  from: tony-dell
+  text: 'finished (ok): exit=0 rs.image.version=1.11.0, org.opencontainers.image.licenses=MIT) | devin-task-25700102-043616-found-2027-01-01-dur'
+- at: 2027-01-02 04:43
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2027-01-02 04:43
+  from: chaba
+  text: "checkpoint failed: commit: \U0001F50D Validating SSOT files...\n\U0001F4CB Found SSOT files to validate:\ndocs/ssot/jobs/board/2027-01-02-unhosted-dispatch-cards-verification.yml\n\U0001F527
+    Checking YAML syntax...\n\e["
+- at: 2027-01-02 04:43
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2027-01-02 04:43
+  from: chaba
+  text: 'worktree kept: dirty — 2 uncommitted file(s)'
 ref: OPS-3934
 spec_verified: '2027-01-01'
 claim:
   since: 2027-01-02 04:35
-  session: 25700102-043616-found-2027-01-01-during-ops-38
 requests:
 - id: verification-refutes-the-premise-absent-d25c1f
   ask: 'Verification refutes the premise: absent target_host means fleet-any in every claim gate (runner-agent._claimable,
@@ -523,3 +541,4 @@ requests:
   - Implement (a) anyway — stamp target_host at queue from lane->host pool
   - Implement (c) anyway — require target_host and fix all producers
   suggested: Close as refuted — fleet-any is correct; follow-ups already carded
+review_kind: verify
