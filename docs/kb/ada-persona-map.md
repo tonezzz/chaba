@@ -74,7 +74,7 @@ Relays (not personas, but route them): `ada-line-relay` (LINE groups),
 | **Chaba App** (Android `dev.chaba.phone`) | home PersonaRow → ADA :8002 (Tony) · HOUSE :8008 (Chaba household) · KAELWTA :8007 (KK) · KRAUT :8003 (Michael, mn-ha) · GUEST :8011 · Triage/ADA_LAB :8006 — all `homeRow` since vc10x (2026-12-28) |
 | **LINE** (`LINE_NAME_BACKENDS`, idc03 line-bot.env) | `@ada`→:8002 **Ada** · `@chaba`→:8008 **Chaba** · `@kaewta`→:8007 · `kaewta-cms`/`kaewta-dev`/`chaba-dev`/`ada-dev`→omen:8009/:8005 · default persona `kaewta` · `LINE_NAME_TH`: kaewta:แก้วตา, chaba:ชบา, ada:เอด้า (ada added 2026-12-29) |
 | **LINE groups** | tony-ha group pinned `chaba` (:8008); kk-ha multihome mention-routed (unaddressed→kaewta) |
-| **Telegram** | per-lane tg-relay units (main→:8002, kk, mn) — **no relay for :8008 yet** (decision pending on ada-persona-split-leftovers; runbook docs/ssot/jobs/ada/2026-12-29-chaba-tg-relay.yml) |
+| **Telegram** | per-lane tg-relay units (main→:8002 @TONY_HA_ChabaBot since 2027-01-01, kk, mn) — **no relay for :8008 yet** (decision pending on ada-persona-split-leftovers; runbook docs/ssot/jobs/ada/2026-12-29-chaba-tg-relay.yml) |
 | **Ada Hub / PWA public** | hub fronts Ada :8002, Kraut :8003, Kaewta :8007 + Navidrome/Immich tabs |
 
 ## 4. Client apps — where the persona tiles live
