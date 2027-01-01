@@ -1,7 +1,7 @@
 id: kanban-iteration-control
 title: Kanban iteration control — resource/urgency dispatch loop + consolidated ansible audit cycle
 column: doing
-updated: 2026-12-31 20:19
+updated: 2027-01-01 08:59
 priority: high
 tags:
 - dispatch
@@ -184,4 +184,11 @@ comms:
     now run ansible --check --diff via ansible-run.sh, results land as would_apply in iterations.jsonl. runner-auto-<host>
     findings are --limit scoped (~25s vs >10min fleet). New hourly job dispatch-iteration-dryrun on tony_dell (ansible
     controller). Live-verified: found real runner-agent drift on idc03 read-only. This is the Stage-2 evidence base.'
+- at: 2027-01-01 08:59
+  from: devin
+  text: 'STAGE-2 ARMED (PR #668 merged + deployed 2027-01-01 ~09:05): dispatch-iteration-dryrun on tony_dell now
+    runs hourly with DISPATCH_ITERATION_APPLY_RUNNER_TOOLS=1. First real-mutation path in the loop: runner-auto-<host>
+    drift findings whose --check shows changed>0 get ONE deploy-runner-tools apply --limit <host> -e card_id=<card>.
+    Check is the gate — next tick must show changed=0. Only that playbook+class can mutate; all else stays dry-run.
+    Manual verification run in progress.'
 spec_verified: '2026-12-31'
