@@ -1,7 +1,7 @@
 id: gemini-key-material-exposed-tmp-opencode-20261229
 title: Rotate Gemini/LiteLLM key material exposed in /tmp/opencode artifacts
 column: backlog
-updated: 2026-12-30 20:35
+updated: 2027-01-01 09:54
 brief: 2026-12-29 diagnosis of the Gemini key pool printed plaintext key material from idc02:/tmp/opencode helper
   scripts/JSONs and ~/.config/secrets/gemini_key_processing_log.txt. Files were redacted, but session/tool transcripts
   may retain values. Treat exposed Gemini upstream keys and any LiteLLM virtual keys shown as compromised.
@@ -96,5 +96,14 @@ comms:
     no key material) and moved to durable path idc02:~/.config/gemini/keys-structure.json (v3.5.0). Rotation decision
     still open. Same session also completed fleet key hygiene: mddb09/mddb10 AI Studio projects created (10-project
     cap reached), GEMINI_FREE_KEYS_06/...1Cng found dead'
+- at: 2027-01-01 09:54
+  from: devin
+  text: '[antigravity] Read-only readiness check (2027-01-01, zero key values printed):
+
+    - `/tmp/opencode` + `/tmp/opencode-lane-cwd` plaintext scan on `idc02`: CLEAN (0 matches for AIza/AQ./sk- patterns).
+
+    - `verify-llm-keys.yml --check --limit idc02`: 17/17 LiteLLM virtual keys 200 (ok), 2/2 OpenRouter keys 200
+    (ok), 19/19 Google Gemini keys (`ada-lab`, `gemini-keys.env` x5, `mddb-gemini.env` paid + `_01.._10`, `mddb09/10.txt`)
+    `models=200(ok) gen=200(ok)`. (4 stale `llm_expect` assertions in `ssot.secre'
 spec_verified: '2026-12-29'
 ansible: 'na: manual AI Studio credential rotation + secret-file update; verify-llm-keys.yml is the read-only check'
