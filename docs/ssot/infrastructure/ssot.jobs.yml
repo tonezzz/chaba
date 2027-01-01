@@ -4979,6 +4979,32 @@ jobs:
     buildup between the 07:17 converge-check and watchdog 30min cooldown
     windows. Declare + render + install with render-jobs.py --host
     tony_dell --ids devin-desktop-triage --install.'
+- id: iteration-vitals
+  name: Ansible iteration loop vitals (census + triage + dispatch-iteration lane health -> snapshot + inbox on degrade)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* *:53:00'
+  persistent: true
+  timeout: 10m
+  cwd: '%h/CascadeProjects/chaba'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/iteration-vitals.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/iteration-vitals.py --emit-inbox
+  env:
+    BOARD_API: https://idc03.taila0626a.ts.net:10000
+  note: 'Capstone observability for the ansible iteration complex
+    (census lane OPS-3886, triage DEV-3912, dispatch-iteration
+    OPS-3866/3876): reads the co-located lane state files on tony-dell
+    (converge-check.json census section + live converge_census tier
+    mix, devin-triage state.json, dispatch-iteration latest.json) and
+    writes ~/.local/state/iteration-vitals/latest.json with per-lane
+    ok/degraded/down verdicts. --emit-inbox files a focus-inbox entry
+    per degraded/down lane, signature-deduped (re-emit on change or
+    >24h). Stale thresholds: census 36h (daily), triage 8h (4x daily),
+    dispatch-iter 3h (hourly). tony_dell-only by design — it is the
+    only host where all three state files co-exist; other hosts would
+    report honest "no state file" downs. Born 2026-01-01 from the
+    iteration assessment: 7 lanes, zero lane-level observability.'
 - id: config-drift-audit
   name: Ansible host-config drift audit (report-mode playbook sweep -> board card)
   host: tony_dell
