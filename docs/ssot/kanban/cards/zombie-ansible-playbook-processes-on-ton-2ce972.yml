@@ -1,7 +1,7 @@
 id: zombie-ansible-playbook-processes-on-ton-2ce972
 title: Zombie ansible-playbook processes on tony-dell (9h/23h elapsed) — likely source of runner-auto drift
 column: doing
-updated: 2027-01-01 21:43
+updated: 2027-01-01 21:51
 priority: high
 tags:
 - ansible
@@ -368,6 +368,12 @@ comms:
     ansible verify-host-software: 6 host(s) alerting. ; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes
     fp=con01:chaba=be; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=con01:chaba=be; [ansible-repo-sync-recover]
     repo-sync-recover REPORT: classes'
+- at: 2027-01-01 21:51
+  from: devin
+  text: 'status --check : 12-31 zombies died in the 20:21 reboot. Found 4 NEW orphans (systemd-governance check
+    runs spawned ~14:21 under devin-desktop scope, PPID=1, blocked on pipe write 7h+, hold no locks/net/children).
+    Root cause confirmed: subprocess.run timeout kills only the direct child, forked workers orphan and deadlock
+    on result pipes. SIGTERM cleaned all 4. Now fixing every subprocess-timeout playbook call site to group-kill.'
 ref: OPS-3913
 spec_verified: '2026-12-31'
 claim:
