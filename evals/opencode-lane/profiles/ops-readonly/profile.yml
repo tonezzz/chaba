@@ -17,7 +17,7 @@ target_host:
   allowed: []
 model:
   tier: cheap
-  default: litellm/gemini-3.5-flash-lite
+  default: litellm/agent-local
   allowed:
   - litellm/agent-local
   - litellm/gemini-3.5-flash-lite
@@ -141,8 +141,9 @@ verifier:
   type: held_out_py
   ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
 escalation:
-  on_fail: manual
+  on_fail: retry_stronger
   allowed_on_fail:
+  - retry_stronger
   - manual
   - devin
   - retry_then_manual
