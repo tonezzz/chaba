@@ -688,6 +688,32 @@ def collect(fetch, api: str, repo: Path) -> tuple[dict, dict]:
         health["converge_census"] = {"ok": False,
                                      "error": str(e)[:200]}
 
+    # Opencode lane stage evidence — stage.json is per-host state, so
+    # only the tick host's own stage is visible (remote pool hosts are
+    # unreachable from a GET-only tick). Absent file = host doesn't run
+    # the lane -> skipped-ok, never a degradation.
+    oc_base = Path(os.environ.get("OPENCODE_LANE_STATE") or
+                   (Path(os.environ.get("XDG_STATE_HOME") or
+                         Path.home() / ".local" / "state")
+                    / "opencode-lane"))
+    sf = oc_base / "stage.json"
+    try:
+        d = json.loads(sf.read_text())
+        p["opencode_stage"] = {
+            "stage": d.get("current_stage"),
+            "jobs_completed": d.get("jobs_completed") or {},
+            "review_due": d.get("review_due"),
+            "path": str(sf)}
+        health["opencode_stage"] = {"ok": True}
+    except FileNotFoundError:
+        p["opencode_stage"] = None
+        health["opencode_stage"] = {"ok": True,
+                                    "skipped": "no stage.json"}
+    except Exception as e:
+        p["opencode_stage"] = None
+        health["opencode_stage"] = {"ok": False,
+                                    "error": str(e)[:200]}
+
     # Focus-inbox — newest entries only; full dir scan is the sweeps' job.
     inbox = repo / "docs" / "ssot" / "focus-inbox"
     try:
@@ -862,6 +888,22 @@ def catalog(payloads: dict, now: datetime) -> list[dict]:
                     tier=st.get("tier") or "",
                     fail_streak=st.get("fail_streak"),
                     last_error=(st.get("last_error") or "")[:160])
+
+    # Opencode lane stage (local tick host only — see collect note).
+    # One informational item per tick so graduation progress lands in
+    # iterations.jsonl and the retro can chart jobs_completed vs the
+    # stage gates without ssh fanout.
+    oc = payloads.get("opencode_stage")
+    if oc:
+        try:
+            host = os.uname().nodename.split(".")[0]
+        except Exception:
+            host = ""
+        add("lane-stage", None, id=f"lane-stage:{host}",
+            title=f"opencode lane {oc.get('stage') or '?'} on {host}",
+            stage=oc.get("stage") or "",
+            jobs_completed=oc.get("jobs_completed") or {},
+            review_due=oc.get("review_due") or "")
 
     return items
 
@@ -1313,6 +1355,10 @@ def decide(items: list[dict], payloads: dict,
                 "machine alert — needs spec/triage before dispatch"
         elif kind == "job-failure":
             verdict, reason = "would-card", "job failure — intake producer candidate"
+        elif kind == "lane-stage":
+            verdict, reason = "observe", \
+                (f"opencode {it.get('stage') or '?'} — "
+                 f"jobs {it.get('jobs_completed') or {}}")
 
         pv = prior.get(it.get("id")) or {}
         carried = pv.get("streak", 0) \

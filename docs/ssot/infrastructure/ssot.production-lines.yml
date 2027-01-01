@@ -48,6 +48,20 @@ lines:
       - codemod              # $0 pattern-lib transforms
       - jev-routing          # decision plane (classify/gates) — never emits work
       - free-opencode        # S3 staged pool, ~$0 flash-lite/Zen-free
+      - id: opencode-feedstock
+        label: capped-lane feedstock producer — files envelope-staged
+          read-only cards when metered lanes are capped (OPS-3940)
+        phase: between-iteration
+        cadence: 30m
+        cost: free
+        emits: >-
+          up to --target-queued envelope-staged report/read_only cards
+          via board-api /card + /action queue, only while
+          devin/claude/antigravity show cap/brake markers in
+          iterations.jsonl + /queue; 7d cooldown per template id.
+          Producer: scripts/devnest/opencode-feedstock.py --apply on
+          tony_dell (ssot.jobs.yml opencode-feedstock); DECIDE emits
+          would-run-subline for visibility — the timer does the work.
       - paid_frontier        # metered frontier models via devin/opencode executor
       - devin                # default heavy lane — multi-step, remote, ambiguous
       - claude               # claude-dispatch, billing-held until credits

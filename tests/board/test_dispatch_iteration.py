@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 import sys
 import tempfile
 import time
@@ -26,6 +27,19 @@ _spec = importlib.util.spec_from_file_location(
     REPO / "scripts" / "board" / "dispatch_iteration.py")
 di = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(di)
+
+# Isolate run_once/collect fixtures from host-local state: the real
+# converge-check.json census drift and opencode stage.json on the dev
+# host would otherwise leak census-drift/lane-stage items into every
+# fixture's plan and actuation results. Empty census -> ok, zero
+# actionable pairs; missing stage dir -> skipped-ok. Tests that need
+# real values patch these env vars themselves.
+_FIXTURE_TMP = tempfile.TemporaryDirectory()
+_FIXTURE_CC = Path(_FIXTURE_TMP.name) / "converge-check.json"
+_FIXTURE_CC.write_text(json.dumps({"census": {}}))
+os.environ["CONVERGE_STATE"] = str(_FIXTURE_CC)
+os.environ["OPENCODE_LANE_STATE"] = str(
+    Path(_FIXTURE_TMP.name) / "no-opencode-lane")
 
 NOW = datetime(2026, 12, 31, 12, 0, tzinfo=di._BANGKOK)
 
@@ -1389,6 +1403,57 @@ class CensusFeed(unittest.TestCase):
         self.assertEqual(
             plan["playbooks/tmp-janitor.yml@tony-dell"]["would_apply"]
             ["changed"], 2)
+
+
+class LaneStage(unittest.TestCase):
+    """opencode_stage source -> lane-stage item (graduation visibility)."""
+
+    def test_catalog_emits_lane_stage_item(self):
+        p = payloads(opencode_stage={
+            "stage": "S3",
+            "jobs_completed": {"S3": 9, "S5": 3},
+            "review_due": "2027-01-07",
+            "path": "/x/stage.json"})
+        items = di.catalog(p, NOW)
+        ls = [i for i in items if i["kind"] == "lane-stage"]
+        self.assertEqual(len(ls), 1)
+        self.assertEqual(ls[0]["stage"], "S3")
+        self.assertEqual(ls[0]["jobs_completed"], {"S3": 9, "S5": 3})
+        self.assertTrue(ls[0]["id"].startswith("lane-stage:"))
+
+    def test_catalog_skips_missing_stage(self):
+        items = di.catalog(payloads(opencode_stage=None), NOW)
+        self.assertFalse(any(i["kind"] == "lane-stage" for i in items))
+
+    def test_decide_lane_stage_observes(self):
+        items = [{"kind": "lane-stage", "id": "lane-stage:h",
+                  "ref": "", "title": "", "column": "",
+                  "stage": "S5", "jobs_completed": {"S5": 3},
+                  "review_due": ""}]
+        plan = {p["id"]: p for p in
+                di.decide(items, payloads(), {}, [])["plan"]}
+        self.assertEqual(plan["lane-stage:h"]["verdict"], "observe")
+
+    def test_collect_stage_missing_file_is_skipped_ok(self):
+        # No stage.json under a scratch XDG_STATE_HOME -> skipped-ok,
+        # never a degradation (hosts without the lane are normal).
+        import os
+        import unittest.mock
+        fetch = FakeFetch({"/queue": {"ok": True},
+                           "/cards": {"cards": []}})
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td)
+            (repo / "docs/ssot/focus-inbox").mkdir(parents=True)
+            with unittest.mock.patch.dict(
+                    os.environ,
+                    {"XDG_STATE_HOME": str(Path(td) / "xdg"),
+                     # empty string is falsy -> falls through to the
+                     # XDG_STATE_HOME/opencode-lane path under test
+                     "OPENCODE_LANE_STATE": ""}):
+                p, health = di.collect(fetch, "http://x", repo)
+        self.assertTrue(health["opencode_stage"]["ok"])
+        self.assertIn("skipped", health["opencode_stage"])
+        self.assertIsNone(p["opencode_stage"])
 
 
 if __name__ == "__main__":
