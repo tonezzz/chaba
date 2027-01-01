@@ -1,0 +1,112 @@
+id: conformance-deploy-agy-cli-scope-gate
+title: 'conformance: scope deploy-agy-cli.yml to AGY_LANES hosts + add apply gate'
+column: backlog
+updated: 2027-01-01 23:35
+priority: medium
+tags:
+- conformance
+- ansible
+spec: 'Conformance verdict docs/reports/conformance/verdicts/ansible-playbooks-deploy-agy-cli-yml.json (drift, unit
+  ansible/playbooks/deploy-agy-cli.yml).
+
+
+  Findings:
+
+  1. Scope drift: `hosts: all:!disabled:!macos:!phones` resolves to 7 hosts (tony-dell, tony-omen, con01, idc02,
+  idc03, tony-macbook, mn01) but only 5 carry agy-lane.conf AGY_LANES=1 (tony-dell, tony-omen, con01, tony-macbook,
+  mn01). idc03 has no agy lane yet receives the binary; idc02 fails the pclmulqdq assert every run. There is no
+  agy_hosts inventory group — lane membership lives only in per-host runner-agent drop-ins.
+
+  2. Ungated: no *_apply/*_approved var, no card_id/card_ref assert.
+
+
+  Do:
+
+  1. Add an `agy_hosts` group to ansible/inventory/hosts.yml with exactly the five AGY_LANES=1 hosts and retarget
+  the playbook to it (keeps idc02/idc03 out structurally; the pclmulqdq assert remains as a safety net for future
+  members).
+
+  2. Add gated apply (deploy_agy_cli_apply=false + card_id/card_ref assert when apply and not check_mode) per var_contract.gated_apply
+  — or document why the ungated copy is exempt and register it in playbook_registry like deploy-mcp-scripts.yml.
+
+  3. Update host_vars comments that reference the playbook if scope changes.
+
+  4. Verify: ansible-playbook --syntax-check --check rc=0; --check --limit resolves only the 5 hosts.
+
+
+  Related: card lane-diversify-enable-agy-lanes owns AGY_LANES rollout; this card is only the playbook scope/gate
+  conformance.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798821358
+  touched_paths:
+  - ansible/inventory/hosts.yml
+  - ansible/playbooks/deploy-agy-cli.yml
+  - docs/reports/conformance/verdicts/ansible-playbooks-deploy-agy-cli-yml.json
+  - host:con01
+  - host:idc02
+  - host:idc03
+  - host:mn01
+  - host:tony-dell
+  - host:tony-macbook
+  - host:tony-omen
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2027-01-01 23:36
+  from: chaba
+  text: classified as devin (fallback conf 0.32)
+- at: 2027-01-01 23:36
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 23:36
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'spec-refs: 7 refs — 7 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); aihub-bridge-auth-token-activation
+    (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa-spec-gap (host:tony-dell) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares maco, member,
+    remain)'
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-chrome-memory-saver-ungated-apply'' (backlog/queued
+    shares apply, conformance, ungated, var)'
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-audit-ansible-mcp-verify-log-shipper-20261206'' (backlog/idle
+    shares conformance, maco, mcp)'
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document, mcp, scope)'
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares false, group, maco)'
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-lib-bench-ungated-staging'' (backlog/idle shares conformance,
+    ungated)'
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    net, safety)'
+ref: DEV-4001
