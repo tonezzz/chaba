@@ -1,0 +1,67 @@
+id: iteration-ledger-rotation-compact-iterat-cef0b2
+title: 'iteration ledger rotation: compact iterations.jsonl + monthly archive'
+column: backlog
+updated: 2027-01-01 16:00
+priority: low
+tags:
+- iteration
+- ops-3866
+spec: 'iterations.jsonl grows linearly and _proposal_outcomes scans the full file every tick; at 5-min shadow +
+  30-min dryrun cadence growth is ~3x. Add bounded rotation: keep last N days (e.g. 14d) hot in iterations.jsonl,
+  archive older to iterations-YYYY-MM.jsonl.gz (or .jsonl) under the same state dir; _proposal_outcomes/_ledger_tail
+  should read hot file + recent archives only. Must preserve the dedupe/streak semantics (prior verdicts still resolve
+  across the archive boundary — at minimum read the last archive month too). Done: a tick with >N-day-old records
+  produces a compacted hot file, archive exists, and streak/prior-verdict resolution still works (regression test
+  with aged fixtures). Files: scripts/board/dispatch_iteration.py (+ tests/board/test_dispatch_iteration.py). Context:
+  OPS-3866 iteration control; cadence raised to 5min/30min in PR #718.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - scripts/board/dispatch_iteration.py
+  - tests/board/test_dispatch_iteration.py
+  status: idle
+  queued_at: 1798794050
+  lane: manual
+  lane_source: kw
+awaiting_action: true
+comms:
+- at: 2027-01-01 16:00
+  from: chaba
+  text: classified as manual (kw:rotation conf 1.00)
+- at: 2027-01-01 16:00
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 16:00
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): iteration-sub-line-wire-audit-findings-i-b7ee8a (scripts/board/dispatch_iteration.py,
+    tests/board/test_dispatch_iteration.py) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 16:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''iteration-dry-run-starvation-dryrun-max-751ad3'' (backlog/queued
+    shares dryrun, iteration, tail)'
+- at: 2027-01-01 16:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''iteration-sublime-scheduler'' (backlog/queued shares cadence, iteration,
+    tick)'
+- at: 2027-01-01 16:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares iteration, produce,
+    verdict)'
+- at: 2027-01-01 16:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-persona-refocus-household-only-chaba'' (review/idle shares
+    14d, context)'
+- at: 2027-01-01 16:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares exist, prior)'
+- at: 2027-01-01 16:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/queued shares jsonl, verdict)'
+- at: 2027-01-01 16:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-key-rotation-jan21-ada-ha-tony'' (backlog/idle shares 14d, rotation)'
+- at: 2027-01-01 16:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares dir, shadow)'
+ref: OPS-3970
