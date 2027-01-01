@@ -1,6 +1,6 @@
 id: mn01-no-swap-vs-current-workload
 title: 'mn01: no-swap-by-design vs current 7.1G workload — earlyoom killing user services'
-column: backlog
+column: review
 updated: 2027-01-01 10:14
 brief: 'mn01 runs 7.1G RAM / 0 swap by declared design (health_expect_zram: false), but the workload has outgrown
   it: Home Assistant 551M + Wine Windows VM (VMS.exe) ~700M @38% CPU + bitnet-llama 380M + localsearch ~300M + netdata
@@ -98,5 +98,9 @@ comms:
     service now active+enabled, swapon shows /dev/zram0 8G zstd prio 100. earlyoom AND-gate (-m 10 AND -s 10) now
     has 8G SwapFree headroom — SIGTERM pressure relieved. health_expect_zram flipped true in PR #680 (loop merging).
     Note: VMS.exe (Wine, ~700M, 38% CPU constant) remains the la'
+- at: 2027-01-01 10:14
+  from: tony
+  text: moved backlog -> review
 ref: OPS-3924
 spec_verified: '2027-01-01'
+review_kind: verify
