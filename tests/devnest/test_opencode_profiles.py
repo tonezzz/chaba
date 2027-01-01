@@ -1390,6 +1390,46 @@ class BranchCodeAudit(unittest.TestCase):
                 a = mod.audit_events(self._log(td, ev), env, prof)
             self.assertEqual(1, a["write_violations"], bad)
 
+    def test_absolute_worktree_writes_resolve_against_root(self):
+        # OPS-3960 first unattended run (2027-01-01): the closeout audit
+        # runs runner-side, where this module's REPO is the exec checkout
+        # — NOT the dispatch worktree the agent wrote in. Absolute
+        # in-worktree write paths false-flagged as violations (3/3, every
+        # legitimate write) until audit_events grew the root parameter;
+        # the OPS-3865 pilot had passed only because its agent happened
+        # to write relative paths.
+        env, prof = self._bc()
+        with tempfile.TemporaryDirectory() as wt_raw:
+            wt = Path(wt_raw)
+            ev = [{"part": {"type": "tool", "tool": "write",
+                            "state": {"status": "completed",
+                                      "input": {"filePath": str(
+                                          wt / "scripts/board/x.py")}}}}]
+            with tempfile.TemporaryDirectory() as td:
+                log = self._log(td, ev)
+                a = mod.audit_events(log, env, prof, root=wt)
+                self.assertEqual(0, a["write_violations"])
+                # pre-fix closeout behavior: without root the same
+                # absolute path can never resolve repo-relative
+                a2 = mod.audit_events(log, env, prof)
+                self.assertEqual(1, a2["write_violations"])
+            # the artifact write inside the worktree is exempt the same way
+            ev[0]["part"]["state"]["input"]["filePath"] = str(
+                wt / "evals/opencode-lane/out/bc.json")
+            with tempfile.TemporaryDirectory() as td:
+                a = mod.audit_events(self._log(td, ev), env, prof, root=wt)
+            self.assertEqual(0, a["write_violations"])
+            # explicit-root resolution has no REPO fallback: a write into
+            # the LIVE exec checkout (or anywhere outside the worktree)
+            # must not launder itself repo-relative
+            for evil in (str(mod.REPO / "scripts/board/x.py"),
+                         "/tmp/scripts/board/x.py"):
+                ev[0]["part"]["state"]["input"]["filePath"] = evil
+                with tempfile.TemporaryDirectory() as td:
+                    a = mod.audit_events(self._log(td, ev), env, prof,
+                                         root=wt)
+                self.assertEqual(1, a["write_violations"], evil)
+
     def test_patch_paths_inside_allowed_not_a_violation(self):
         env, prof = self._bc()
         patch = "*** Begin Patch\n*** Update File: scripts/board/x.py\n" \

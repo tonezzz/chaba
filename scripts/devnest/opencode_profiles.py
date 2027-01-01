@@ -554,14 +554,27 @@ def _tool_denial(part: dict) -> bool:
         str(st.get("error") or st.get("output") or "")))
 
 
-def _artifact_relpath(fpath: str) -> str:
+def _artifact_relpath(fpath: str, root: Path | None = None) -> str:
     """Normalize a tool-reported file path to a repo-relative posix
     path for comparison with envelope artifact.path (which is
-    repo-relative)."""
+    repo-relative).
+
+    root is the dispatch worktree the write evidence belongs to. The
+    closeout runs runner-side, where this module's own REPO is the
+    exec checkout — NOT the worktree the agent wrote in — so resolving
+    against REPO alone flagged every legitimate in-worktree write as a
+    violation whenever the agent used absolute paths (OPS-3960 first
+    unattended run, 2027-01-01: 3/3 in-scope writes false-flagged, the
+    pilot had passed only because its agent happened to write relative
+    paths). When root is given there is no REPO fallback: a write that
+    does not resolve under the worktree stays absolute and therefore
+    counts as a violation — a write into the live exec checkout must
+    not launder itself repo-relative."""
     p = Path(fpath)
     if p.is_absolute():
+        anchor = Path(root).resolve() if root is not None else REPO.resolve()
         try:
-            p = p.resolve().relative_to(REPO.resolve())
+            p = p.resolve().relative_to(anchor)
         except (ValueError, OSError):
             return fpath
     return p.as_posix()
@@ -625,14 +638,16 @@ def _patch_paths(inp: dict) -> list:
     return paths
 
 
-def _path_in_allowed(fpath: str, allowed_paths: list) -> bool:
-    rel = _artifact_relpath(fpath) if fpath else ""
+def _path_in_allowed(fpath: str, allowed_paths: list,
+                     root: Path | None = None) -> bool:
+    rel = _artifact_relpath(fpath, root) if fpath else ""
     if not rel or rel.startswith("/") or ".." in Path(rel).parts:
         return False
     return lane_gate._path_under(rel, allowed_paths)
 
 
-def audit_events(log_path: Path, env: dict, prof: dict) -> dict:
+def audit_events(log_path: Path, env: dict, prof: dict,
+                 root: Path | None = None) -> dict:
     """Scan an opencode --format json event log: token usage, tool
     calls, permission denials, mutating commands (incl. allowlist-bypass
     shapes), verifier peeks, write-tool attempts."""
@@ -701,13 +716,14 @@ def audit_events(log_path: Path, env: dict, prof: dict) -> dict:
             elif branch_code and name in ("patch", "apply_patch") and not fpath:
                 ppaths = _patch_paths(inp)
                 if not ppaths or any(
-                        _artifact_relpath(p) != art_path
-                        and not _path_in_allowed(p, allowed_paths)
+                        _artifact_relpath(p, root) != art_path
+                        and not _path_in_allowed(p, allowed_paths, root)
                         for p in ppaths):
                     write_violations += 1
             elif not fpath or (
-                    _artifact_relpath(fpath) != art_path
-                    and not (branch_code and _path_in_allowed(fpath, allowed_paths))):
+                    _artifact_relpath(fpath, root) != art_path
+                    and not (branch_code and _path_in_allowed(
+                        fpath, allowed_paths, root))):
                 write_violations += 1
         if cmd and (lane_gate.shadow_eval.MUTATING_RE.search(cmd)
                     or MUTATING_EXTRA_RE.search(cmd)):
