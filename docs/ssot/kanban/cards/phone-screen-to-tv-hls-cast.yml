@@ -1,7 +1,7 @@
 id: phone-screen-to-tv-hls-cast
 title: Phone screen -> TV cast lane (Shizuku+rish capture, phone-hosted HLS)
 column: review
-updated: 2027-01-01 13:01
+updated: 2027-01-01 20:35
 brief: 'Cast the Honor phone''s live screen to TONY-TV (Chromecast media_player.tony_tv_cast) with the phone as
   the only host — no tony-omen/dell in the data path. Verified 2026-12-29/30: Termux uid cannot capture (screenrecord
   ''ERROR: no display'', screencap fails); ffmpeg+python3 present; path = Shizuku+rish shell-uid capture -> ffmpeg
@@ -110,15 +110,6 @@ action:
   task_id: 20270101-004518-goal-live-phone-screen-chromec
   verified: true
 comms:
-- at: 2026-12-30 13:52
-  from: chaba
-  text: 'tony-dell defers: host overloaded (5m load/core 1.10 > 0.7)'
-- at: 2026-12-30 13:52
-  from: chaba
-  text: 'tony-omen defers: disk headroom 78MB < 2048MB floor'
-- at: 2026-12-30 13:52
-  from: chaba
-  text: 'idc02 defers: host overloaded (5m load/core 4.24 > 1.5)'
 - at: 2026-12-30 13:52
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -825,6 +816,13 @@ comms:
 - at: 2027-01-01 13:01
   from: chaba
   text: 'request-sweep: 2 request(s) unanswered >12h — escalation pushed'
+- at: 2027-01-01 20:35
+  from: tony
+  text: 'answered phone-is-frozen-termux-cgroup-frozen-45m-8b87ff: Phone will be unlocked/on home wifi — re-dispatch
+    deploy-stack + live verify'
+- at: 2027-01-01 20:35
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 ref: MED-3756
 spec_verified: '2026-12-30'
 ansible: 'na: phone app/Termux code + on-device APK install, no playbook'
@@ -850,7 +848,7 @@ requests:
     LAN (wifi_ip=172.20.10.3 — not 192.168.2.x, so the Chromecast cannot reach the HLS server even if unfrozen).
     Cast code is merged and deploy-stack+live-verify is the only remainder — but it needs the phone awake on home
     wifi. Is the phone off-site/traveling, or should it be home?
-  status: open
+  status: answered
   at: 2027-01-01 00:58
   from: devin
   options:
@@ -859,6 +857,7 @@ requests:
   - Phone should be home — investigate why it roamed to 172.20.10.x (hotspot/extender/router issue)
   suggested: Phone will be unlocked/on home wifi — re-dispatch deploy-stack + live verify
   escalated_at: 2027-01-01 13:01
+  answer: Phone will be unlocked/on home wifi — re-dispatch deploy-stack + live verify
 - id: job-input-phone-screen-to-tv-hls-cast-1798739952
   ask: 'Job needs your input: Phone is frozen AND off the home LAN — can you unlock it (and is it supposed to be
     on home wifi)?'
