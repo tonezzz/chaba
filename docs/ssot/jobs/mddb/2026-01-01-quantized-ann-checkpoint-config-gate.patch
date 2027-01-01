@@ -1,0 +1,153 @@
+From da1879594f529f3ea1f72be6c738d11e282762a8 Mon Sep 17 00:00:00 2001
+From: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+Date: Fri, 1 Jan 2027 23:49:40 +0700
+Subject: [PATCH] fix(vector): drop quantized checkpoint section when config no
+ longer quantizes
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+A .ann checkpoint outlives the collection config that produced it.
+persistRestore installed the decoded quantized section unconditionally,
+so removing quantization/diskOnlyVectors and restarting resurrected the
+QuantizedVectorIndex with stale int8 payloads — HasCollection() went
+true, planSearch routed flat/auto to quantized, and with diskOnly now
+false there was no disk rescore. Only fix was deleting the .ann file.
+
+persistRestore now resolves the collection's current quantization type
+(the same callback Add uses) and refuses the section when it is
+QuantNone, leaving the index empty; the next checkpoint write drops the
+section, so the stale data is garbage-collected without operator
+intervention.
+
+Generated with [Devin](https://devin.ai)
+
+Co-Authored-By: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+---
+ .../internal/vector/persist_quantized.go      | 10 +++-
+ .../internal/vector/persist_quantized_test.go | 28 +++++++++++
+ .../mddbd/vector_persist_quantized_test.go    | 46 +++++++++++++++++++
+ 3 files changed, 83 insertions(+), 1 deletion(-)
+
+diff --git a/services/mddbd/internal/vector/persist_quantized.go b/services/mddbd/internal/vector/persist_quantized.go
+index 737dfd06..c228aad8 100644
+--- a/services/mddbd/internal/vector/persist_quantized.go
++++ b/services/mddbd/internal/vector/persist_quantized.go
+@@ -191,12 +191,20 @@ func (qi *QuantizedVectorIndex) persistRestore(collection string, section any, v
+ 	if !ok {
+ 		return nil, corruptf("the quantized section is not a quantized one")
+ 	}
++	// A checkpoint outlives the config that wrote it. With quantization
++	// removed from the collection, Add refuses every vector — a restored
++	// collection would sit in the index answering searches the flat index
++	// should, so the section is dropped and the index stays empty.
++	qt := qi.resolveQuantType(collection)
++	if qt == QuantNone {
++		return nil, fmt.Errorf("the collection has no quantization configured")
++	}
+ 	matched, err := s.match(vectors)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+ 	coll := &quantizedCollection{
+-		quantType:    qi.resolveQuantType(collection),
++		quantType:    qt,
+ 		vectors:      make(map[string]*QuantizedVector, len(s.entries)),
+ 		fingerprints: make(map[string]uint64, len(s.entries)),
+ 		stamp:        1, // a restored collection counts as built
+diff --git a/services/mddbd/internal/vector/persist_quantized_test.go b/services/mddbd/internal/vector/persist_quantized_test.go
+index 2e5d710f..7f9b26de 100644
+--- a/services/mddbd/internal/vector/persist_quantized_test.go
++++ b/services/mddbd/internal/vector/persist_quantized_test.go
+@@ -133,6 +133,34 @@ func TestPersistQuantizedRestoreRefusesAnotherCorpus(t *testing.T) {
+ 	}
+ }
+ 
++func TestPersistQuantizedRestoreRefusesUnquantizedCollection(t *testing.T) {
++	const coll = "c"
++	vecs := persistVecs(100, 8, 19)
++	orig := persistQuantized(t, QuantInt8)
++	for id, v := range vecs {
++		if err := orig.Add(coll, id, v); err != nil {
++			t.Fatal(err)
++		}
++	}
++	path := filepath.Join(t.TempDir(), coll+".ann")
++	if _, err := WriteCheckpoint(path, CheckpointMeta{Collection: coll}, map[string]VectorSearcher{"quantized": orig}); err != nil {
++		t.Fatal(err)
++	}
++	cp, err := ReadCheckpoint(path)
++	if err != nil {
++		t.Fatal(err)
++	}
++	// The collection's quantization was removed after the checkpoint was
++	// written: the section must not resurrect the index.
++	loaded := persistQuantized(t, QuantNone)
++	if _, err := cp.Restore("quantized", loaded, vecs); err == nil {
++		t.Fatal("a checkpoint restored into an unquantized collection")
++	}
++	if loaded.HasCollection(coll) || loaded.PersistStamp(coll) != 0 {
++		t.Fatal("the refused section left entries or a stamp")
++	}
++}
++
+ func TestPersistQuantizedIgnoresUnquantizedCollections(t *testing.T) {
+ 	const coll = "c"
+ 	idx := persistQuantized(t, QuantNone)
+diff --git a/services/mddbd/vector_persist_quantized_test.go b/services/mddbd/vector_persist_quantized_test.go
+index 523a7acf..727255af 100644
+--- a/services/mddbd/vector_persist_quantized_test.go
++++ b/services/mddbd/vector_persist_quantized_test.go
+@@ -81,3 +81,49 @@ func TestVectorPersistDiskOnlyReadsQuantizedCheckpoint(t *testing.T) {
+ 		t.Fatalf("answers changed:\n%v\n%v", before, after)
+ 	}
+ }
++
++// A checkpoint outlives the config that wrote it: removing quantization
++// and restarting must not let the .ann file resurrect the index — the
++// flat index owns the collection again.
++func TestVectorPersistQuantizedCheckpointDiesWithConfig(t *testing.T) {
++	t.Setenv("MDDB_VECTOR_INDEX_PERSIST", "true")
++	s, cleanup := newHandlerTestServer(t)
++	t.Cleanup(func() {
++		s.stopCheckpoints()
++		s.closeCollectionFiles()
++		cleanup()
++		_ = os.RemoveAll(s.Path + ".ann")
++		_ = os.RemoveAll(collectionDir(s.Path))
++	})
++	s.Metrics = metrics.NewMetrics(true, nil)
++	if err := s.CollectionManager.Set("docs", &CollectionConfig{
++		Type: "default", Quantization: "int8", DiskOnlyVectors: true,
++	}); err != nil {
++		t.Fatal(err)
++	}
++	putPersistVectors(t, s, "docs", 0, 200, 3)
++
++	loadAndTrain(t, s)
++	if !s.QuantizedVecIndex.HasCollection("docs") {
++		t.Fatal("the disk-only collection is not in the quantized index")
++	}
++	restartQuantized(t, s, true)
++	if _, err := os.Stat(s.annIndexPath("docs")); err != nil {
++		t.Fatalf("no checkpoint after a clean stop: %v", err)
++	}
++
++	// Roll the config back, as the 2026-12-30 consolidation eval did.
++	if err := s.CollectionManager.Set("docs", &CollectionConfig{Type: "default"}); err != nil {
++		t.Fatal(err)
++	}
++	restartQuantized(t, s, false)
++	loadAndTrain(t, s)
++
++	if s.QuantizedVecIndex.HasCollection("docs") {
++		t.Fatal("the stale checkpoint resurrected the quantized index")
++	}
++	st := s.vectorLoad.persist.status("docs")
++	if st == nil || st.Indexes["quantized"] != annRebuilt {
++		t.Fatalf("quantized index was not reported rebuilt: %+v", st)
++	}
++}
+-- 
+2.53.0
+

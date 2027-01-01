@@ -1,0 +1,74 @@
+---
+title: "mddb-fork: gate quantized .ann checkpoint restore on current collection config"
+subtitle: >
+  2026-01-01 dispatch mddb-fork-stale-quantized-ann-checkpoint-db70e3.
+  persistRestore for the quantized index installed whatever section the
+  .ann file held, ignoring the collection's CURRENT quantization config.
+  Removing quantization + restart resurrected a stale int8 index that
+  planSearch then routed flat/auto searches to — un-rescored once
+  diskOnlyVectors was also gone. Found live 2026-12-30 during the
+  mddb-data-consolidation-eval rollback (addendum in
+  docs/reports/2026-12-29-mddb-data-consolidation-eval.md).
+icon: database-check
+date: 2026-01-01
+card: mddb-fork-stale-quantized-ann-checkpoint-db70e3
+ref: MEM-3689
+status: patch-ready-not-deployed
+owner: devin
+repo: mddb-fork (github.com/tonezzz/mddb)
+branch: fix/quantized-ann-checkpoint-config-gate
+commit: da187959
+base: 906cea45 (persist-quantized tip = deployed 2.19.14-quantpersist on idc03 :11023)
+patch: docs/ssot/jobs/mddb/2026-01-01-quantized-ann-checkpoint-config-gate.patch
+
+summary: |
+  Root cause: QuantizedVectorIndex.persistRestore decoded the checkpoint
+  section and installed the collection unconditionally — the only
+  QuantNone guard lives in Add, which persistRestore bypasses. After a
+  config rollback the restored coll answered HasCollection(), so
+  planSearch(QuantizedDefault) remapped flat/auto -> quantized and, with
+  diskOnlyVectors now false, rescoreFromDisk never ran: stale int8
+  scores served as final. vector-stats showed indexes:{quantized:disk}.
+
+  Fix (one gate, in internal/vector so every caller gets it):
+  persistRestore resolves the collection's current quantization type via
+  the same getQuantType callback Add uses; QuantNone -> return an error,
+  restoreIndexes records the index rebuilt with reason "the collection
+  has no quantization configured", and nothing is installed.
+  persistSnapshot already returns nil for an absent collection, so the
+  next checkpoint write drops the stale section — garbage collection is
+  automatic, no .ann surgery needed.
+
+  Config still requesting int8/int4 (with or without diskOnlyVectors)
+  restores exactly as before; a int8->int4 change also still restores
+  (mixed-type entries are already handled per #269).
+
+changes: |
+  - services/mddbd/internal/vector/persist_quantized.go:
+    persistRestore refuses the section when resolveQuantType(collection)
+    == QuantNone; quantType reuses the resolved value.
+  - services/mddbd/internal/vector/persist_quantized_test.go:
+    TestPersistQuantizedRestoreRefusesUnquantizedCollection.
+  - services/mddbd/vector_persist_quantized_test.go:
+    TestVectorPersistQuantizedCheckpointDiesWithConfig — full repro:
+    int8+diskOnly load, clean-stop checkpoint, config rollback to
+    Type-only, reload asserts HasCollection()==false and
+    indexes.quantized==rebuilt.
+
+tests: |
+  go build ./services/mddbd/...: OK.
+  go vet ./services/mddbd/internal/vector/: clean.
+  go test ./services/mddbd/internal/vector/ -count=1: PASS (38s).
+  go test ./services/mddbd -run 'Persist|Checkpoint|DiskOnly|Quantiz':
+  PASS — new rollback test logs the expected reason
+  "quantized: the collection has no quantization configured".
+
+deploy_gate: |
+  Not deployed. The idc03 leader (:11023) runs
+  localhost/mddb:2.19.14-quantpersist built from this branch tip; landing needs an image
+  build from the patched branch + quadlet bump + restart — production
+  change outside dispatch scope. Apply with:
+  git -C <mddb-fork checkout> am
+  docs/ssot/jobs/mddb/2026-01-01-quantized-ann-checkpoint-config-gate.patch
+  Existing stale .ann files on prod are already clean (deleted
+  2026-12-30 by podman unshare); this fix prevents recurrence.
