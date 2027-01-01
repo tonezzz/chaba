@@ -1,4 +1,4 @@
-# Education maintenance — 2026-12-31
+# Education maintenance — 2027-01-01
 
 **137 lessons** · 137 flagged · 0 clean · compliance **0.8029** · verify **pass**
 
@@ -30,7 +30,7 @@ Reused components: `lessons-audit.py` (R1–R5), `lessons-drift.py` (source refs
 
 ## Compliance trend
 
-0.8029 now vs 0.8029 on 2026-12-27 (Δ+0.0000, flagged Δ+0) · polish anchor 0.9307→0.9916 (2026-10-24)
+0.8029 now vs 0.8029 on 2026-12-31 (Δ+0.0000, flagged Δ+0) · polish anchor 0.9307→0.9916 (2026-10-24)
 
 ## Source drift (lessons-drift)
 
@@ -48,7 +48,7 @@ drifted **21** · source-gone **42** · no-repo-source 81
 | `lesson-af5f57a1b73b` | devnest-model-cache | `drift:docs/kb/devnest-model-cache.md(2026-12-30>2026-10-29)` |
 | `lesson-2f962413593c` | NCM plus JEV plus Nest benchmark | `drift:docs/kb/ncm-jev-nest-exploration-procedure.md(2026-11-08>2026-10-28)` |
 | `lesson-549066365c71` | Telegram and LINE messenger control planes | `source-gone:docs/ssot/apps/ssot.messaging-lanes.yml`<br>`drift:docs/kb/msg-lane-standard.md(2026-12-30>2026-11-02)`<br>`drift:docs/ssot/apps/ssot.line-groups.yml(2026-12-29>2026-11-02)` |
-| `lesson-8102ea768518` | github-pages-as-news-publishing-system | `drift:scripts/board/publication.py(2026-12-30>2026-10-27)`<br>`drift:scripts/board/board-api.py(2026-12-31>2026-10-27)` |
+| `lesson-8102ea768518` | github-pages-as-news-publishing-system | `drift:scripts/board/publication.py(2026-12-30>2026-10-27)`<br>`drift:scripts/board/board-api.py(2027-01-01>2026-10-27)` |
 | `lesson-bf6ce090216d` | Cline Kanban vs WordPress board apps | `source-gone:apps/board/index.html`<br>`drift:docs/ssot/apps/ssot.wp-boards.yml(2026-11-26>2026-10-28)` |
 | `lesson-395598f2d76d` | SSOT and WordPress lesson CPT relationship | `drift:scripts/lesson-add.py(2026-12-09>2026-10-28)` |
 | `lesson-cec1225f6869` | DevNest voice readiness and Telegram group policy | `drift:docs/kb/telegram-conversation-standard.md(2026-11-07>2026-10-31)`<br>`source-gone:docs/tools/devnest-continuous-improvement-standard.md` |
@@ -411,4 +411,4 @@ status **pass** · digest `2fa3fb106ebbc3ab`
 - card: `education-maintenance-consolidated-report` · education-due page: private WP page slug education-due (post 354)
 - member index: https://boards.surf-thailand.com/wp/lesson/
 - runbook: `docs/ssot/jobs/education/2026-10-27-education-maintenance-report.yml` · exceptions: `scripts/lesson-thai-exceptions.yml`
-- artifacts: `latest.json`/`latest.md` + `history.jsonl` in this dir · generated 2026-12-31T00:53:32+00:00
+- artifacts: `latest.json`/`latest.md` + `history.jsonl` in this dir · generated 2027-01-01T00:53:41+00:00
