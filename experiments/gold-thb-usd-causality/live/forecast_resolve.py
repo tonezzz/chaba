@@ -126,7 +126,11 @@ def series_for_asset(asset, daily, intra):
         # the siamchart EOD store — close-only series, same convention
         # as the gold legs. DR80 tickers live in the same dir
         # (fetch_set50_stocks WATCH), so the path is unchanged.
-        return {"kind": "daily", "series": set_series(asset[4:]),
+        # NB: split on the first colon — asset[4:] strips only "SET:"
+        # and turned "DR80:<T>" into ":<T>" (no series -> terminal
+        # invalid; dr80-us-stock-screen, fixed 2027-01-01).
+        return {"kind": "daily",
+                "series": set_series(asset.split(":", 1)[1]),
                 "legs": {}}
     # default composite baht-gold
     return {"kind": "daily", "series": composite_bg(daily),
