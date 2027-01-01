@@ -428,6 +428,114 @@ class RunOnce(unittest.TestCase):
         rc = di.main(["--activate"])
         self.assertEqual(rc, 2)
 
+
+class DryRunActuation(unittest.TestCase):
+    """Stage-1 ansible actuation (OPS-3876): --check --diff dry-runs
+    for would-assess-drift items. Read-only by contract."""
+
+    def _routes(self, *cards_):
+        return {"/queue": {"ok": True, "queued": [], "human_waiting": [],
+                           "claimed": [], "counts": {}, "hosts": {}},
+                "/cards": {"cards": list(cards_)},
+                "/devin-lane": {"ok": True, "would_deny": None,
+                                "inflight": 0, "cap": 8,
+                                "effective_cap": 8},
+                "/brake": {"ok": True, "families": {}},
+                "/board/needs-you": {"items": []},
+                "/fleet-vitals": {"ok": True}}
+
+    def _repo(self, td):
+        repo = Path(td) / "repo"
+        pb = repo / "ansible" / "playbooks" / "deploy-runner-tools.yml"
+        pb.parent.mkdir(parents=True)
+        pb.write_text("- hosts: all\n  tasks: []\n")
+        return repo
+
+    @staticmethod
+    def _runner(rc=0, changed=3):
+        import subprocess
+        return lambda: subprocess.CompletedProcess(
+            args=[], returncode=rc,
+            stdout=f"host1 : ok=10 changed={changed} unreachable=0 "
+                   f"failed=0\nPLAY RECAP\n",
+            stderr="")
+
+    def test_dry_run_disabled_by_default(self):
+        drift = card("runner-auto-idc02", column="review",
+                     action={"status": "idle"})
+        fetch = FakeFetch(self._routes(drift))
+        with tempfile.TemporaryDirectory() as td:
+            rec = di.run_once("http://test", self._repo(td), fetch=fetch,
+                              state_dir=Path(td) / "state",
+                              dry_run=False)
+        self.assertNotIn("actuation", rec)
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        self.assertNotIn("would_apply", plan["runner-auto-idc02"])
+
+    def test_dry_run_records_would_apply(self):
+        drift = card("runner-auto-idc02", column="review",
+                     action={"status": "idle"})
+        fetch = FakeFetch(self._routes(drift))
+        with tempfile.TemporaryDirectory() as td:
+            rec = di.run_once("http://test", self._repo(td), fetch=fetch,
+                              state_dir=Path(td) / "state",
+                              dry_run=True, dry_runner=self._runner())
+        act = rec["actuation"]
+        self.assertEqual(act["mode"], "dry-run")
+        self.assertEqual(len(act["results"]), 1)
+        r = act["results"][0]
+        self.assertEqual(r["id"], "runner-auto-idc02")
+        self.assertEqual(r["playbook"],
+                         "ansible/playbooks/deploy-runner-tools.yml")
+        self.assertEqual(r["rc"], 0)
+        self.assertEqual(r["changed"], 3)
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        self.assertEqual(plan["runner-auto-idc02"]["would_apply"]["changed"], 3)
+
+    def test_unmapped_drift_card_skips(self):
+        drift = card("config-drift-v2", column="review",
+                     action={"status": "idle"})
+        fetch = FakeFetch(self._routes(drift))
+        with tempfile.TemporaryDirectory() as td:
+            rec = di.run_once("http://test", self._repo(td), fetch=fetch,
+                              state_dir=Path(td) / "state",
+                              dry_run=True, dry_runner=self._runner())
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        self.assertEqual(plan["config-drift-v2"]["would_apply"]["skipped"],
+                         "no check-mode playbook mapped")
+        self.assertEqual(rec["actuation"]["results"], [])
+
+    def test_missing_playbook_records_skipped(self):
+        drift = card("ansible-log-shipper-x", column="review",
+                     action={"status": "idle"})
+        fetch = FakeFetch(self._routes(drift))
+        with tempfile.TemporaryDirectory() as td:
+            # repo has deploy-runner-tools but NOT log-shipper.yml
+            rec = di.run_once("http://test", self._repo(td), fetch=fetch,
+                              state_dir=Path(td) / "state",
+                              dry_run=True, dry_runner=self._runner())
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        self.assertIn("playbook missing",
+                      plan["ansible-log-shipper-x"]["would_apply"]["skipped"])
+
+    def test_runner_auto_scopes_check_to_host(self):
+        self.assertEqual(di._dryrun_limit("runner-auto-idc03"), "idc03")
+        self.assertIsNone(di._dryrun_limit("runner-auto-unknownhost"))
+        self.assertIsNone(di._dryrun_limit("config-drift-v2"))
+
+    def test_env_flag_enables_dry_run(self):
+        drift = card("runner-auto-idc02", column="review",
+                     action={"status": "idle"})
+        fetch = FakeFetch(self._routes(drift))
+        with tempfile.TemporaryDirectory() as td:
+            with unittest.mock.patch.dict(
+                    "os.environ", {di.DRYRUN_ENV: "1"}):
+                rec = di.run_once("http://test", self._repo(td),
+                                  fetch=fetch,
+                                  state_dir=Path(td) / "state",
+                                  dry_runner=self._runner())
+        self.assertEqual(rec["actuation"]["mode"], "dry-run")
+
     def test_once_flag_required(self):
         with self.assertRaises(SystemExit):
             di.main([])
