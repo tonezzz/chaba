@@ -1,6 +1,6 @@
 id: oc-feed-host-runtime-snapshot
 title: Report live host runtime snapshot and timer health
-column: doing
+column: review
 updated: 2027-01-01 16:25
 priority: medium
 tags:
@@ -61,11 +61,15 @@ action:
     timeout_s: 420
   touched_paths:
   - scripts/devnest/host_snapshot.py
-  status: running
+  status: done
   queued_at: 1798795481
   runner: mn01
   attempts: 1
   task_id: oc-feed-host-runtime-snapshot-1798795487
+  result: 'exit=0 ODULE='''' XMODIFIERS=''@im=ibus'' |   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP=''ubuntu:GNOME''
+    | devin-task-oc-feed-host-runtime-snapshot-1798795487.service: Consumed 4.567s CPU time over 13.392s wall clock
+    time, 363.6M memory peak.'
+  verified: true
 ref: SYS-3972
 comms:
 - at: 2027-01-01 16:24
@@ -102,6 +106,22 @@ comms:
   from: chaba
   text: started devin-task-oc-feed-host-runtime-snapshot-1798795487 on mn01 (dispatch executor=opencode profile=ops-readonly
     model=litellm/agent-local)
+- at: 2027-01-01 16:25
+  from: mn01
+  text: 'finished (ok): exit=0 ODULE='''' XMODIFIERS=''@im=ibus'' |   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP=''ubuntu:GNOME''
+    | devin-ta'
+- at: 2027-01-01 16:25
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/oc-feed-host-runtime-snapshot-1798795487/artifact.out
+    sha256=7bceebbe4e4916981a342646af10f1840b959bb0e90b83125ce67747188bc772; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2027-01-01 16:25
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/oc-feed-host-runtime-snapshot-1798795487/artifact.out
+    sha256=7bceebbe4e4916981a342646af10f1840b959bb0e90b83125ce67747188bc772; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-oc-feed-host-runtime-snapshot-1798795487'',
+    ''commit'', ''-q'', ''-m'', ''artifact: oc-feed-host-runtime-snapshot verified opencode profile-run output'',
+    ''--'', ''evals/opencode-lan'
 claim:
   since: 2027-01-01 16:24
-  session: oc-feed-host-runtime-snapshot-1798795487
+review_kind: verify
