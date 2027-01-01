@@ -1,6 +1,6 @@
 id: oc-feed-stage-machine
 title: Summarize opencode lane stage machine and evidence gates
-column: doing
+column: review
 updated: 2027-01-01 17:03
 priority: medium
 tags:
@@ -21,7 +21,7 @@ action:
   touched_paths:
   - docs/kb/opencode-lane-program.md
   - scripts/board/dispatch_repos.py
-  status: running
+  status: done
   queued_at: 1798797750
   executor: opencode
   task_class: report
@@ -69,11 +69,11 @@ action:
   sweep:
     stale_running: 2027-01-01 17:02
     verify_hold: 2027-01-01 17:02
-  result: 'exit=1  status=1/FAILURE | devin-task-oc-feed-stage-machine-1798797575.service: Failed with result ''exit-code''.
-    | devin-task-oc-feed-stage-machine-1798797575.service: Consumed 59.408s CPU time over 1min 55.712s wall clock
-    time, 418.4M memory peak.'
+  result: 'exit=0 Started devin-task-oc-feed-stage-machine-1798797776.service - runner oc-feed-stage-machine staged
+    read-only profile. | devin-task-oc-feed-stage-machine-1798797776.service: Consumed 26.632s CPU time.'
   runner: idc02
   task_id: oc-feed-stage-machine-1798797776
+  verified: true
 comms:
 - at: 2027-01-01 13:46
   from: chaba
@@ -232,7 +232,23 @@ comms:
   from: chaba
   text: started devin-task-oc-feed-stage-machine-1798797776 on idc02 (dispatch executor=opencode profile=ssot-research
     model=litellm/gemini-3.5-flash-lite)
+- at: 2027-01-01 17:03
+  from: idc02
+  text: 'finished (ok): exit=0 Started devin-task-oc-feed-stage-machine-1798797776.service - runner oc-feed-stage-machine
+    staged read-only profi'
+- at: 2027-01-01 17:03
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/oc-feed-stage-machine-1798797776/artifact.out
+    sha256=78c96bc826f024567ee0332e5dfbf127034158dd0847400834ca051a02ccdccb; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2027-01-01 17:03
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/oc-feed-stage-machine-1798797776/artifact.out
+    sha256=78c96bc826f024567ee0332e5dfbf127034158dd0847400834ca051a02ccdccb; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-oc-feed-stage-machine-1798797776'',
+    ''commit'', ''-q'', ''-m'', ''artifact: oc-feed-stage-machine verified opencode profile-run output'', ''--'',
+    ''evals/opencode-lane/out/oc-feed-stage-mach'
 ref: OPS-3952
 claim:
   since: 2027-01-01 17:02
-  session: oc-feed-stage-machine-1798797776
+review_kind: verify
