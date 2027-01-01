@@ -1,0 +1,81 @@
+id: mn01-xmeye-vms-archived-2027-01-01
+title: mn01 XMEye VMS (Wine DVR viewer) archived — restore path inside
+column: backlog
+updated: 2027-01-01 10:36
+brief: 'Tony archived the XMEye VMS on 2027-01-01 to off-load mn01 resources (700M RSS + ~38% CPU constant from
+  VMS.exe under Wine/Xvfb). Stopped+disabled: xmeye-vms.service (podman quadlet ~/.config/containers/systemd/xmeye-vms.container)
+  and vms-snap.service (snapshot shim :8377, Requires=xmeye-vms). No files deleted — container image, wineprefix,
+  and vms-runtime all intact under ~/.local/share/xmeye-vms/.'
+priority: low
+ansible: 'na: manual user-level quadlet stop/disable, no playbook'
+spec: 'RESTORE when Tony wants the DVR viewer back: ssh mn01 ''systemctl --user enable --now xmeye-vms.service vms-snap.service''
+  — order matters, xmeye-vms first (vms-snap Requires it). Verify: systemctl --user is-active xmeye-vms vms-snap;
+  VNC on 100.106.196.22:5900; snapshot shim on :8377. NOTE: consumers of :8377 snapshots (idc02 edge-upstream camera
+  views per focus-inbox dead-edge-upstream reports) will show stale/failed frames while archived — expected, not
+  an outage. mn01 mem dropped 6.3G->4.7G used, available 783M->2.4G after archiving.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798774614
+  touched_paths:
+  - host:idc02
+  - host:mn01
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2027-01-01 10:36
+  from: chaba
+  text: classified as devin (kw:quadlet* conf 1.00)
+- at: 2027-01-01 10:36
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 10:36
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 10:36
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 10:36
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 10:36
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): conformance-sweep-20261231 (host:mn01); mddb-embed-coldcopy-delete-20261227
+    (host:idc02); oc-canary-litellm-spend-v3-20270101 (host:idc02); oc-degraded-mode-canary-litellm-spend-20261231
+    (host:idc02) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 10:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mn01-no-swap-vs-current-workload'' (review/idle shares 700m, cpu,
+    exe, user, vms, wine)'
+- at: 2027-01-01 10:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares config, container, podman, quadlet, systemd, user)'
+- at: 2027-01-01 10:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares config,
+    container, edge, quadlet)'
+- at: 2027-01-01 10:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares archived,
+    local, require, upstream)'
+- at: 2027-01-01 10:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares available, restore)'
+- at: 2027-01-01 10:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''declare-emergency-watchdog-user-units-in-a3363d'' (backlog/idle
+    shares expected, systemd, user)'
+- at: 2027-01-01 10:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''deploy-phoneapp-py-live-vitals-status-js-092889'' (backlog/idle
+    shares mem, show, snapshot)'
+- at: 2027-01-01 10:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stale-quantized-ann-checkpoint-db70e3'' (backlog/queued
+    shares config, podman, restore)'
+ref: OPS-3926
