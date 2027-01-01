@@ -3,7 +3,10 @@ Description=Nest manager — per-host observer-governor (adopts ownerless nest n
 
 [Service]
 ExecStart=/usr/bin/python3 %h/.local/share/nest/nest-mgr.py --loop
-Restart=on-failure
+# always (not on-failure): earlyoom/OOM SIGTERM exits look like clean
+# Result=success to systemd, so on-failure never restarted mn01's mgr
+# (dead ~18h, cms-auto-nest-mn01). Explicit `systemctl stop` still honored.
+Restart=always
 RestartSec=30
 
 [Install]
