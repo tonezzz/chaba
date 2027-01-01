@@ -15,6 +15,7 @@ inside an isolated per-task HERMES_HOME=<out_dir>/hermes_home and scrubs
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib.util
 import json
 import os
@@ -26,7 +27,18 @@ import urllib.request
 from datetime import date, timedelta
 from pathlib import Path
 
-ALLOWED_TASKS = {"lesson_polish"}
+ALLOWED_TASKS = {"lesson_polish", "summary", "structured_extract"}
+# Bounded non-git text classes (hermes-lane-expansion-eval-admit-bounded):
+# prompt in -> single `hermes -z` oneshot with -t "" (zero toolsets) ->
+# deterministic kk_mac-style verifier -> artifact under the task dir.
+# No MCP, no live mutation surface — the artifact IS the deliverable.
+BOUNDED_TASKS = {"summary", "structured_extract"}
+BOUNDED_MAX_PROMPT_CHARS = 6000
+BOUNDED_DEFAULT_MODEL = "gemini-3.5-flash-lite"
+# repo-relative roots the bounded artifact may mirror under — mirrors
+# kk_mac_executor.ARTIFACT_ROOTS with a hermes lane prefix added.
+BOUNDED_ARTIFACT_ROOTS = ("evals/hermes-lane/out/", "evals/kk-mac-lane/out/",
+                          "reports/", "docs/reports/")
 POLISH_FLAG_PREFIXES = ("R1:", "R3:", "R4:")
 DEFAULT_BOARD_API = "https://idc03.taila0626a.ts.net:10000"
 
@@ -130,10 +142,206 @@ def _write_result_md(path: Path, verdict: dict) -> None:
     path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
+def _load_kk_mac_executor(scripts_dir: Path):
+    """Load scripts/devnest/kk_mac_executor.py for its deterministic
+    verify()/artifact contract — the SAME verifier the kk_mac_local lane
+    uses, so bounded-class parity is judged identically."""
+    return _load_mod(
+        "kk_mac_executor",
+        scripts_dir / "devnest" / "kk_mac_executor.py",
+    )
+
+
+def _bounded_artifact_allowed(path: str) -> bool:
+    p = (path or "").strip().lstrip("/")
+    if not p or ".." in p.split("/") or p.startswith("/"):
+        return False
+    return any(p == r.rstrip("/") or p.startswith(r)
+               for r in BOUNDED_ARTIFACT_ROOTS)
+
+
+def _write_bounded_config(hermes_home: Path, model: str,
+                          base_url: str) -> None:
+    """Minimal HERMES_HOME for bounded classes: model routing only, zero
+    mcp_servers — combined with `-t ""` the oneshot has no tool surface
+    at all (pure prompt -> response)."""
+    hermes_home.mkdir(parents=True, exist_ok=True)
+    cfg = (
+        f"model:\n"
+        f"  default: \"{model}\"\n"
+        f"  base_url: \"{base_url}\"\n"
+        f"  provider: \"openai-api\"\n"
+    )
+    (hermes_home / "config.yaml").write_text(cfg, encoding="utf-8")
+
+
+def _read_prompt_arg(args) -> str:
+    if args.prompt_file:
+        return Path(args.prompt_file).read_text(encoding="utf-8")
+    return args.prompt or ""
+
+
+def _load_expect(path: str) -> dict:
+    if not path:
+        return {}
+    try:
+        v = json.loads(Path(path).read_text(encoding="utf-8"))
+        return v if isinstance(v, dict) else {}
+    except Exception:
+        return {}
+
+
+def run_bounded(args, pilot_mod, out_dir: Path) -> int:
+    """summary/structured_extract: one zero-toolset hermes -z call,
+    verified by the shared kk_mac verifier. Shadow-only by construction —
+    there is no mutation surface; the durable outputs are
+    hermes_bounded_result.json + verdict.json (+ artifact mirror)."""
+    tc = args.task_class
+    prompt = _read_prompt_arg(args).strip()
+    if not prompt:
+        print("hermes runner: bounded task requires --prompt/--prompt-file",
+              file=sys.stderr)
+        return 2
+    if len(prompt) > BOUNDED_MAX_PROMPT_CHARS:
+        print(f"hermes runner: prompt exceeds {BOUNDED_MAX_PROMPT_CHARS} "
+              "chars (bounded read-only lane limit)", file=sys.stderr)
+        return 2
+    art = str(args.artifact or "").strip()
+    if art and not _bounded_artifact_allowed(art):
+        print(f"hermes runner: artifact {art!r} outside the bounded roots "
+              f"{BOUNDED_ARTIFACT_ROOTS}", file=sys.stderr)
+        return 2
+    expect = _load_expect(args.expect_file)
+    model = str(args.model or BOUNDED_DEFAULT_MODEL).strip()
+
+    repo_root = Path(args.repo_root)
+    scripts_dir = repo_root / "scripts"
+    kme = _load_kk_mac_executor(scripts_dir)
+
+    hermes_home = (Path(args.hermes_home) if args.hermes_home
+                   else out_dir / "hermes_home_bounded")
+    usage_dir = hermes_home / "usage"
+    usage_dir.mkdir(parents=True, exist_ok=True)
+    usage_file = usage_dir / "run.json"
+    usage_file.unlink(missing_ok=True)
+
+    key_alias, key_val = pilot_mod.resolve_working_key(model)
+    _write_bounded_config(hermes_home, model, pilot_mod.LITELLM_BASE)
+    env_path = hermes_home / ".env"
+    env_path.write_text(f"OPENAI_API_KEY={key_val}\n", encoding="utf-8")
+    os.chmod(env_path, 0o600)
+
+    if tc == "structured_extract":
+        task_prompt = (
+            "You are a bounded structured-extraction worker. Complete the "
+            "task below and respond with a single JSON object only — no "
+            "preamble, no markdown fences.\n\n" + prompt)
+    else:
+        task_prompt = (
+            "You are a bounded summarization worker. Complete the task "
+            "below and respond with concise plain text.\n\n" + prompt)
+
+    cmd = [
+        args.hermes_bin,
+        "-m", model,
+        "--provider", "openai-api",
+        "-t", "",
+        "--usage-file", str(usage_file),
+        "-z", task_prompt,
+    ]
+    env = os.environ.copy()
+    env["HERMES_HOME"] = str(hermes_home)
+    env["OPENAI_API_KEY"] = key_val
+
+    t0 = time.time()
+    err = None
+    p = None
+    try:
+        p = subprocess.run(
+            cmd, capture_output=True, text=True,
+            timeout=args.timeout or 300, cwd=str(hermes_home), env=env,
+        )
+        if p.returncode != 0:
+            err = f"exit={p.returncode}: {(p.stderr or '').strip()[-240:]}"
+    except subprocess.TimeoutExpired:
+        err = f"timeout {args.timeout or 300}s"
+    except Exception as e:
+        err = f"{type(e).__name__}: {e}"
+    lat = round(time.time() - t0, 2)
+    response = (p.stdout or "").strip() if p is not None else ""
+    try:
+        env_path.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+    ver = kme.verify(tc, response, expect)
+    usage = pilot_mod._extract_usage(usage_file)
+    passed = 1 if ver["verdict"] == "pass" else 0
+    result = {
+        "executor": "hermes",
+        "card": args.card_id,
+        "task_class": tc,
+        "mode": "bounded-shadow",
+        "model": model,
+        "key_alias": key_alias,
+        "latency_s": lat,
+        "error": err,
+        "prompt_sha256": hashlib.sha256(prompt.encode()).hexdigest(),
+        "prompt_chars": len(prompt),
+        "artifact": art or None,
+        "expect": expect,
+        "usage": usage,
+        "response": response[:20000],
+        "verify": ver,
+    }
+    (out_dir / "hermes_bounded_result.json").write_text(
+        json.dumps(result, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8")
+    if art:
+        try:
+            dest = out_dir / "artifact" / art
+            dest.parent.mkdir(parents=True, exist_ok=True)
+            dest.write_text(json.dumps(result, ensure_ascii=False,
+                                       indent=2) + "\n",
+                            encoding="utf-8")
+        except OSError:
+            pass
+    verdict = {
+        "ok": ver["verdict"] == "pass" and err is None,
+        "date": date.today().isoformat(),
+        "card_id": args.card_id,
+        "task_class": tc,
+        "mode": "bounded-shadow",
+        "model": model,
+        "key_alias": key_alias,
+        "total": 1,
+        "passed": passed,
+        "failed": 1 - passed,
+        "upserted": 0,
+        "latency_s": lat,
+        "error": err,
+        "verify": ver,
+        "results": [result],
+    }
+    (out_dir / "verdict.json").write_text(
+        json.dumps(verdict, ensure_ascii=False, indent=2) + "\n",
+        encoding="utf-8")
+    rc = 0 if verdict["ok"] else 1
+    (out_dir / "exit_code").write_text(f"{rc}\n", encoding="utf-8")
+    return rc
+
+
 def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--task-class", default="lesson_polish")
     ap.add_argument("--card-id", default="")
+    ap.add_argument("--prompt", default="")
+    ap.add_argument("--prompt-file", default="")
+    ap.add_argument("--expect-file", default="")
+    ap.add_argument("--artifact", default="")
+    ap.add_argument("--hermes-home", default="",
+                    help="bounded classes only: reuse an existing "
+                         "HERMES_HOME (eval batches share one bootstrap)")
     ap.add_argument("--board-api", default=os.environ.get("BOARD_API", DEFAULT_BOARD_API))
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--repo-root", default=str(Path(__file__).resolve().parents[2]))
@@ -151,6 +359,17 @@ def main() -> int:
         print(f"hermes runner: unsupported task_class={args.task_class!r} "
               f"(allowed: {sorted(ALLOWED_TASKS)})", file=sys.stderr)
         return 2
+    if args.task_class in BOUNDED_TASKS:
+        # Bounded classes need only the pilot module (key resolution +
+        # usage extraction) — no lesson audit/MCP machinery.
+        out_dir = Path(args.out_dir)
+        out_dir.mkdir(parents=True, exist_ok=True)
+        pilot_mod = _load_mod(
+            "hermes_polish_pilot",
+            Path(args.repo_root) / "scripts" / "bench"
+            / "hermes-lesson-polish-pilot.py",
+        )
+        return run_bounded(args, pilot_mod, out_dir)
     if args.seed_file and args.live_upsert:
         print("hermes runner: --seed-file is strictly shadow-only "
               "(cannot combine with --live-upsert / HERMES_LIVE_UPSERT=1)",
