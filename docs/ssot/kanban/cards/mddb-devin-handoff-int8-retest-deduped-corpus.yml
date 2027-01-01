@@ -1,7 +1,7 @@
 id: mddb-devin-handoff-int8-retest-deduped-corpus
 title: Re-test int8+diskOnlyVectors on devin-handoff now that near-dups are merged
 column: doing
-updated: 2027-01-02 05:52
+updated: 2027-01-02 06:06
 priority: high
 spec_verified: '2027-01-01'
 tags:
@@ -572,6 +572,11 @@ comms:
   from: devin
   text: 'started: idc03 leader healthy; current handoff config is float32/flat, vector-stats shows ~101.7k chunks
     after dedup; capturing fresh flat baseline before int8+diskOnlyVectors.'
+- at: 2027-01-02 06:06
+  from: devin
+  text: 'flat baseline captured on deduped corpus: golden r@10=1.0 both filter arms (was 0.0 pre-dedup). Applied
+    quantization=int8+diskOnlyVectors+retrieval.oversample=10 to ada-ha-bank-devin-handoff only; restarting mddb.service
+    now, then post-flip Jaccard eval.'
 action:
   type: dispatch
   status: running
