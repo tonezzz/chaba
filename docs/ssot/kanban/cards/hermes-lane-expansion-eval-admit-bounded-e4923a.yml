@@ -1,0 +1,99 @@
+id: hermes-lane-expansion-eval-admit-bounded-e4923a
+title: 'hermes lane expansion eval: admit bounded classes (summary/structured_extract) beyond lesson_polish'
+column: backlog
+updated: 2027-01-01 14:16
+priority: medium
+tags:
+- hermes
+- executor-lane
+- eval
+- OPS-3866
+spec: 'Expand the hermes executor lane beyond lesson_polish, evaluated through the opencode-lane stage-machine pattern.
+
+
+  CURRENT STATE (verified 2026-01-01): executor=hermes live on idc02 only (HERMES_LANES=1 + HERMES_LIVE_UPSERT=1,
+  ansible-managed drop-in, OPS-1477). ALLOWED_TASKS={lesson_polish} fail-closed in scripts/hermes/hermes_lesson_polish_runner.py.
+  3 completed jobs (2 shadow canaries + 1 real lesson_polish). Bench 65/65 F1=1.00. Lane capacity in iteration model:
+  agent-work/hermes=1.
+
+
+  PROPOSAL: admit bounded classes kk_mac already proves — summary, structured_extract (KK_MAC_TASK_CLASSES precedent)
+  — possibly verify_only. Each new class needs: (a) runner support in hermes_lesson_polish_runner.py (task dispatch
+  + artifact contract + verifier), (b) a stage/evidence gate mirroring opencode S0-S5 (jobs_completed counters,
+  review windows, operator attestation escape), (c) board-api executor validation update (HERMES_TASK_CLASSES in
+  dispatch_repos.py + board-api.py ~L4898), (d) host expansion to con01/tony-omen once idc02 proves the widened
+  classes.
+
+
+  EVAL DESIGN: replay N historical summary/structured_extract cards through hermes on idc02 in shadow mode (HERMES_LIVE_UPSERT=0),
+  score vs kk_mac/devin outcomes on the same cards; admit a class only if parity holds. Done when: >=2 widened classes
+  admitted with eval evidence in the card, or a documented rejection per class.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - host:con01
+  - host:idc02
+  - host:tony-omen
+  - scripts/hermes/hermes_lesson_polish_runner.py
+  status: queued
+  queued_at: 1798787782
+  lane: devin
+  lane_source: kw
+ansible: 'na: uncategorized — triage on first touch'
+comms:
+- at: 2027-01-01 14:16
+  from: chaba
+  text: 'capability floor: kk_mac_local ineligible (repo-code spec) — falls through to lane routing'
+- at: 2027-01-01 14:16
+  from: chaba
+  text: classified as devin (kw:compare conf 1.00)
+- at: 2027-01-01 14:16
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 14:16
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 14:16
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 14:16
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 14:16
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ansible-fleet-services-drift-fix (host:con01, host:idc02,
+    host:tony-omen); dispatch-queued-cards-with-target-host-n-d4170a (host:con01); iteration-dry-run-starvation-dryrun-max-751ad3
+    (host:tony-omen); job-mddb-follower-con01-bind-addr-spec-gap (host:con01) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2027-01-01 14:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-usd-pressure-rotation-portfolio-validation'' (backlog/idle
+    shares evaluated, validation)'
+- at: 2027-01-01 14:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares hold, managed)'
+- at: 2027-01-01 14:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''oc-feed-stage-machine'' (backlog/failed shares machine, stage)'
+- at: 2027-01-01 14:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-llm-packs-constrained-json-output-74391b'' (backlog/idle
+    shares structured)'
+- at: 2027-01-01 14:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares managed)'
+- at: 2027-01-01 14:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-nvme0n1'' (review/done shares counter)'
+- at: 2027-01-01 14:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-sdc'' (review/done shares counter)'
+- at: 2027-01-01 14:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares documented)'
+ref: OPS-3959
