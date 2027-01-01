@@ -978,16 +978,51 @@ class StagedDispatchShellTest(unittest.TestCase):
         self.assertIn("litellm-chaba.env", prefix)
         self.assertIn("litellm-keys.env", prefix)
         self.assertIn("litellm-devnest.env", prefix)
+        self.assertIn("litellm-paid.env", prefix)
         self.assertIn(
             "export LITELLM_KEY=${LITELLM_KEY_DEVNEST:-${LITELLM_KEY_ADA:-${LITELLM_KEY_CHABA:-${LITELLM_KEY:-}}}}",
             prefix,
         )
+        prefix_paid, err_paid = m._opencode_key_shell("", paid=True)
+        self.assertEqual(err_paid, "")
+        self.assertIn("litellm-paid.env", prefix_paid)
+        self.assertIn("export LITELLM_KEY=${LITELLM_KEY_PAID:-};", prefix_paid)
+        self.assertNotIn("LITELLM_KEY_DEVNEST", prefix_paid)
+        self.assertNotIn("LITELLM_KEY_ADA", prefix_paid)
+        prefix_paid_exp, err_paid_exp = m._opencode_key_shell("paid")
+        self.assertEqual(err_paid_exp, "")
+        self.assertIn("export LITELLM_KEY=${LITELLM_KEY_PAID:-};",
+                      prefix_paid_exp)
         prefix_ada, err_ada = m._opencode_key_shell("ada")
         self.assertEqual(err_ada, "")
         self.assertIn("export LITELLM_KEY=${LITELLM_KEY_ADA:-};", prefix_ada)
         prefix_bad, err_bad = m._opencode_key_shell("bogus")
         self.assertEqual(prefix_bad, "")
         self.assertIn("unknown profile credential alias", err_bad)
+
+    def test_unit_shell_paid_frontier_routes_dedicated_key(self):
+        m = _load("runner-agent.py")
+        with tempfile.TemporaryDirectory() as td:
+            taskdir = Path(td) / "task"
+            taskdir.mkdir()
+            (taskdir / "meta.json").write_text(json.dumps({"card": "c"}))
+            wt = Path(td) / "wt"
+            (wt / "v").mkdir(parents=True)
+            (wt / "v/verify.py").write_text("def verify(x): return {}")
+            env = {"id": "job", "timeout_s": 60,
+                   "model": "litellm/or-claude-fable-5.1",
+                   "verifier": {"ref": "v/verify.py"}}
+            with mock.patch.object(m, "opencode_bin",
+                                   return_value="/usr/bin/opencode"), \
+                    mock.patch.object(m, "sh",
+                                      return_value=_proc(0)) as sh:
+                _, _, err = m.launch_profile_dispatch(
+                    _card(lane="paid_frontier"), env, taskdir, wt, "tid-paid")
+            self.assertEqual(err, "")
+            shell = sh.call_args.args[0][-1]
+            self.assertIn("litellm-paid.env", shell)
+            self.assertIn("export LITELLM_KEY=${LITELLM_KEY_PAID:-};", shell)
+            self.assertNotIn("LITELLM_KEY_DEVNEST", shell)
 
     def test_unit_shell_explicit_alias_and_invalid_alias(self):
         m = _load("runner-agent.py")
