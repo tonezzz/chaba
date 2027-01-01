@@ -1,0 +1,34 @@
+{
+  "unit": "ansible/playbooks/iperf3-lan-ufw.yml",
+  "purpose": "Phase 2 of SYS-3649/OPS-3700: install iperf3 + LAN-only UFW allow 5201/tcp from 192.168.2.0/24 on Home LAN hosts (workstations:portable minus macos/disabled/phones = tony-dell, tony-omen, tony-macbook, mn01); read-only DRIFT-AUDIT verdict by default, gated apply.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Read-only by default: iperf3_lan_ufw_apply defaults false; all probes (which iperf3, ufw status) are command+changed_when:false+check_mode:false+failed_when:false; drift computed into facts and emitted as a canonical DRIFT-AUDIT debug line for converge-check.",
+    "Apply is double-gated: iperf3_lan_ufw_apply|bool AND needs_* drift flags, plus an assert refusing unscoped apply runs (ansible_limit must be non-empty) — matches target_policy '--limit or explicit group'.",
+    "Firewall change is minimal and declared: community.general.ufw allow tcp 5201 src 192.168.2.0/24 only, comment-tagged; never enables UFW where inactive (needs_ufw requires ufw_active) — tony-macbook safe.",
+    "Declare-verify symmetry satisfied: the 5201/tcp LAN rule is declared in ssot.security.tony-dell.yml / ssot.security.mn01.yml / ssot.security.tony-omen.yml, and iperf3 is a declared tool in ssot.host-tools.yml — the playbook converges hosts toward declared SSOT state.",
+    "community.general collection pinned in ansible/requirements.yml (14.0.1); module name community.general.ufw is correct.",
+    "Header documents exact gated-apply command with -e card_id= (traceability intended even though not asserted).",
+    "yaml.safe_load OK."
+  ],
+  "drift_or_risk": [
+    "Gated apply lacks the card_id/card_ref assert: -e iperf3_lan_ufw_apply=true mutates packages + firewall with only the --limit scope assert — var_contract.gated_apply requires card_id or card_ref (the header even shows -e card_id= in the example but nothing enforces it). Same gap class fixed across mn01-base/memory-prepare/netdata-*/immich-* 2026-12-29/30.",
+    "gather_facts:false + become:false at play level with per-task become:true — correct minimal-privilege shape.",
+    "ansible-playbook --syntax-check on this host (tony-omen) fails at module resolution: community.general collection is not installed here (requirements.yml pins it; the canonical controller tony-dell has it). Not playbook drift — environment limitation; yaml parse + task/module names verified manually.",
+    "Not registered in playbook_registry (curated — informational)."
+  ],
+  "verdict": "drift",
+  "followups": [
+    {
+      "kind": "card",
+      "ref": "see card filed via board-api POST /card (conformance-gated-apply-card-asserts)",
+      "note": "Add 'Require card traceability for a gated apply run' assert (card_id or card_ref, when iperf3_lan_ufw_apply|bool and not ansible_check_mode) mirroring mn01-base.yml."
+    }
+  ],
+  "children": [],
+  "evidence": "read of playbook + ssot.security.{tony-dell,mn01,tony-omen}.yml + ssot.host-tools.yml + ansible/requirements.yml + inventory group resolution; yaml.safe_load OK; ansible-playbook --syntax-check --check rc=4 on tony-omen solely due to missing community.general collection locally (module unresolved, not a playbook error)"
+}

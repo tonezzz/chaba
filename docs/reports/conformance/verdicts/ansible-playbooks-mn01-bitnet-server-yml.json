@@ -1,0 +1,28 @@
+{
+  "unit": "ansible/playbooks/mn01-bitnet-server.yml",
+  "purpose": "Converge the BitNet b1.58 CPU inference server (bitnet.cpp llama-server, OpenAI-compatible :11680 tailnet-bound) on mn01 for nestcode stage-1 evals: pinned cmake tarball, microsoft/BitNet clone + llama.cpp submodule, 1.13GiB I2_S GGUF, stub UI dist, Release build (-j2 for the swapless host), user unit install/enable/start. Read-only provisioning report by default; apply gated.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Textbook gated-apply conformance: mn01_bitnet_apply defaults false; EVERY mutating task (dirs, downloads, clone, submodule, build, copy, unit install, systemd enable/start) carries `when: mn01_bitnet_apply | bool`; default run is a pure stat+MemAvailable report.",
+    "Full var_contract.gated_apply enforcement: scope assert (inventory_hostname == 'mn01' + ansible_limit non-empty) AND 'Require card traceability' assert requiring card_id or card_ref whenever apply=true and not check_mode (tags: always) — exactly the pattern codified by the 2026-12-29/30 conformance fixes.",
+    "Declare-verify symmetry exemplary: bitnet-server.service is declared in ssot.audit.hosts.yml mn01 expected_services (line ~1855) with the playbook named as owner and the MemoryMax=3G OOM-victim rationale; the unit file in ansible/files/mn01/user-units/ carries a 'Managed by chaba/ansible' marker.",
+    "Consumer proof built in: post-apply task reports systemctl --user is-enabled/is-active + curl /health on the tailnet endpoint.",
+    "Careful host-fit engineering documented in comments: 7.1GiB/no-swap reality vs the card's '14GB' claim, -j2 build jobs after a verified earlyoom kill, LLAMA_BUILD_COMMON+TOOLS+SERVER flag requirement discovered empirically, stub UI dist rationale (no published llama-ui dist ships loading.html), per-slot -c 4096 ctx fix.",
+    "Idempotent-ish apply: creates-guards on clone/extract/model download, size assert on the GGUF (1187801280B), reconfigure-every-apply for build flags, restart only when unit/binary changed.",
+    "Rollback path stated in header (disable+rm unit+bin+daemon-reload, optional full removal).",
+    "ansible-playbook --syntax-check --check rc=0; yaml.safe_load OK."
+  ],
+  "drift_or_risk": [
+    "command/shell-class mutations (git clone, curl model download, cmake build) can never be auto-applied by converge-check — correctly gated anyway; noted only because it means drift in build artifacts is detected by this playbook's own stat report, not the census module scan.",
+    "mn_home hardcoded /home/tony — correct for mn01 (single-user host) but not parameterized; acceptable for a single-host playbook.",
+    "No checksum/signature verification on the 1.13GB GGUF beyond byte-size assert — size-only integrity; HF resolve URL is the trust anchor. Low risk for an eval artifact; noted."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read of playbook + unit file ansible/files/mn01/user-units/bitnet-server.service + ssot.audit.hosts.yml mn01 block + card archive nestcode-bitnet-cpp-unit comms (live apply runs rc=0 recorded); yaml.safe_load OK; ansible-playbook --syntax-check --check rc=0"
+}

@@ -1,0 +1,32 @@
+{
+  "unit": "ansible/playbooks/deploy-agy-cli.yml",
+  "purpose": "Distribute the controller's unmodified ~/.local/bin/agy binary to Linux x86_64 runner hosts for AGY_LANES=1 lanes; checksum-gated copy, per-host arch + pclmulqdq asserts.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Idempotent checksum-gated copy (ansible.builtin.copy src->dest mode 0755) — the 'copy IS the converge' pattern accepted for deploy-mcp-scripts.yml.",
+    "Real preflight asserts: controller binary exists (delegate_to localhost stat), target arch == x86_64, and /proc/cpuinfo pclmulqdq probe — correctly fails loudly on idc02 whose QEMU CPU lacks the flag (documented in host_vars/idc02/vars.yml).",
+    "serial:1 + any_errors_fatal:false — one bad host doesn't abort the fleet; become:false user-space install under ~/.local/bin matches the agy lane's user-level posture.",
+    "Version probe + per-host report at the end; check_mode-aware (version probe skipped under --check).",
+    "ansible-playbook --syntax-check --check rc=0; yaml.safe_load OK."
+  ],
+  "drift_or_risk": [
+    "Host scope does not match the declared AGY_LANES=1 set: `hosts: all:!disabled:!macos:!phones` resolves to tony-dell, tony-omen, con01, idc02, idc03, tony-macbook, mn01 — but only tony-dell/tony-omen/con01/tony-macbook/mn01 carry agy-lane.conf (AGY_LANES=1) in host_vars. idc03 has NO agy lane and would receive the binary anyway (x86_64+pclmulqdq pass); idc02 fails the assert every run (expected, but noisy). There is no `agy_hosts` inventory group — lane membership lives only in per-host runner-agent drop-in vars, invisible to playbook targeting.",
+    "Ungated: no *_apply/*_approved var and no card_id/card_ref assert. The ungated-copy precedent (deploy-mcp-scripts.yml) is registry-declared and copies a repo-managed file pool; this play ships a controller-local binary to a broader-than-intended host set, so the missing gate is riskier here.",
+    "Not registered in playbook_registry; no SSOT declaration of which hosts should carry the agy binary (ssot.devnest-lanes.yml says 'runner hosts with AGY_LANES=1 + agy CLI' but nothing machine-readable binds playbook scope to that set).",
+    "src path is controller-local absolute (/home/tony/.local/bin/agy) — correct per design but means the playbook only works from a controller where tony's agy exists; documented in header, acceptable."
+  ],
+  "verdict": "drift",
+  "followups": [
+    {
+      "kind": "card",
+      "ref": "see card filed via board-api POST /card (conformance-deploy-agy-cli-scope-gate)",
+      "note": "Add an agy_hosts inventory group (or host pattern) matching the five AGY_LANES=1 hosts, exclude idc03, and add gated-apply card traceability per var_contract.gated_apply; register in playbook_registry."
+    }
+  ],
+  "children": [],
+  "evidence": "read of playbook + inventory hosts.yml/host_vars agy-lane.conf entries + ssot.devnest-lanes.yml + requirements; yaml.safe_load OK; ansible-playbook --syntax-check --check rc=0"
+}
