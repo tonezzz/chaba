@@ -1,7 +1,7 @@
 id: phone-screen-to-tv-hls-cast
 title: Phone screen -> TV cast lane (Shizuku+rish capture, phone-hosted HLS)
 column: backlog
-updated: 2027-01-02 04:36
+updated: 2027-01-02 04:46
 brief: 'Cast the Honor phone''s live screen to TONY-TV (Chromecast media_player.tony_tv_cast) with the phone as
   the only host — no tony-omen/dell in the data path. Verified 2026-12-29/30: Termux uid cannot capture (screenrecord
   ''ERROR: no display'', screencap fails); ffmpeg+python3 present; path = Shizuku+rish shell-uid capture -> ffmpeg
@@ -107,12 +107,6 @@ action:
     spec_cov_carded: phone-screen-to-tv-hls-cast-spec-gap
     stale_running: 2027-01-01 01:01
 comms:
-- at: 2026-12-31 02:30
-  from: chaba
-  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as phone-screen-to-tv-hls-cast-spec-gap
-    (4 item(s): CAPTURE: Shizuku APK + rish shell-uid screenrecord on device; MANUAL/TONY STEPS: Shizuku install,
-    wireless-debug start, DHCP reservation, TV plug; VERIFY: on-device h264 proof, LAN curl 200, play_media->TV,
-    latency, clean stop, svc respawn; Deploy via phone-node.yml deploy-stack)'
 - at: 2026-12-31 07:51
   from: tony
   text: 'answered cast-lane-code-is-complete-locally-verif-b475dc: I will do the phone steps now — re-dispatch deploy-stack
@@ -813,6 +807,11 @@ comms:
 - at: 2027-01-02 04:36
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from canonical origin/master (/home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py)
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means the snapshot is genuinely
+    behind master or pinned to an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2027-01-02 04:46
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from canonical origin/master (/home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py)
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means the snapshot is genuinely
     behind master or pinned to an unpinned source (runner-tooling.manifest.json), not a missing scp'
 ref: MED-3756
