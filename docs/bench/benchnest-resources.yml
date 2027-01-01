@@ -48,6 +48,18 @@ policy:
     verdict: fallback_to_l0
     flag_in_mddb: circuit_breaker_triggered
   promote_gate:
+    status: retired
+    retired_on: "2027-01-01"
+    retired_reason: >-
+      Tony decision: promotion hunt called. On the pinned evalset
+      (scripts/bench-kanban-triage-evalset.json) l0 and flash-lite tied at
+      acc=0.760/unsafe=0.000; under adjudicated live gold both scored
+      0.440/0.000. LLM lanes show no accuracy edge over the free
+      deterministic baseline on comms-only evidence — keep l0 as the door.
+      The daily bench continues as a regression monitor for l0/taxonomy;
+      clean_streaks and --emit-inbox promotion signals are inert.
+      Revisit only if LLM lanes get richer evidence (full spec/title/all
+      comms) and beat l0 on the evalset.
     min_macro_f1: 0.688
     unsafe_rate_max: 0.0
     min_clean_runs: 3
