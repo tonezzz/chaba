@@ -16,13 +16,56 @@ spec: 'Read-only analysis. Summarize the last 24 hours of LiteLLM gateway usage 
 ansible: 'na: uncategorized — triage on first touch'
 action:
   type: dispatch
-  status: idle
-  queued_at: 1798770001
+  status: queued
+  queued_at: 1798770079
   touched_paths:
   - docs/ssot/infrastructure/ssot.llm-gateway.yml
   - host:idc02
   task_class: report_triage
   lane: free_lane
+  executor: opencode
+  agent_profile: ops-bounded-report
+  artifact: evals/opencode-lane/out/oc-canary-litellm-spend-20270101.json
+  lane_envelope:
+    id: oc-canary-litellm-spend-20270101
+    card: oc-canary-litellm-spend-20270101
+    task_class: report
+    stage: S1
+    target_host: idc02
+    executor: opencode
+    profile: ops-bounded-report
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_debug
+    - mcp_health
+    - mcp_get_file
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/oc-canary-litellm-spend-20270101.json
+      schema: 'evals/opencode-lane/profiles/ops-bounded-report/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/verifiers/contract_check.py
+    escalation:
+      on_fail: retry_then_manual
+      allowed_on_fail:
+      - retry_then_manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
 comms:
 - at: 2027-01-01 09:19
   from: chaba
@@ -125,6 +168,19 @@ comms:
 - at: 2027-01-01 09:21
   from: tony
   text: put on hold
+- at: 2027-01-01 09:21
+  from: chaba
+  text: staged lane_envelope (profile=ops-bounded-report model=litellm/gemini-3.5-flash-lite stage=S1 lane_pool=con01/idc02/idc03/mn01/tony-dell/tony-macbook/tony-omen
+    executor=opencode)
+- at: 2027-01-01 09:21
+  from: tony
+  text: queued for processing
+- at: 2027-01-01 09:21
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): mddb-embed-coldcopy-delete-20261227 (host:idc02);
+    oc-canary-litellm-spend-v3-20270101 (docs/ssot/infrastructure/ssot.llm-gateway.yml, host:idc02); oc-degraded-mode-canary-litellm-spend-20261231
+    (host:idc02); opencode-phone-termux-proxy-durable-spec-gap (host:idc02) — auto-extracted hints, verify before
+    parallel dispatch'
 ref: OPS-3914
 spec_verified: '2027-01-01'
 auto_done_when:
