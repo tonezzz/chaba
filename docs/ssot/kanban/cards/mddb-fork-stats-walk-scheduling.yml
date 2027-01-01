@@ -1,7 +1,7 @@
 id: mddb-fork-stats-walk-scheduling
 title: 'mddb-fork: stats-walk scheduling — post-boot warmup gate + low-traffic window'
-column: doing
-updated: 2027-01-02 00:25
+column: review
+updated: 2027-01-02 00:32
 brief: TTL alone cannot gate the first-demand post-restart stats walk, which lands inside the fragile boot window
   next to the vector rebuild — schedule/defer it instead.
 priority: medium
@@ -676,11 +676,21 @@ comms:
     lineage) gates walkStats starts on MDDB_STATS_WARMUP_S=900 + vector-load settle + optional MDDB_STATS_WINDOW=HH:MM-HH:MM;
     deferred walks self-fire, stale/pending still served, nextAfter log reflects the window. Delivered as docs/ssot/jobs/mddb/2027-01-01-stats-walk-scheduling.patch
     + .yml (no push per dispatch rules). go build/vet clean, go test ./services/mddbd green (470s). NOT '
+- at: 2027-01-02 00:32
+  from: con01
+  text: 'finished (ok): exit=0 : ~/.local/share/devin-dispatch/tasks/20270101-235723-goal-make-the-whole-database-s/transcript.json
+    | devin-task'
+- at: 2027-01-02 00:32
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2027-01-02 00:32
+  from: chaba
+  text: 'session-end checkpoint 982d27a2: 1 leftover file(s) committed'
 spec_verified: '2026-12-29'
 ansible: 'na: mddb-fork behavior change; rollout/deploy handled separately'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798727034
   lane: devin
   lane_source: fallback
@@ -688,6 +698,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20270101-235723-goal-make-the-whole-database-s
+  result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20270101-235723-goal-make-the-whole-database-s/transcript.json
+    | devin-task-20270101-235723-goal-make-the-whole-database-s.service: Consumed 8min 11.002s CPU time, 2.0G memory
+    peak, 0B memory swap peak.'
+  verified: true
 claim:
   since: 2027-01-01 23:56
-  session: 20270101-235723-goal-make-the-whole-database-s
+review_kind: verify

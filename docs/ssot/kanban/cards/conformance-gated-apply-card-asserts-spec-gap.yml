@@ -1,0 +1,125 @@
+id: conformance-gated-apply-card-asserts-spec-gap
+title: 'conformance-gated-apply-card-asserts: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2027-01-02 00:32
+brief: 'Auto-carded by merge-sweep: dispatch 20270102-002448-two-conformance-drift-verdicts covered only part of
+  conformance-gated-apply-card-asserts''s spec — these items were declared not-done/partial in its outcome doc.'
+ansible: 'na: uncategorized — triage on first touch'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of conformance-gated-apply-card-asserts — spec_coverage gap declared by dispatch 20270102-002448-two-conformance-drift-verdicts
+  (outcome doc dispatch-outcome-20270102-002448-two-conformance-drift-verdicts.md).
+
+  Parent card: docs/ssot/kanban/cards/conformance-gated-apply-card-asserts.yml — read its spec and comms for full
+  context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=conformance-gated-apply-card-asserts sig=7b7d13ca79b23dfd run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Verify: ansible-playbook --syntax-check --check rc=0 for both; yaml.safe_load OK
+
+
+  --- parent spec (context) ---
+
+  Two conformance drift verdicts share one fix class — gated applies missing var_contract.gated_apply card traceability:
+
+  - docs/reports/conformance/verdicts/ansible-playbooks-devin-desktop-health-yml.json (health_apply=true pins chat.defaultConfiguration
+  on devin_desktop_hosts)
+
+  - docs/reports/conformance/verdicts/ansible-playbooks-iperf3-lan-ufw-yml.json (iperf3_lan_ufw_apply=true installs
+  iperf3 + UFW 5201/tcp LAN rule)
+
+
+  Do (mirror ansible/playbooks/mn01-bitnet-server.yml ~lines 80-92 or mn01-base.yml):
+
+  1. devin-desktop-health.yml: add pre_tasks assert requiring card_id or card_ref when health_apply|bool and not
+  ansible_check_mode (tags: always). Keep --check preview working — converge-check/census must not break.
+
+  2. iperf3-lan-ufw.yml: same assert for iperf3_lan_ufw_apply|bool (the --limit scope assert already exists; add
+  card traceability beside it).
+
+  3. Update both headers usage examples to show -e card_id=<id>.
+
+  4. Verify: ansible-playbook --syntax-check --check rc=0 for both; yaml.safe_load OK; confirm asserts fire on apply
+  and skip under --check.
+
+
+  Note: iperf3 syntax-check on tony-omen fails locally on missing community.general collection (env limitation,
+  pinned in ansible/requirements.yml — verify on tony-dell controller or install the collection).'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - ansible/playbooks/mn01-bitnet-server.yml
+  - ansible/requirements.yml
+  - docs/reports/conformance/verdicts/ansible-playbooks-devin-desktop-health-yml.json
+  - docs/reports/conformance/verdicts/ansible-playbooks-iperf3-lan-ufw-yml.json
+  - docs/ssot/kanban/cards/conformance-gated-apply-card-asserts.yml
+  - host:mn01
+  - host:tony-dell
+  - host:tony-omen
+  status: queued
+  queued_at: 1798824759
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2027-01-02 00:32
+  from: chaba
+  text: classified as devin (fallback conf 0.20)
+- at: 2027-01-02 00:32
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-02 00:32
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-02 00:32
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-02 00:32
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    aihub-bridge-auth-token-activation (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa-spec-gap
+    (host:tony-dell); ansible-fleet-services-drift-fix (host:mn01, host:tony-dell, host:tony-omen) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2027-01-02 00:32
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2027-01-02 00:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-gated-apply-card-asserts'' (review/done shares apply,
+    assert, desktop, iperf3, lan, ufw)'
+- at: 2027-01-02 00:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares alway,
+    break, mode, safe, yaml)'
+- at: 2027-01-02 00:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-host-roles-missing-fleet-servers-20261230'' (backlog/idle
+    shares alway, preview, server)'
+- at: 2027-01-02 00:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-fwd21-recheck-2027-01-21'' (backlog/idle shares
+    fire, parent)'
+- at: 2027-01-02 00:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares confirm, gen)'
+- at: 2027-01-02 00:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-key-rotation-jan21-ada-ha-tony'' (backlog/idle shares env, fire,
+    limit)'
+- at: 2027-01-02 00:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''post-nvidia-driver-update-regenerate-roo-7241ee'' (backlog/idle
+    shares break, task, yaml)'
+- at: 2027-01-02 00:32
+  from: chaba
+  text: auto-carded from conformance-gated-apply-card-asserts's spec_coverage gap — dispatch 20270102-002448-two-conformance-drift-verdicts
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20270102-002448-two-conformance-drift-verdicts.md)
+    carry the context
+ref: OPS-4003
