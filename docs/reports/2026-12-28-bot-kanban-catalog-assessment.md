@@ -1,6 +1,13 @@
 # Bot, Agent & Pilot Catalog — Real Kanban Card Processing Assessment
 
-**Date:** 2026-12-28 *(refreshed 2026-12-30 — delta in §1)*  
+**Date:** 2026-12-28 *(refreshed 2026-12-30 — delta in §1; 2027-01-01 Hermes live promotion below)*
+
+## 2027-01-01 Live Promotion Update (`hermesbot` → `lanes.hermes`)
+
+- **`hermesbot` is now live in production on `idc02`** for `OPS-1477` (`lesson-polish-run`), replacing Devin on that recurring card.
+- **PR trail:** `#531` (catalog baseline), `#604` (pilots v1 17/18 → v2 18/18 + `executor=hermes` wiring + shadow canary), `#615` (`taskdir/exit_code` closeout persistence), `#617` (`merge-sweep` non-git skip), `#620` (live `OPS-1477` cutover, `rt_launch` env propagation, `/lesson` `format=wikitext` + `no_th=true`, `runner_lane_only` Ansible selector), `#702` (default `--max-lessons` `10` → `30`).
+- **Live proof:** shadow canaries `OPS-3822` & `OPS-3829` both passed `1/1` (`exit_code=0`, `done`); first live production run `OPS-3910` (`2027-01-01 07:45`) cleared **`10/10`** `R1:overdue` lessons to `CLEAN` in `live-upsert` mode (median `9.2s`/lesson, spot-checked `lesson-049482bc8bc7`: `thai_count=1`, `flags=[]`).
+- **Operations guide:** `docs/kb/hermes-lesson-polish-lane.md` (indexed in MDDB `kb-operations`). `clawbot`, `cline-kanban`, `copilot --acp`, `open-swe`, and `openmausbot` remain unchanged.  
 **Branch:** `feat/bot-kanban-catalog-assessment`  
 **Scope:** Fleet-wide catalog of live Kanban executors, decision-plane routers, assistant/lifecycle bots, and pilot/evaluated external bots (`clawbot`/OpenClaw, `hermesbot`/Hermes Agent, `cline-kanban`, `copilot --acp`, `open-swe`, `openmausbot`), evaluated against Chaba's live Kanban workload and single-writer execution rails.  
 **Related SSOT:** `docs/ssot/infrastructure/ssot.devnest-lanes.yml`, `docs/ssot/kanban/ssot.kanban.yml`, `docs/ssot/infrastructure/ssot.ada-participation.yml`, `docs/kb/cheap-agent-cascade.md`, `docs/kb/opencode-lane-model-notes.md`.
