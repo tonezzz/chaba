@@ -1,7 +1,7 @@
 id: mn01-no-swap-vs-current-workload
 title: 'mn01: no-swap-by-design vs current 7.1G workload — earlyoom killing user services'
-column: review
-updated: 2027-01-01 10:14
+column: done
+updated: 2027-01-01 13:20
 brief: 'mn01 runs 7.1G RAM / 0 swap by declared design (health_expect_zram: false), but the workload has outgrown
   it: Home Assistant 551M + Wine Windows VM (VMS.exe) ~700M @38% CPU + bitnet-llama 380M + localsearch ~300M + netdata
   + notebooklm-mcp. MemAvailable hovers ~880M (~12%) — right at earlyoom''s -m 10 threshold, so SIGTERMs fire on
@@ -19,7 +19,7 @@ spec: 'Decide whether mn01 keeps no-swap or gains zram. Evidence: ansible/invent
 ansible: 'na: uncategorized — triage on first touch'
 action:
   type: dispatch
-  status: idle
+  status: done
   queued_at: 1798772947
   touched_paths:
   - ansible/inventory/host_vars/mn01/vars.yml
@@ -101,6 +101,9 @@ comms:
 - at: 2027-01-01 10:14
   from: tony
   text: moved backlog -> review
+- at: 2027-01-01 13:20
+  from: tony
+  text: closed by tony
 ref: OPS-3924
 spec_verified: '2027-01-01'
 review_kind: verify
