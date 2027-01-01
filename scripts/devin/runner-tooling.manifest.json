@@ -1,7 +1,7 @@
 {
   "schemaVersion": 2,
   "updated": "2027-01-01",
-  "purpose": "Fleet tooling catalog v2 (card fleet-tooling-catalog-v2, OPS-3151): the single registry for managed ~/.local/bin tools. tools = content-pinned runner tools \u2014 a change to any source MUST bump its sha256 in the SAME commit (tests/board/test_runner_tooling_contract.py, sync-runner-tools.sh pin gate, runner-fleet-health.py all enforce). deploys = repo->bin copies outside the pin set (migrated from the retired local-bin-deploys.manifest.json); expected bytes are sha256(repo source), computed live \u2014 no pin to bump. external = pointers into ssot.software-versions.yml (probe/policy stay there). catalog_only = ansible-rendered/content:-inline/host-local installs with no single byte source to hash (OPS-3186) \u2014 presence cataloged per declared hosts, bytes intentionally unchecked, never a deploy target. class: required = absence is drift; leaf = update-only/absence tolerated; catalog-only = referenced, never byte-managed. delivery declares the write path(s): ansible playbook | repo-sync (sync-runner-tools.sh on git-safe-pull) | self-update | manual. package_managed feeds the uncataloged-binary audit's exclusion set.",
+  "purpose": "Fleet tooling catalog v2 (card fleet-tooling-catalog-v2, OPS-3151): the single registry for managed ~/.local/bin tools. tools = content-pinned runner tools — a change to any source MUST bump its sha256 in the SAME commit (tests/board/test_runner_tooling_contract.py, sync-runner-tools.sh pin gate, runner-fleet-health.py all enforce). deploys = repo->bin copies outside the pin set (migrated from the retired local-bin-deploys.manifest.json); expected bytes are sha256(repo source), computed live — no pin to bump. external = pointers into ssot.software-versions.yml (probe/policy stay there). catalog_only = ansible-rendered/content:-inline/host-local installs with no single byte source to hash (OPS-3186) — presence cataloged per declared hosts, bytes intentionally unchecked, never a deploy target. class: required = absence is drift; leaf = update-only/absence tolerated; catalog-only = referenced, never byte-managed. delivery declares the write path(s): ansible playbook | repo-sync (sync-runner-tools.sh on git-safe-pull) | self-update | manual. package_managed feeds the uncataloged-binary audit's exclusion set.",
   "tools": {
     "runner_agent": {
       "source": "scripts/board/runner-agent.py",
@@ -287,7 +287,7 @@
         "tony-dell"
       ],
       "required": true,
-      "deploy": "ansible:tony-omen-base.yml (omen); manual on tony-dell",
+      "deploy": "ansible:tony-omen-base.yml (omen) + ansible:local-bin-repo-converge.yml (dell leg)",
       "class": "required",
       "delivery": [
         "ansible",
@@ -1119,7 +1119,7 @@
         "con01"
       ],
       "required": false,
-      "deploy": "manual (cross-host copy of ansible/files/tony-omen/local-bin/sidecar-collector \u2014 no ansible/files/con01 source yet)",
+      "deploy": "ansible:local-bin-repo-converge.yml (cross-host copy)",
       "class": "leaf",
       "delivery": [
         "manual"
@@ -1226,7 +1226,7 @@
         "tony-omen"
       ],
       "required": false,
-      "deploy": "manual (cross-host copy of ansible/files/tony-dell/local-bin/mcp-debug-h3-sync.sh \u2014 canonical deploy is tony-dell-base.yml)",
+      "deploy": "ansible:local-bin-repo-converge.yml (cross-host copy)",
       "class": "leaf",
       "delivery": [
         "manual"
@@ -1266,7 +1266,7 @@
         "tony-omen"
       ],
       "required": false,
-      "deploy": "manual (ansible/files/gpu-llama-worker.py; installer playbook archived \u2014 tony-omen-gpu-llama-worker.yml)",
+      "deploy": "ansible:local-bin-repo-converge.yml",
       "class": "leaf",
       "delivery": [
         "manual"
@@ -1306,7 +1306,7 @@
         "tony-omen"
       ],
       "required": false,
-      "deploy": "manual (cross-host copy of ansible/files/tony-dell/local-bin/nbapi \u2014 canonical deploy is tony-dell-base.yml)",
+      "deploy": "ansible:local-bin-repo-converge.yml (cross-host copy)",
       "class": "leaf",
       "delivery": [
         "manual"
@@ -1319,7 +1319,7 @@
         "tony-omen"
       ],
       "required": false,
-      "deploy": "manual (cross-host copy of ansible/files/tony-dell/local-bin/nlm \u2014 canonical deploy is tony-dell-base.yml)",
+      "deploy": "ansible:local-bin-repo-converge.yml (cross-host copy)",
       "class": "leaf",
       "delivery": [
         "manual"
@@ -1332,7 +1332,7 @@
         "tony-omen"
       ],
       "required": false,
-      "deploy": "manual (cross-host copy of ansible/files/tony-dell/local-bin/nlm-add \u2014 canonical deploy is tony-dell-base.yml)",
+      "deploy": "ansible:local-bin-repo-converge.yml (cross-host copy)",
       "class": "leaf",
       "delivery": [
         "manual"
@@ -1410,7 +1410,7 @@
         "tony-omen"
       ],
       "required": false,
-      "deploy": "manual (ansible/files/tony-omen/local-bin/open-jev-reclaim.sh; installer playbook archived \u2014 open-jev-guard.yml)",
+      "deploy": "ansible:local-bin-repo-converge.yml",
       "class": "leaf",
       "delivery": [
         "manual"
@@ -1423,7 +1423,7 @@
         "tony-dell"
       ],
       "required": false,
-      "deploy": "manual (cross-host copy of ansible/files/tony-omen/local-bin/plug-watch.py \u2014 canonical deploy is tony-omen-base.yml)",
+      "deploy": "ansible:local-bin-repo-converge.yml (cross-host copy)",
       "class": "leaf",
       "delivery": [
         "manual"
@@ -1436,7 +1436,7 @@
         "tony-dell"
       ],
       "required": false,
-      "deploy": "manual (cross-host copy of ansible/files/tony-omen/local-bin/ha-stall-watchdog.sh \u2014 canonical deploy is tony-omen-base.yml)",
+      "deploy": "ansible:local-bin-repo-converge.yml (cross-host copy)",
       "class": "leaf",
       "delivery": [
         "manual"
@@ -1449,7 +1449,7 @@
         "tony-dell"
       ],
       "required": false,
-      "deploy": "manual (cross-host copy of ansible/files/tony-omen/local-bin/cast-ha-selected.sh \u2014 canonical deploy is tony-omen-base.yml)",
+      "deploy": "ansible:local-bin-repo-converge.yml (cross-host copy)",
       "class": "leaf",
       "delivery": [
         "manual"
@@ -1462,7 +1462,7 @@
         "tony-dell"
       ],
       "required": false,
-      "deploy": "manual (cross-host copy of ansible/files/tony-omen/local-bin/cast-browser-server.mjs \u2014 canonical deploy is tony-omen-base.yml)",
+      "deploy": "ansible:local-bin-repo-converge.yml (cross-host copy)",
       "class": "leaf",
       "delivery": [
         "manual"
@@ -1489,7 +1489,7 @@
         "tony-omen"
       ],
       "required": false,
-      "deploy": "manual (failover standby copy of ansible/files/idc03/local-bin/yomi-backup.sh \u2014 canonical deploy is idc03-base.yml)",
+      "deploy": "ansible:local-bin-repo-converge.yml (failover standby copy)",
       "class": "leaf",
       "delivery": [
         "manual"
@@ -1607,7 +1607,7 @@
       "delivery": [
         "manual"
       ],
-      "note": "~/.local/bin copy drifts from repo (installed 2026-12-26); ssot.jobs.yml execs the repo path directly \u2014 bin copy is convenience only"
+      "note": "~/.local/bin copy drifts from repo (installed 2026-12-26); ssot.jobs.yml execs the repo path directly — bin copy is convenience only"
     },
     "tony_dell_mcp_health": {
       "dest": "tony-dell-mcp-health.sh",
@@ -1622,7 +1622,7 @@
       "delivery": [
         "manual"
       ],
-      "note": "name says dell but installed on omen too; prior classification needs_decision \u2014 declared leaf pending promote/rename decision"
+      "note": "name says dell but installed on omen too; prior classification needs_decision — declared leaf pending promote/rename decision"
     },
     "yt_live": {
       "dest": "yt-live.sh",
@@ -1688,33 +1688,33 @@
       "bins": [
         "opencode"
       ],
-      "note": "versioned probe/latest/actuator/policy live in ssot.software-versions.yml; binary at ~/.opencode/bin (outside ~/.local/bin) \u2014 catalog-only pointer"
+      "note": "versioned probe/latest/actuator/policy live in ssot.software-versions.yml; binary at ~/.opencode/bin (outside ~/.local/bin) — catalog-only pointer"
     },
     "opencode_cli_npm": {
       "catalog": "docs/ssot/infrastructure/ssot.software-versions.yml",
       "bins": [
         "opencode"
       ],
-      "note": "npm global @opencode/cli; host-divergent ownership (report policy) \u2014 pointer only"
+      "note": "npm global @opencode/cli; host-divergent ownership (report policy) — pointer only"
     },
     "openchamber_web": {
       "catalog": "docs/ssot/infrastructure/ssot.software-versions.yml",
       "bins": [
         "openchamber"
       ],
-      "note": "npm global @openchamber/web; idc02 contract-pinned, tony-dell unmanaged soak \u2014 pointer only"
+      "note": "npm global @openchamber/web; idc02 contract-pinned, tony-dell unmanaged soak — pointer only"
     },
     "devin_cli": {
       "catalog": "docs/ssot/infrastructure/ssot.software-versions.yml",
       "bins": [
         "devin"
       ],
-      "note": "~/.local/bin/devin vendor self-update; version probe + update playbook live in ssot.software-versions.yml \u2014 pointer only, never byte-pinned"
+      "note": "~/.local/bin/devin vendor self-update; version probe + update playbook live in ssot.software-versions.yml — pointer only, never byte-pinned"
     },
     "devin_desktop": {
       "catalog": "docs/ssot/infrastructure/ssot.software-versions.yml",
       "bins": [],
-      "note": ".deb via windsurf-stable apt repo; approval-gated update \u2014 pointer only"
+      "note": ".deb via windsurf-stable apt repo; approval-gated update — pointer only"
     }
   },
   "catalog_only": {
@@ -1733,7 +1733,7 @@
       "delivery": [
         "ansible"
       ],
-      "note": "per-host render from ssot.audit.hosts.yml (content differs per host \u2014 observed con01 8KB vs dell 41KB); playbook targets all:!macos:!disabled:!phones. Presence cataloged, bytes intentionally unchecked \u2014 no single repo source to hash."
+      "note": "per-host render from ssot.audit.hosts.yml (content differs per host — observed con01 8KB vs dell 41KB); playbook targets all:!macos:!disabled:!phones. Presence cataloged, bytes intentionally unchecked — no single repo source to hash."
     },
     "fleet_converge": {
       "dest": "fleet-converge.sh",
@@ -1745,7 +1745,7 @@
       "delivery": [
         "ansible"
       ],
-      "note": "frozen leftover per-host renders from the retired fleet converge \u2014 no live writer remains. Presence cataloged; removal is a separate ops decision, not drift."
+      "note": "frozen leftover per-host renders from the retired fleet converge — no live writer remains. Presence cataloged; removal is a separate ops decision, not drift."
     },
     "mcp_health_ssh_bin": {
       "dest": "mcp-health-ssh.sh",
@@ -1756,7 +1756,7 @@
       "delivery": [
         "ansible"
       ],
-      "note": "~/.local/bin leftover render on idc02 from the retired fleet converge. Canonical mcp-health-ssh.sh lives at ansible/files/mcp-scripts/ and deploys to ~/.config/devin/mcp-scripts/ via deploy-mcp-scripts.yml \u2014 different dest dir, not this bin."
+      "note": "~/.local/bin leftover render on idc02 from the retired fleet converge. Canonical mcp-health-ssh.sh lives at ansible/files/mcp-scripts/ and deploys to ~/.config/devin/mcp-scripts/ via deploy-mcp-scripts.yml — different dest dir, not this bin."
     },
     "chaba_session_capture": {
       "dest": "chaba-session-capture",
@@ -1769,7 +1769,7 @@
       "delivery": [
         "ansible"
       ],
-      "note": "content:-inline helper \u2014 body embeds per-host chaba_repo_path_resolved so bytes legitimately differ across hosts (idc03 1870B vs dell/omen 1860B observed). Presence cataloged, bytes unchecked."
+      "note": "content:-inline helper — body embeds per-host chaba_repo_path_resolved so bytes legitimately differ across hosts (idc03 1870B vs dell/omen 1860B observed). Presence cataloged, bytes unchecked."
     },
     "jevos_swap_reclaim": {
       "dest": "jevos-swap-reclaim.sh",
@@ -1791,7 +1791,7 @@
       "delivery": [
         "manual"
       ],
-      "note": "git credential helper for github.com; canonical token slot documented in its header (ssot.secrets.yml). Security-sensitive \u2014 deliberately host-local, never a repo deploy."
+      "note": "git credential helper for github.com; canonical token slot documented in its header (ssot.secrets.yml). Security-sensitive — deliberately host-local, never a repo deploy."
     },
     "archive_pack_py": {
       "dest": "archive-pack.py",
@@ -1965,7 +1965,7 @@
       "delivery": [
         "manual"
       ],
-      "note": "host-local install; prior classification needs_decision \u2014 promote to repo vs keep host-local still open"
+      "note": "host-local install; prior classification needs_decision — promote to repo vs keep host-local still open"
     },
     "disk_offload_wd750g_sh": {
       "dest": "disk-offload-wd750g.sh",
@@ -1988,7 +1988,7 @@
       "delivery": [
         "manual"
       ],
-      "note": "host-local install; prior classification needs_decision \u2014 promote to repo vs keep host-local still open"
+      "note": "host-local install; prior classification needs_decision — promote to repo vs keep host-local still open"
     },
     "fleet_reboot_sh": {
       "dest": "fleet-reboot.sh",
@@ -2021,7 +2021,7 @@
       "delivery": [
         "manual"
       ],
-      "note": "host-local install; prior classification needs_decision \u2014 promote to repo vs keep host-local still open"
+      "note": "host-local install; prior classification needs_decision — promote to repo vs keep host-local still open"
     },
     "gguf_add_pre_py": {
       "dest": "gguf-add-pre.py",
@@ -2070,7 +2070,7 @@
       "delivery": [
         "manual"
       ],
-      "note": "symlink to ~/mcp-debug/mcp-debug.py checkout \u2014 host-local dev tool, bytes intentionally unchecked"
+      "note": "symlink to ~/mcp-debug/mcp-debug.py checkout — host-local dev tool, bytes intentionally unchecked"
     },
     "mddb_embed_verify_24h_post_py": {
       "dest": "mddb-embed-verify-24h-post.py",
@@ -2251,7 +2251,7 @@
       "delivery": [
         "manual"
       ],
-      "note": "host-local install; prior classification needs_decision \u2014 promote to repo vs keep host-local still open"
+      "note": "host-local install; prior classification needs_decision — promote to repo vs keep host-local still open"
     },
     "yt_frame_sh": {
       "dest": "yt-frame.sh",
@@ -2263,7 +2263,7 @@
       "delivery": [
         "manual"
       ],
-      "note": "host-local install; prior classification needs_decision \u2014 promote to repo vs keep host-local still open"
+      "note": "host-local install; prior classification needs_decision — promote to repo vs keep host-local still open"
     },
     "yt_dub_fixmap_th_json": {
       "dest": "yt-dub-fixmap.th.json",
@@ -2274,7 +2274,7 @@
       "delivery": [
         "manual"
       ],
-      "note": "data asset sitting in ~/.local/bin \u2014 not executable; consider relocating next to the script that reads it"
+      "note": "data asset sitting in ~/.local/bin — not executable; consider relocating next to the script that reads it"
     }
   },
   "package_managed": {
@@ -2412,7 +2412,7 @@
       ],
       "scope": "bench",
       "update_policy": "none",
-      "note": "BEN-3291/3293 spike: Rust port of runner-drift-rearm dry-run path; ~90x startup/~10x RSS vs python on small inputs, byte-identical output. Reference artifact \u2014 not deployed, not synced. See scripts/devin/rust-bench/README.md."
+      "note": "BEN-3291/3293 spike: Rust port of runner-drift-rearm dry-run path; ~90x startup/~10x RSS vs python on small inputs, byte-identical output. Reference artifact — not deployed, not synced. See scripts/devin/rust-bench/README.md."
     }
   }
 }

@@ -5,7 +5,9 @@
 # <host>-base.yml local-bin deploys (ansible/files/<host>/local-bin).
 # This playbook covers the THIRD class: runner-tooling.manifest.json
 # `deploys[]` entries whose canonical source is a repo file
-# (scripts/, stacks/) and whose `deploy` field says manual — the
+# (scripts/, stacks/, ansible/files/ — incl. cross-host local-bin
+# copies) and whose `deploy` field says manual or names this
+# playbook — the
 # "host-local convenience copy" class that used to drift silently until
 # the runner bootstrap local-bin sha check flagged it (runner-auto-*
 # review cards, 2026-12-31/2027-01-01).
@@ -18,7 +20,9 @@
 # macOS is excluded (deploy-runner-tools convention): tony-macbook
 # entries keep their existing delivery (LaunchAgent/base playbook or
 # manual) — extend this playbook deliberately if macOS bin copies are
-# wanted.
+# wanted. ansible/files/mcp-scripts/ sources are excluded: those land
+# under ~/.config/devin/mcp-scripts via deploy-mcp-scripts.yml and the
+# ~/.local/bin entry is a symlink this copy would clobber.
 #
 # Idempotent: ansible copy only transfers on content/mtime change.
 # Copy-only, no apply gate, no handlers — wired into converge-check.py
@@ -44,7 +48,7 @@
         lbr_deploys: >-
           {{ _lbr_manifest.deploys | dict2items
              | selectattr('value.deploy', 'search', 'local-bin-repo-converge|manual')
-             | selectattr('value.source', 'match', '^(scripts|stacks)/')
+             | selectattr('value.source', 'match', '^(scripts|stacks|ansible/files/(?!mcp-scripts/))')
              | selectattr('value.hosts', 'contains', inventory_hostname)
              | map(attribute='value') | list }}
 
