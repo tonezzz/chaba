@@ -1115,6 +1115,32 @@ class Feedback(unittest.TestCase):
                               state_dir=state)
         self.assertEqual(rec["decision"]["feedback"]["proposals"], 0)
 
+    def test_feedback_skipped_when_cards_degraded(self):
+        routes = self._routes([])
+        routes["/cards"] = RuntimeError("board-api down")
+        with tempfile.TemporaryDirectory() as td:
+            state = Path(td) / "state"
+            self._seed(state, [[
+                {"id": "a", "kind": "dispatch-candidate",
+                 "verdict": "would-queue", "executor": "devin",
+                 "urgency": 50}]])
+            rec = di.run_once("http://test", Path(td),
+                              fetch=FakeFetch(routes), state_dir=state)
+        self.assertEqual(rec["decision"]["feedback"]["skipped"],
+                         "cards source degraded")
+
+    def test_non_card_ids_not_tracked(self):
+        with tempfile.TemporaryDirectory() as td:
+            state = Path(td) / "state"
+            self._seed(state, [[
+                {"id": "job:tony_dell:checkout-writer-audit",
+                 "kind": "job-failure", "verdict": "would-card",
+                 "urgency": 50}]])
+            rec = di.run_once("http://test", Path(td),
+                              fetch=FakeFetch(self._routes([])),
+                              state_dir=state)
+        self.assertEqual(rec["decision"]["feedback"]["proposals"], 0)
+
     def test_trigger_and_note_stamped(self):
         with tempfile.TemporaryDirectory() as td:
             rec = di.run_once("http://test", Path(td),

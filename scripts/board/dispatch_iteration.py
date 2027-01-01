@@ -1285,7 +1285,12 @@ def _proposal_outcomes(iterations: list, card_by_id: dict,
             if not pid or not isinstance(verdict, str) \
                     or not verdict.startswith("would-"):
                 continue
-            if str(pid).startswith(("__", "canary", "audit")):
+            if str(pid).startswith(("__", "canary", "audit")) \
+                    or ":" in str(pid):
+                # "__"=internal plan rows, canary*/audit*=synthetic
+                # findings, "<ns>:<rest>"=non-card ids (job:host:name)
+                # that can never resolve to a card — tracking them
+                # would read as permanent "gone"/"pending" noise.
                 continue
             e = latest.get(pid)
             if e is None:
@@ -1443,10 +1448,15 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
 
     # Proposal-outcome feedback (OPS-3931): resolve this tick's view of
     # every past would-* proposal against current card state — live
-    # precision instead of waiting for the weekly retro.
-    feedback = _proposal_outcomes(prior_iters, card_by_id,
-                                  payloads.get("queue"), now) \
-        if write_ledger else None
+    # precision instead of waiting for the weekly retro. Skipped when
+    # the cards source is degraded: an empty card map would read every
+    # open proposal as "gone" and poison the stats.
+    cards_ok = bool((health.get("cards") or {}).get("ok"))
+    feedback = (_proposal_outcomes(prior_iters, card_by_id,
+                                   payloads.get("queue"), now)
+                if write_ledger and cards_ok
+                else ({"skipped": "cards source degraded"}
+                      if write_ledger else None))
 
     record = {
         "iteration": iteration_no,
@@ -1525,8 +1535,12 @@ def print_summary(record: dict) -> None:
         print(f"  carried (same verdict as last tick): {s['carried']}")
     fb = d.get("feedback")
     if fb:
-        print(f"  feedback: {fb['proposals']} open proposals — "
-              + ", ".join(f"{k}={v}" for k, v in fb["outcomes"].items()))
+        if fb.get("skipped"):
+            print(f"  feedback: skipped ({fb['skipped']})")
+        else:
+            print(f"  feedback: {fb['proposals']} open proposals — "
+                  + ", ".join(f"{k}={v}"
+                              for k, v in fb["outcomes"].items()))
     act = record.get("actuation")
     if act is not None:
         ran = [r for r in act["results"] if "skipped" not in r
