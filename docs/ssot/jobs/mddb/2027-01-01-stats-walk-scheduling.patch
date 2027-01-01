@@ -1,0 +1,754 @@
+From 610733e29e838ece8bb29f06f24f4dd2645e5577 Mon Sep 17 00:00:00 2001
+From: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+Date: Sat, 2 Jan 2027 00:25:13 +0700
+Subject: [PATCH] feat(stats): gate whole-database walks on warmup, vector
+ load, and a time window (MEM-2941)
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+The stats walk (walkStats, O(all docs+revisions+meta) CRC32) was purely
+demand-driven: the first stats call after every boot started it inside
+the vector-rebuild/warmup window — on mddb-cms a ~6.5min/~300MB/s pass
+that helped wedge the server on 2026-12-21 — and TTL-expired walks fired
+at whatever hour demand arrived.
+
+- MDDB_STATS_WARMUP_S (default 900): hold walk starts until uptime
+  exceeds it AND the vector index reports loaded, whichever is later.
+- MDDB_STATS_WINDOW=HH:MM-HH:MM (server-local zone): a due walk outside
+  the window is deferred to the next opening; demand outside the window
+  serves the pending/stale snapshot and does not start a walk.
+- Deferred walks re-arm on a timer (window opening, warmup deadline, or a
+  30s vector-load poll) and also fire via wakeDeferredWalks when
+  loadVectorIndex finishes; walks.reset() stops their timers on
+  restore/replication.
+- runWalk's nextAfter now reports the TTL pushed through the still-closed
+  gate, so the journal reflects the window.
+- Both knobs classified cfgPublic in the config allowlist; documented in
+  docs/config.md and docs/API.md.
+
+Unit tests cover warmup suppression + deferred fire, vector-load gating,
+window open/closed/wrap-midnight/malformed, stale-serving outside the
+window, and nextAfter. Deploy (image rebuild + quadlet bump +
+quiet-window restart) is a separate step.
+
+Generated with [Devin](https://devin.ai)
+
+Co-Authored-By: Devin <158243242+devin-ai-integration[bot]@users.noreply.github.com>
+---
+ docs/API.md                              |   8 +
+ docs/config.md                           |   2 +
+ services/mddbd/config_allowlist.go       |   1 +
+ services/mddbd/db_stats.go               | 276 ++++++++++++++++++++++-
+ services/mddbd/db_stats_schedule_test.go | 258 +++++++++++++++++++++
+ services/mddbd/main.go                   |   2 +
+ services/mddbd/vector_handlers.go        |   6 +-
+ services/mddbd/vector_load.go            |   8 +
+ 8 files changed, 551 insertions(+), 10 deletions(-)
+ create mode 100644 services/mddbd/db_stats_schedule_test.go
+
+diff --git a/docs/API.md b/docs/API.md
+index 2c331ea7..208b2269 100644
+--- a/docs/API.md
++++ b/docs/API.md
+@@ -2573,6 +2573,14 @@ takes its document, embedding and chunk counts from the same snapshot, and
+ always current. For one collection's document count without waiting, use
+ `POST /v1/aggregate {"collection": "..."}` and read `totalDocs`.
+ 
++A count that becomes due does not always start at once: the server holds it
++while the post-boot warmup (`MDDB_STATS_WARMUP_S`, 900 s) has not elapsed or
++the vector index is still loading — whichever finishes later — and, when
++`MDDB_STATS_WINDOW` is set to `HH:MM-HH:MM` in the server's local zone, while
++the clock is outside that window. A held count starts by itself when the
++last hold lifts, and the pending or stale answer keeps being served
++meanwhile; a request outside the window does not start one.
++
+ **Does a collection exist?** `GET /v1/stats` answers it: a collection with at
+ least one document is in `collections`, at once after its first write. A
+ collection that has a configuration but no documents is not counted there;
+diff --git a/docs/config.md b/docs/config.md
+index 86767466..dbfc6beb 100644
+--- a/docs/config.md
++++ b/docs/config.md
+@@ -786,6 +786,8 @@ When enabled, provides endpoints: `POST /v1/spell-suggest`, `POST /v1/spell-clea
+ | `MDDB_FREELIST_SYNC_THRESHOLD` | `4294967296` | int | File size in bytes from which `MDDB_FREELIST_SYNC` defaults to on |
+ | `MDDB_STATS_TTL` | `300` | int | Seconds between background recounts for `/v1/stats` on a database whose count is slow. Only the counts wait for it: the list of collections is read on every call, and a created or deleted collection starts a recount at once (#466) |
+ | `MDDB_STATS_WAIT` | `2` | int | Seconds the first `/v1/stats` after a start waits for the count before answering `statsPending` |
++| `MDDB_STATS_WARMUP_S` | `900` | int | Seconds after start during which no whole-database stats walk may begin, on top of the vector index still loading — either one holds it. Stats answers serve the pending/stale snapshot meanwhile, and the held walk starts by itself when the last hold lifts. `0` disables the warmup (the vector-load hold still applies) |
++| `MDDB_STATS_WINDOW` | `""` | string | Optional `HH:MM-HH:MM` window, in the server's local zone (`TZ`), inside which a due stats walk may start — e.g. `02:00-04:00` for the quiet hours, overnight ranges like `22:00-02:00` wrap midnight. A walk that becomes due outside the window is deferred to the next opening and the stale snapshot keeps being served; demand outside the window does not start one. Empty or malformed disables the gate |
+ | `MDDB_STORAGE_LAYOUT` | `single` | string | `per-collection` keeps each collection in its own file under `<database>.d/`; switch with `mddbd -split-collections` / `-merge-collections` ([STORAGE-LAYOUT.md](STORAGE-LAYOUT.md)) |
+ | `MDDB_FREELIST_BACKGROUND` | `true` | bool | When the freelist is not stored (after a crash), open at once, serve reads, and rebuild it in the background; writes get 503 until it is done. `false` walks before the server starts |
+ | `MDDB_PREWARM` | `auto` | string | When the open has to walk the file: `auto` reads the file sequentially into the page cache first if it fits in half the available memory (cgroup limit included), `on` always, `off` never |
+diff --git a/services/mddbd/config_allowlist.go b/services/mddbd/config_allowlist.go
+index 598f7c88..ba31c023 100644
+--- a/services/mddbd/config_allowlist.go
++++ b/services/mddbd/config_allowlist.go
+@@ -167,6 +167,7 @@ var configKeys = map[string]configClass{
+ 	"MDDB_SEARCH_QUEUE_TIMEOUT_MS": cfgPublic, "MDDB_SEARCH_STATS": cfgPublic, "MDDB_SHUTDOWN_TIMEOUT_SEC": cfgPublic,
+ 	"MDDB_SPELL": cfgPublic, "MDDB_SSE_ENABLED": cfgPublic, "MDDB_SSE_MAX_CLIENTS": cfgPublic,
+ 	"MDDB_SSE_MAX_PER_IP": cfgPublic, "MDDB_STATS_TTL": cfgPublic, "MDDB_STATS_WAIT": cfgPublic,
++	"MDDB_STATS_WARMUP_S": cfgPublic, "MDDB_STATS_WINDOW": cfgPublic,
+ 	"MDDB_STORAGE_LAYOUT": cfgPublic, "MDDB_TEMPORAL": cfgPublic, "MDDB_TLS_CLIENT_AUTH": cfgPublic,
+ 	"MDDB_TLS_ENABLED": cfgPublic, "MDDB_TLS_INSECURE_OK": cfgPublic, "MDDB_TRIGGERS": cfgPublic,
+ 	"MDDB_UPDATE_CHECK": cfgPublic, "MDDB_VECTOR_BQ_RERANK_FACTOR": cfgPublic,
+diff --git a/services/mddbd/db_stats.go b/services/mddbd/db_stats.go
+index 9ceaf162..927011c0 100644
+--- a/services/mddbd/db_stats.go
++++ b/services/mddbd/db_stats.go
+@@ -2,8 +2,11 @@ package main
+ 
+ import (
+ 	"bytes"
++	"fmt"
+ 	"log/slog"
+ 	"sort"
++	"strconv"
++	"strings"
+ 	"sync"
+ 	"time"
+ 
+@@ -84,13 +87,28 @@ type walkEntry struct {
+ 	took       time.Duration
+ 	commits    uint64        // the commit counter when the walk began
+ 	running    chan struct{} // closed when the walk in progress ends
++	// A walk the stats gate held (post-boot warmup, a closed
++	// MDDB_STATS_WINDOW, a vector index still loading) keeps what it needs
++	// to start later without another request: compute is the walk, force
++	// marks a refreshWalk deferral that fires whatever the TTL says, and
++	// timer is the armed deferred start.
++	deferred bool
++	force    bool
++	compute  func() (any, error)
++	timer    *time.Timer
+ }
+ 
+ // reset forgets every result: after a restore or a replication snapshot the
+ // database is another one, and a snapshot of the old one described it for
+-// up to the TTL. A walk in progress finishes into its orphaned entry.
++// up to the TTL. A walk in progress finishes into its orphaned entry, and a
++// deferred start's timer is stopped so it cannot fire into the old entry.
+ func (c *walkCache) reset() {
+ 	c.mu.Lock()
++	for _, e := range c.entries {
++		if e.timer != nil {
++			e.timer.Stop()
++		}
++	}
+ 	c.entries = nil
+ 	c.mu.Unlock()
+ }
+@@ -103,6 +121,184 @@ func statsWait() time.Duration {
+ 	return time.Duration(envconf.Int("MDDB_STATS_WAIT", 2)) * time.Second
+ }
+ 
++// statsWarmup is the post-boot hold on stats walks. The first demand after
++// a restart used to start the whole-database walk inside the vector-index
++// rebuild window — on mddb-cms a ~6.5-minute CRC32 pass that helped wedge
++// the server on 2026-12-21 (MEM-2941). Walks now wait out the warmup, the
++// vector load, and — when MDDB_STATS_WINDOW is set — the configured hours.
++func statsWarmup() time.Duration {
++	return time.Duration(envconf.Int("MDDB_STATS_WARMUP_S", 900)) * time.Second
++}
++
++// statsVectorPoll is how often a walk held only by a vector index still
++// loading re-checks for it to settle.
++const statsVectorPoll = 30 * time.Second
++
++// statsWarmupUntil is when the post-boot hold ends: MDDB_STATS_WARMUP_S
++// after newServer ran. Disabled by a non-positive value, already over, or
++// a Server built without newServer (tests) — a zero startedAt holds nothing.
++func (s *Server) statsWarmupUntil() time.Time {
++	warmup := statsWarmup()
++	if warmup <= 0 || s.startedAt.IsZero() {
++		return time.Time{}
++	}
++	return s.startedAt.Add(warmup)
++}
++
++// vectorLoadSettled reports whether no tracked vector-index load is in
++// flight. The state is nil until loadVectorIndex stores it — the post-boot
++// warmup covers that gap — and done once the rebuild finishes, including
++// the give-up path that marks every searcher ready instead.
++func (s *Server) vectorLoadSettled() bool {
++	if l := s.vectorLoad.Load(); l != nil {
++		return l.isDone()
++	}
++	return true
++}
++
++// statsWalkAllowed reports whether a whole-database walk may start now: the
++// post-boot warmup has elapsed, the vector index is not mid-load, and the
++// clock is inside MDDB_STATS_WINDOW when one is configured.
++func (s *Server) statsWalkAllowed() bool {
++	now := time.Now()
++	return !s.statsWalkNotBefore(now).After(now)
++}
++
++// statsWalkRetryIn is how long until the stats gate may next open, at
++// least a second so a held walk cannot spin.
++func (s *Server) statsWalkRetryIn() time.Duration {
++	now := time.Now()
++	if d := s.statsWalkNotBefore(now).Sub(now); d > time.Second {
++		return d
++	}
++	return time.Second
++}
++
++// statsWalkNotBefore is the earliest time every stats-walk gate has opened:
++// the warmup deadline, the next window opening, and — while the vector
++// index loads — a short recheck. Zero when nothing holds the walk.
++func (s *Server) statsWalkNotBefore(now time.Time) time.Time {
++	var nb time.Time
++	if t := s.statsWarmupUntil(); t.After(nb) {
++		nb = t
++	}
++	if _, next := statsWindowGate(now); next.After(nb) {
++		nb = next
++	}
++	if !s.vectorLoadSettled() {
++		if t := now.Add(statsVectorPoll); t.After(nb) {
++			nb = t
++		}
++	}
++	return nb
++}
++
++// statsNextWalkIn is how long until the next walk could start: the TTL,
++// pushed forward through whatever gate is still closed when the walk comes
++// due. A walk that just ran has already cleared the warmup and the vector
++// load, so in practice this is the TTL plus any wait for MDDB_STATS_WINDOW.
++func (s *Server) statsNextWalkIn(now time.Time) time.Duration {
++	due := now.Add(statsTTL())
++	if nb := s.statsWalkNotBefore(due); nb.After(due) {
++		return nb.Sub(now)
++	}
++	return statsTTL()
++}
++
++// parseStatsClock reads "HH:MM" as minutes since midnight.
++func parseStatsClock(v string) (int, error) {
++	hm := strings.Split(v, ":")
++	if len(hm) != 2 {
++		return 0, fmt.Errorf("want HH:MM, got %q", v)
++	}
++	h, err := strconv.Atoi(hm[0])
++	if err != nil {
++		return 0, err
++	}
++	m, err := strconv.Atoi(hm[1])
++	if err != nil {
++		return 0, err
++	}
++	if h < 0 || h > 23 || m < 0 || m > 59 {
++		return 0, fmt.Errorf("time out of range: %q", v)
++	}
++	return h*60 + m, nil
++}
++
++var statsWindowWarnOnce sync.Once
++
++func warnBadStatsWindow(v string) {
++	statsWindowWarnOnce.Do(func() {
++		slog.Warn("MDDB_STATS_WINDOW is not HH:MM-HH:MM; stats walks are not hour-gated", "value", v)
++	})
++}
++
++// statsWindowBounds parses MDDB_STATS_WINDOW ("HH:MM-HH:MM", in the
++// server's local zone — the TZ environment). ok=false means no window:
++// walks are not hour-gated. A malformed value, or one whose bounds meet,
++// disables the gate and says so once in the log — a zero-length window
++// would starve the walk.
++func statsWindowBounds() (start, end int, ok bool) {
++	v := envconf.String("MDDB_STATS_WINDOW", "")
++	if v == "" {
++		return 0, 0, false
++	}
++	pair := strings.SplitN(v, "-", 2)
++	if len(pair) != 2 {
++		warnBadStatsWindow(v)
++		return 0, 0, false
++	}
++	s, errS := parseStatsClock(strings.TrimSpace(pair[0]))
++	e, errE := parseStatsClock(strings.TrimSpace(pair[1]))
++	if errS != nil || errE != nil || s == e {
++		warnBadStatsWindow(v)
++		return 0, 0, false
++	}
++	return s, e, true
++}
++
++// statsWindowGate reports whether now is inside MDDB_STATS_WINDOW and, when
++// it is not, when the window next opens. now must be in the server's local
++// zone for the HH:MM bounds to mean what the operator wrote.
++func statsWindowGate(now time.Time) (open bool, next time.Time) {
++	start, end, ok := statsWindowBounds()
++	if !ok {
++		return true, time.Time{}
++	}
++	cur := now.Hour()*60 + now.Minute()
++	if start < end {
++		open = cur >= start && cur < end
++	} else { // wraps midnight: 22:00-02:00
++		open = cur >= start || cur < end
++	}
++	if open {
++		return true, time.Time{}
++	}
++	// The next opening is the next time-of-day equal to start.
++	next = time.Date(now.Year(), now.Month(), now.Day(), start/60, start%60, 0, 0, now.Location())
++	if !next.After(now) {
++		next = next.AddDate(0, 0, 1)
++	}
++	return false, next
++}
++
++// wakeDeferredWalks re-checks every walk the stats gate holds; the vector
++// index calls it when its load finishes so a held walk starts then rather
++// than at the next poll.
++func (s *Server) wakeDeferredWalks() {
++	s.walks.mu.Lock()
++	keys := make([]string, 0, len(s.walks.entries))
++	for k, e := range s.walks.entries {
++		if e.deferred {
++			keys = append(keys, k)
++		}
++	}
++	s.walks.mu.Unlock()
++	for _, k := range keys {
++		s.fireDeferredWalk(k)
++	}
++}
++
+ // cachedWalk returns key's newest result, its time, and whether there is
+ // none yet. Exact when nothing was committed since the walk; walked again and
+ // waited for (up to wait) when the last walk was cheap; otherwise returned
+@@ -120,7 +316,7 @@ func (s *Server) cachedWalk(key string, wait time.Duration, compute func() (any,
+ 	}
+ 	cheap := e.val == nil || e.took < cheapWalk
+ 	if cheap || time.Since(e.computedAt) >= statsTTL() {
+-		s.startWalk(e, commits, compute)
++		s.startWalk(key, e, commits, compute, false)
+ 	}
+ 	running, val, at := e.running, e.val, e.computedAt
+ 	c.mu.Unlock()
+@@ -143,7 +339,7 @@ func (s *Server) cachedWalk(key string, wait time.Duration, compute func() (any,
+ func (s *Server) refreshWalk(key string, compute func() (any, error)) {
+ 	commits := (&serverMetricsStats{s: s}).DBWriteTransactions()
+ 	s.walks.mu.Lock()
+-	s.startWalk(s.walks.entry(key), commits, compute)
++	s.startWalk(key, s.walks.entry(key), commits, compute, true)
+ 	s.walks.mu.Unlock()
+ }
+ 
+@@ -161,12 +357,74 @@ func (c *walkCache) entry(key string) *walkEntry {
+ }
+ 
+ // startWalk runs compute into e in the background unless a walk of e is
+-// running already: one walk per key at a time. The caller holds s.walks.mu.
+-func (s *Server) startWalk(e *walkEntry, commits uint64, compute func() (any, error)) {
+-	if e.running == nil {
+-		e.running = make(chan struct{})
+-		go s.runWalk(e, commits, compute)
++// running already: one walk per key at a time. A walk the stats gate holds —
++// post-boot warmup, a closed MDDB_STATS_WINDOW, or a vector index still
++// loading — is deferred to the gate's next opening instead of starting now;
++// force marks a refreshWalk deferral, which fires whatever the TTL says.
++// The caller holds s.walks.mu.
++func (s *Server) startWalk(key string, e *walkEntry, commits uint64, compute func() (any, error), force bool) {
++	if e.running != nil {
++		return
++	}
++	if !s.statsWalkAllowed() {
++		e.deferred, e.force, e.compute = true, e.force || force, compute
++		if e.timer == nil {
++			e.timer = time.AfterFunc(s.statsWalkRetryIn(), func() { s.fireDeferredWalk(key) })
++		}
++		return
+ 	}
++	clearWalkDeferral(e)
++	e.running = make(chan struct{})
++	go s.runWalk(e, commits, compute)
++}
++
++// clearWalkDeferral drops a pending deferred start; the caller holds
++// s.walks.mu.
++func clearWalkDeferral(e *walkEntry) {
++	if e.timer != nil {
++		e.timer.Stop()
++		e.timer = nil
++	}
++	e.deferred, e.force, e.compute = false, false, nil
++}
++
++// fireDeferredWalk is a deferred start's alarm: it re-checks the gate and
++// the walk's reason, then runs the walk, re-arms while still gated, or
++// drops a walk that is no longer due. The entry may be gone — a restore
++// resets the cache — or already walking.
++func (s *Server) fireDeferredWalk(key string) {
++	s.walks.mu.Lock()
++	e := s.walks.entries[key]
++	if e == nil {
++		s.walks.mu.Unlock()
++		return
++	}
++	if e.timer != nil {
++		e.timer.Stop()
++		e.timer = nil
++	}
++	if e.running != nil {
++		s.walks.mu.Unlock()
++		return
++	}
++	compute := e.compute
++	cheap := e.val == nil || e.took < cheapWalk
++	due := e.force || cheap || time.Since(e.computedAt) >= statsTTL()
++	if compute == nil || !due {
++		clearWalkDeferral(e)
++		s.walks.mu.Unlock()
++		return
++	}
++	if !s.statsWalkAllowed() {
++		e.timer = time.AfterFunc(s.statsWalkRetryIn(), func() { s.fireDeferredWalk(key) })
++		s.walks.mu.Unlock()
++		return
++	}
++	commits := (&serverMetricsStats{s: s}).DBWriteTransactions()
++	clearWalkDeferral(e)
++	e.running = make(chan struct{})
++	s.walks.mu.Unlock()
++	go s.runWalk(e, commits, compute)
+ }
+ 
+ func (s *Server) runWalk(e *walkEntry, commits uint64, compute func() (any, error)) {
+@@ -176,7 +434,7 @@ func (s *Server) runWalk(e *walkEntry, commits uint64, compute func() (any, erro
+ 	if err != nil {
+ 		slog.Warn("computing database statistics failed", "err", err)
+ 	} else if took > slowWalk {
+-		slog.Info("database statistics computed", "took", took.Round(time.Second), "nextAfter", statsTTL())
++		slog.Info("database statistics computed", "took", took.Round(time.Second), "nextAfter", s.statsNextWalkIn(time.Now()).Round(time.Second))
+ 	}
+ 	s.walks.mu.Lock()
+ 	if err == nil {
+diff --git a/services/mddbd/db_stats_schedule_test.go b/services/mddbd/db_stats_schedule_test.go
+new file mode 100644
+index 00000000..b04cbf6e
+--- /dev/null
++++ b/services/mddbd/db_stats_schedule_test.go
+@@ -0,0 +1,258 @@
++package main
++
++import (
++	"fmt"
++	"testing"
++	"time"
++)
++
++// MEM-2941: the whole-database stats walk is schedulable — held back by a
++// post-boot warmup, by a vector index still loading, and by an optional
++// MDDB_STATS_WINDOW — instead of starting the moment demand arrives.
++
++// statsWindowHHMM formats two times as the MDDB_STATS_WINDOW value spanning
++// them, in their own zone.
++func statsWindowHHMM(a, b time.Time) string {
++	return fmt.Sprintf("%02d:%02d-%02d:%02d", a.Hour(), a.Minute(), b.Hour(), b.Minute())
++}
++
++// walkPublished polls key's snapshot until it differs from before or the
++// deadline passes.
++func walkPublished(t *testing.T, s *Server, key string, before any) any {
++	t.Helper()
++	deadline := time.Now().Add(3 * time.Second)
++	for time.Now().Before(deadline) {
++		s.walks.mu.Lock()
++		var cur any
++		if e := s.walks.entries[key]; e != nil {
++			cur = e.val
++		}
++		s.walks.mu.Unlock()
++		if cur != nil && cur != before {
++			return cur
++		}
++		time.Sleep(10 * time.Millisecond)
++	}
++	return nil
++}
++
++func TestStatsWalkWaitsOutTheBootWarmup(t *testing.T) {
++	s, cleanup := newHandlerTestServer(t)
++	defer cleanup()
++	defer s.walks.reset() // stop any deferred timer before the DB closes
++	addTestDoc(t, s, "blog", "a", "en", "one", nil)
++
++	// A Server built by newServer carries its boot time; give this one one
++	// inside the warmup.
++	s.startedAt = time.Now()
++	t.Setenv("MDDB_STATS_WARMUP_S", "3600")
++
++	if snap := s.dbStats(0); snap != nil {
++		t.Fatalf("walk during warmup: %+v", snap)
++	}
++	s.walks.mu.Lock()
++	e := s.walks.entries[statsKey]
++	deferred := e != nil && e.deferred && e.timer != nil && e.running == nil
++	s.walks.mu.Unlock()
++	if !deferred {
++		t.Fatal("a due walk during warmup was neither run nor deferred")
++	}
++
++	// The deferred start fires on its own once the warmup has elapsed —
++	// no new demand needed.
++	s.startedAt = time.Now().Add(-2 * time.Hour)
++	s.fireDeferredWalk(statsKey)
++	if snap := walkPublished(t, s, statsKey, nil); snap == nil {
++		t.Fatal("the deferred walk never published after warmup")
++	}
++}
++
++func TestStatsWalkWaitsForTheVectorLoad(t *testing.T) {
++	s, cleanup := newHandlerTestServer(t)
++	defer cleanup()
++	defer s.walks.reset()
++	addTestDoc(t, s, "blog", "a", "en", "one", nil)
++
++	load := newVectorLoadState(map[string]int{"blog": 1})
++	s.vectorLoad.Store(load)
++	if snap := s.dbStats(0); snap != nil {
++		t.Fatalf("walk while the vector index loads: %+v", snap)
++	}
++	s.walks.mu.Lock()
++	deferred := s.walks.entries[statsKey].deferred
++	s.walks.mu.Unlock()
++	if !deferred {
++		t.Fatal("a due walk during the vector load was not deferred")
++	}
++
++	// The load finishing wakes the held walk — the path loadVectorIndex
++	// takes through wakeDeferredWalks.
++	load.finish()
++	s.wakeDeferredWalks()
++	if snap := walkPublished(t, s, statsKey, nil); snap == nil {
++		t.Fatal("the deferred walk never published after the vector load")
++	}
++}
++
++func TestStatsWindowGate(t *testing.T) {
++	loc := time.FixedZone("TEST", 7*3600)
++	at := func(h, m int) time.Time { return time.Date(2027, 1, 1, h, m, 0, 0, loc) }
++
++	t.Run("no window means always open", func(t *testing.T) {
++		t.Setenv("MDDB_STATS_WINDOW", "")
++		if open, next := statsWindowGate(at(3, 0)); !open || !next.IsZero() {
++			t.Errorf("empty window: open=%v next=%v", open, next)
++		}
++	})
++
++	t.Run("day window", func(t *testing.T) {
++		t.Setenv("MDDB_STATS_WINDOW", "08:00-18:00")
++		for _, tc := range []struct {
++			h, m         int
++			open         bool
++			nextH, nextM int // only checked when closed
++			nextDay      bool
++		}{
++			{7, 59, false, 8, 0, false},
++			{8, 0, true, 0, 0, false},
++			{12, 0, true, 0, 0, false},
++			{17, 59, true, 0, 0, false},
++			{18, 0, false, 8, 0, true}, // end is exclusive; next open is tomorrow
++			{20, 0, false, 8, 0, true},
++		} {
++			open, next := statsWindowGate(at(tc.h, tc.m))
++			if open != tc.open {
++				t.Errorf("%02d:%02d open=%v, want %v", tc.h, tc.m, open, tc.open)
++				continue
++			}
++			if !open {
++				day := 1
++				if tc.nextDay {
++					day = 2
++				}
++				want := time.Date(2027, 1, day, tc.nextH, tc.nextM, 0, 0, loc)
++				if !next.Equal(want) {
++					t.Errorf("%02d:%02d next=%v, want %v", tc.h, tc.m, next, want)
++				}
++			}
++		}
++	})
++
++	t.Run("window wrapping midnight", func(t *testing.T) {
++		t.Setenv("MDDB_STATS_WINDOW", "22:00-02:00")
++		for _, tc := range []struct {
++			h, m  int
++			open  bool
++			nextH int
++		}{
++			{21, 59, false, 22},
++			{22, 0, true, 0},
++			{23, 30, true, 0},
++			{0, 0, true, 0},
++			{1, 59, true, 0},
++			{2, 0, false, 22}, // end is exclusive
++			{12, 0, false, 22},
++		} {
++			open, next := statsWindowGate(at(tc.h, tc.m))
++			if open != tc.open {
++				t.Errorf("%02d:%02d open=%v, want %v", tc.h, tc.m, open, tc.open)
++				continue
++			}
++			if !open && next.Hour() != tc.nextH {
++				t.Errorf("%02d:%02d next=%v, want hour %d", tc.h, tc.m, next, tc.nextH)
++			}
++		}
++	})
++
++	t.Run("malformed or empty bounds disable the gate", func(t *testing.T) {
++		for _, v := range []string{"25:00-01:00", "02:00-02:00", "noon-midnight", "8-18"} {
++			t.Setenv("MDDB_STATS_WINDOW", v)
++			if open, _ := statsWindowGate(at(12, 0)); !open {
++				t.Errorf("%q should leave walks ungated", v)
++			}
++		}
++	})
++}
++
++func TestStatsWindowServesStaleAndDefersOutside(t *testing.T) {
++	s, cleanup := newHandlerTestServer(t)
++	defer cleanup()
++	defer s.walks.reset()
++	addTestDoc(t, s, "blog", "a", "en", "one", nil)
++
++	now := time.Now()
++	t.Setenv("MDDB_STATS_WINDOW", statsWindowHHMM(now.Add(-time.Hour), now.Add(time.Hour)))
++	snap := s.dbStats(statsWait())
++	if snap == nil {
++		t.Fatal("no snapshot inside the window")
++	}
++
++	// Expire the snapshot and close the window: the stale one is served and
++	// the refresh is deferred, not run.
++	s.walks.entries[statsKey].took = 2 * cheapWalk // pretend walks are expensive
++	t.Setenv("MDDB_STATS_TTL", "0")
++	addTestDoc(t, s, "blog", "b", "en", "two", nil)
++	t.Setenv("MDDB_STATS_WINDOW", statsWindowHHMM(now.Add(2*time.Hour), now.Add(3*time.Hour)))
++
++	if got := s.dbStats(0); got != snap {
++		t.Error("outside the window the stale snapshot should be served")
++	}
++	s.walks.mu.Lock()
++	e := s.walks.entries[statsKey]
++	deferred, running := e.deferred, e.running != nil
++	s.walks.mu.Unlock()
++	if !deferred || running {
++		t.Errorf("outside the window: deferred=%v running=%v, want deferred and not running", deferred, running)
++	}
++
++	// Inside the window the deferred start runs the refresh.
++	t.Setenv("MDDB_STATS_WINDOW", statsWindowHHMM(now.Add(-time.Hour), now.Add(time.Hour)))
++	s.fireDeferredWalk(statsKey)
++	cur := walkPublished(t, s, statsKey, snap)
++	if cur == nil {
++		t.Fatal("the deferred refresh never published inside the window")
++	}
++}
++
++func TestStatsNextWalkInReflectsTheWindow(t *testing.T) {
++	s, cleanup := newHandlerTestServer(t)
++	defer cleanup()
++
++	now := time.Now()
++
++	// Due inside the window: nextAfter is just the TTL.
++	t.Setenv("MDDB_STATS_WINDOW", statsWindowHHMM(now.Add(-time.Hour), now.Add(3*time.Hour)))
++	t.Setenv("MDDB_STATS_TTL", "300")
++	if got := s.statsNextWalkIn(now); got != 5*time.Minute {
++		t.Errorf("inside the window nextAfter=%v, want the 5m TTL", got)
++	}
++
++	// Due before the window opens: nextAfter reaches the opening, not the
++	// TTL. The HH:MM bound truncates to the minute, so allow that slop.
++	t.Setenv("MDDB_STATS_WINDOW", statsWindowHHMM(now.Add(2*time.Hour), now.Add(3*time.Hour)))
++	got := s.statsNextWalkIn(now)
++	if got <= 5*time.Minute || got > 2*time.Hour {
++		t.Errorf("outside the window nextAfter=%v, want between the TTL and the opening ~2h out", got)
++	}
++}
++
++func TestStatsWindowReopeningDoesNotWalkOnDemandOutside(t *testing.T) {
++	s, cleanup := newHandlerTestServer(t)
++	defer cleanup()
++	defer s.walks.reset()
++	addTestDoc(t, s, "blog", "a", "en", "one", nil)
++
++	// No snapshot yet and the window closed: demand does not start a walk.
++	now := time.Now()
++	t.Setenv("MDDB_STATS_WINDOW", statsWindowHHMM(now.Add(2*time.Hour), now.Add(3*time.Hour)))
++	if snap := s.dbStats(0); snap != nil {
++		t.Fatalf("first walk outside the window: %+v", snap)
++	}
++	s.walks.mu.Lock()
++	e := s.walks.entries[statsKey]
++	deferred := e != nil && e.deferred && e.running == nil
++	s.walks.mu.Unlock()
++	if !deferred {
++		t.Fatal("demand outside the window neither walked nor deferred")
++	}
++}
+diff --git a/services/mddbd/main.go b/services/mddbd/main.go
+index 427001a4..40ca5092 100644
+--- a/services/mddbd/main.go
++++ b/services/mddbd/main.go
+@@ -177,6 +177,7 @@ type Server struct {
+ 	imageIdx        *summaryIndex             // RAG-010: the image vectors, apart from every chunk index
+ 	reindexJobs     reindexJobs               // #347: background vector reindexes
+ 	walks           walkCache                 // #349: results of whole-database walks (stats, vector-stats, storage)
++	startedAt       time.Time                 // newServer's boot time for the stats-walk warmup gate; zero in tests = no hold
+ 	dbProbe         dbProbe                   // #350: the /health transaction in flight
+ 	// GO-021: both MCP transports count their open sessions and nothing ever
+ 	// asked. A session that a client abandoned without closing stays until it
+@@ -563,6 +564,7 @@ func newServer(srvCfg ServerConfig, db *bolt.DB, persistence PersistenceStatus,
+ 		Mode:         srvCfg.Database.Mode,
+ 		freelistLoad: freelistLoad,
+ 		Config:       srvCfg,
++		startedAt:    time.Now(),
+ 		BucketNames: BucketNames{
+ 			Docs:    []byte("docs"),
+ 			IdxMeta: []byte("idxmeta"),
+diff --git a/services/mddbd/vector_handlers.go b/services/mddbd/vector_handlers.go
+index bcd6be9e..87017325 100644
+--- a/services/mddbd/vector_handlers.go
++++ b/services/mddbd/vector_handlers.go
+@@ -162,7 +162,11 @@ func (s *Server) loadVectorIndex() {
+ 	// #346: progress, smallest collections first, each searchable when done.
+ 	load := newVectorLoadState(loadCounts)
+ 	s.vectorLoad.Store(load)
+-	defer load.finish()
++	defer func() {
++		load.finish()
++		// Stats walks held for a ready index start now, not at the next poll (MEM-2941).
++		s.wakeDeferredWalks()
++	}()
+ 
+ 	// GO-047: the trainable indexes train behind the load, so a collection
+ 	// is searchable by flat and HNSW as soon as its vectors are in.
+diff --git a/services/mddbd/vector_load.go b/services/mddbd/vector_load.go
+index 236445a2..da8547ee 100644
+--- a/services/mddbd/vector_load.go
++++ b/services/mddbd/vector_load.go
+@@ -113,6 +113,14 @@ func (v *vectorLoadState) finish() {
+ 	v.current = ""
+ }
+ 
++// isDone reports whether the load has finished: progress is nil and every
++// collection answers then. The stats-walk gate reads it (MEM-2941).
++func (v *vectorLoadState) isDone() bool {
++	v.mu.Lock()
++	defer v.mu.Unlock()
++	return v.done
++}
++
+ // collectionReady reports whether a collection can be searched: the load is
+ // over, its own vectors are in, or it has none to load.
+ func (v *vectorLoadState) collectionReady(collection string) bool {
+-- 
+2.43.0
+
