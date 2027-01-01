@@ -1,7 +1,7 @@
 id: oc-feed-kanban-stale-cards
 title: Audit kanban cards stuck in doing/review past their freshness window
-column: doing
-updated: 2027-01-02 00:15
+column: backlog
+updated: 2027-01-02 00:18
 priority: medium
 tags:
 - opencode-lane
@@ -58,14 +58,15 @@ action:
     timeout_s: 420
   touched_paths:
   - docs/ssot/kanban/cards
-  status: running
-  queued_at: 1798823710
+  status: queued
+  queued_at: 1798823890
   attempts: 1
-  last_failure: 'exit=1 1.service: Main process exited, code=exited, status=1/FAILURE | devin-task-oc-feed-kanban-stale-cards-1798812281.service:
-    Failed with result ''exit-code''. | devin-task-oc-feed-kanban-stale-cards-1798812281.service: Consumed 41.787s
-    CPU time.'
-  runner: idc02
-  task_id: oc-feed-kanban-stale-cards-1798823713
+  last_failure: 'exit=1 tatus=1/FAILURE | devin-task-oc-feed-kanban-stale-cards-1798823713.service: Failed with
+    result ''exit-code''. | devin-task-oc-feed-kanban-stale-cards-1798823713.service: Consumed 1min 25.134s CPU
+    time, 634.0M memory peak, 0B memory swap peak.'
+  result: 'exit=1 tatus=1/FAILURE | devin-task-oc-feed-kanban-stale-cards-1798823713.service: Failed with result
+    ''exit-code''. | devin-task-oc-feed-kanban-stale-cards-1798823713.service: Consumed 1min 25.134s CPU time, 634.0M
+    memory peak, 0B memory swap peak.'
 ref: KNB-3986
 comms:
 - at: 2027-01-01 19:47
@@ -271,6 +272,9 @@ comms:
   from: chaba
   text: started devin-task-oc-feed-kanban-stale-cards-1798823713 on idc02 (dispatch executor=opencode profile=ssot-research
     model=litellm/gemini-3.5-flash-lite)
+- at: 2027-01-02 00:18
+  from: idc02
+  text: 'finished (failed): exit=1 tatus=1/FAILURE | devin-task-oc-feed-kanban-stale-cards-1798823713.service: Failed
+    with result ''exit-code''. | dev — auto-retry queued (attempt 2/2) (column -> backlog)'
 claim:
   since: 2027-01-02 00:15
-  session: oc-feed-kanban-stale-cards-1798823713
