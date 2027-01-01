@@ -1,7 +1,7 @@
 id: mddb-fork-stats-walk-scheduling
 title: 'mddb-fork: stats-walk scheduling — post-boot warmup gate + low-traffic window'
 column: backlog
-updated: 2027-01-01 19:31
+updated: 2027-01-01 19:33
 brief: TTL alone cannot gate the first-demand post-restart stats walk, which lands inside the fragile boot window
   next to the vector rebuild — schedule/defer it instead.
 priority: medium
@@ -554,6 +554,11 @@ comms:
 - at: 2027-01-01 19:31
   from: chaba
   text: 'idc02 defers: installed runner-agent drifted from canonical origin/master (/home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py)
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means the snapshot is genuinely
+    behind master or pinned to an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2027-01-01 19:33
+  from: chaba
+  text: 'tony-omen defers: installed runner-agent drifted from canonical origin/master (/home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py)
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means the snapshot is genuinely
     behind master or pinned to an unpinned source (runner-tooling.manifest.json), not a missing scp'
 spec_verified: '2026-12-29'
