@@ -1,7 +1,7 @@
 id: promote-pr-green-merge-loop-to-declared-b543a8
 title: Promote pr-green-merge loop to declared ssot.jobs.yml systemd timer
 column: backlog
-updated: 2026-12-31 20:01
+updated: 2027-01-01 09:20
 brief: 'A nohup bash loop (~/.local/bin/pr-green-merge.sh, pid-launched 2026-12-31) merges green PRs on tonezzz/chaba
   every 10min during the dispatch-PR treadmill. It is undeclared: dies on reboot, invisible to audit-hosts/drift
   checks, no job-runs telemetry.'
@@ -99,3 +99,10 @@ comms:
     ~/.local/state/chaba/pr-green-merge.stop; card OPS-3871 (this card) holds phased scope.
 
     open_asks: Phase 2 risk-tiered merge policy decis'
+- at: 2027-01-01 09:20
+  from: devin
+  text: 'INTERIM-LOOP FIELD REPORT (2027-01-01): the nohup pr-green-merge.sh died silently ~13h after launch (killed
+    with parent session teardown — nohup did NOT save it; no stop file, no error in log). Detected only because
+    PR #667 sat green-unmerged. Restarted under setsid+nohup (pid 1708021, parented to init) — merged #667 on first
+    tick, proving the loop itself is sound; the failure mode is process lifetime, not logic. Phase-0 requirements
+    this adds: (1) declared systemd user unit with Restart=always '

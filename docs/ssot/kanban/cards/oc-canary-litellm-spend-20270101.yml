@@ -16,8 +16,8 @@ spec: 'Read-only analysis. Summarize the last 24 hours of LiteLLM gateway usage 
 ansible: 'na: uncategorized — triage on first touch'
 action:
   type: dispatch
-  status: idle
-  queued_at: 1798769993
+  status: queued
+  queued_at: 1798770001
   touched_paths:
   - docs/ssot/infrastructure/ssot.llm-gateway.yml
   - host:idc02
@@ -82,7 +82,21 @@ comms:
 - at: 2027-01-01 09:20
   from: devin
   text: put on hold — restage
+- at: 2027-01-01 09:20
+  from: devin
+  text: queued for processing
+- at: 2027-01-01 09:20
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): mddb-embed-coldcopy-delete-20261227 (host:idc02);
+    oc-degraded-mode-canary-litellm-spend-20261231 (host:idc02); opencode-phone-termux-proxy-durable-spec-gap (host:idc02);
+    tony-dell-chronic-memory-pressure-desktop-bloat (host:idc02) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2027-01-01 09:20
+  from: chaba
+  text: 'idc03 defers: executor=kk_mac_local but action.task_class ''report_triage'' is not admitted (structured_extract,
+    summary) or action.artifact is outside the lane roots — fix the card; fail closed rather than guess'
 ref: OPS-3914
 spec_verified: '2027-01-01'
 auto_done_when:
 - evals/opencode-lane/out/oc-canary-litellm-spend-20270101.json exists with verdict=pass
+claim: {}
