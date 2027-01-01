@@ -28,11 +28,13 @@ netdata_send_charts_matching: '!app.* !user.* !usergroup.* !systemdunits_* !prom
 # (DEV-0096) layers an effective_cap decay under this static ceiling.
 board_api_devin_cap: 4
 # Daily completed-session ceiling (ICT day) for board-api /devin-lane
-# pacing (P2 usage-limit governance; 0 disables).
-board_api_devin_daily_cap: 20
+# pacing (P2 usage-limit governance; 0 disables). Raised 20->40
+# 2026-01-01: 62/66 queued cards are devin-bound and the 20-cap denied
+# ~190k claims/day; Tony approved the raise with 66 cards stalled.
+board_api_devin_daily_cap: 40
 # Fleet-wide daily raw launch ceiling (claims + adopted per ICT day);
-# 3x safety bound over the 20 completed-session budget (0 disables).
-board_api_devin_day_cap: 60
+# 3x safety bound over the 40 completed-session budget (0 disables).
+board_api_devin_day_cap: 120
 secrets_slots:
 - name: dob.txt
   format: raw
