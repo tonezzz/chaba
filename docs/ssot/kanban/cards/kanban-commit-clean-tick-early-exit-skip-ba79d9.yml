@@ -1,0 +1,91 @@
+id: kanban-commit-clean-tick-early-exit-skip-ba79d9
+title: kanban-commit clean-tick early-exit skips git push — unpushed commits pile up
+column: backlog
+updated: 2027-01-01 13:33
+priority: high
+tags:
+- kanban
+- single-writer
+- OPS-1849
+spec: 'Bug found 2027-01-01 during OPS-1849 sweep: scripts/board/kanban-commit.sh exits early on clean ticks BEFORE
+  the pull+push block. Flow: staged-scope check -> `git diff --cached --quiet -- COMMIT_PATHS` -> `reset_tick; exit
+  0`. But board-api''s post-lock commit worker commits card writes directly, so most ticks have nothing staged ->
+  early exit -> `git push origin master` never runs. Result: the served writer accumulated 46 unpushed commits (verified
+  live on idc03 chaba-tony-dell, drained manually 13:40). Every satellite/exec checkout then pulls stale master
+  and repo-sync-recover reports daily divergence (OPS-1849 never closes). FIX: on the clean-tick path still run
+  the pull+push cycle (or at least push when HEAD is ahead of origin/master) — e.g. move the `ahead` check before
+  the early exit, or run safe-pull+push unconditionally after the staged check. Careful: keep the rebase-in-progress
+  refusal and index.lock guards ahead of it. Done when: a tick with zero staged card changes still pushes pending
+  commits; verify by committing a card write via board-api, waiting one tick (or running the script), and confirming
+  origin/master advances without any kanban-commit-staged change.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - host:idc03
+  - host:tony-dell
+  - scripts/board/kanban-commit.sh
+  status: queued
+  queued_at: 1798785234
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+ansible: 'na: uncategorized — triage on first touch'
+comms:
+- at: 2027-01-01 13:33
+  from: chaba
+  text: classified as free_lane (kw:report* conf 1.00)
+- at: 2027-01-01 13:33
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2027-01-01 13:33
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 13:33
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 13:33
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 13:33
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 13:33
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); aihub-bridge-auth-token-activation
+    (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2027-01-01 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-01 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''checkout-writer-audit-warn-burndown'' (backlog/idle shares clean,
+    exec, exit, served, unpushed, writer)'
+- at: 2027-01-01 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares directly,
+    git, pull, push, safe, writer)'
+- at: 2027-01-01 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/done shares change, diff, pending,
+    safe)'
+- at: 2027-01-01 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-gated-claim-human-check'' (backlog/idle shares
+    lock, refusal)'
+- at: 2027-01-01 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''pr-review-autoapprove-low-risk-paths'' (review/idle shares master,
+    waiting)'
+- at: 2027-01-01 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares advance, nothing)'
+- at: 2027-01-01 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''config-drift-audit'' (review/done shares divergence)'
+ref: KNB-3945
