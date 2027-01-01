@@ -12901,6 +12901,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     BOARD_API: https://idc03.taila0626a.ts.net:10000
     DISPATCH_ITERATION_DRYRUN_MAX: '3'
     DISPATCH_ITERATION_DRYRUN_TIMEOUT: '600'
+    DISPATCH_ITERATION_APPLY_RUNNER_TOOLS: '1'
   note: >-
     Stage-1 ansible actuation of the production-line complex (card
     iteration-stage-1-ansible-dry-run-actuat-9c7e39 OPS-3876; parent
@@ -12914,6 +12915,13 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     the would_apply evidence base for the Stage-2 apply gate: which
     playbooks would change what, per tick. Max 3 playbook checks per
     tick, 10min each — worst case ~30min inside the timeout.
+    Stage-2 armed 2027-01-01 (Tony-approved, narrowest scope):
+    DISPATCH_ITERATION_APPLY_RUNNER_TOOLS=1 lets runner-auto-<host>
+    findings whose --check shows changed>0 get ONE real
+    deploy-runner-tools apply --limit <host> -e card_id=<card>; the
+    check is the gate and next tick's check must show changed=0.
+    Only that one playbook+class can ever mutate — everything else
+    stays dry-run.
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

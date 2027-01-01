@@ -204,28 +204,95 @@ def run_playbook_check(repo: Path, playbook_rel: str,
     return res
 
 
+# Stage-2 apply (OPS-3876, armed 2027-01-01): the ONLY real-mutation
+# path in the loop. runner-auto-<host> drift findings whose dry-run
+# check shows changed>0 get ONE real apply of deploy-runner-tools.yml
+# --limit <host> with -e card_id for the ansible-runs ledger + board
+# comment. The check IS the gate: next tick's --check must show
+# changed=0 or the finding refires. Everything else stays dry-run.
+APPLY_RUNNER_TOOLS_ENV = "DISPATCH_ITERATION_APPLY_RUNNER_TOOLS"
+
+
+def _is_applyable(cid: str, playbook_rel: str) -> bool:
+    return (cid or "").startswith("runner-auto-") and \
+        playbook_rel.endswith("deploy-runner-tools.yml")
+
+
+def run_playbook_apply(repo: Path, playbook_rel: str,
+                       card_id: str, limit: str | None = None,
+                       timeout: int = DRYRUN_TIMEOUT,
+                       runner=None) -> dict:
+    """Real apply — the single Stage-2 mutation path. Only reachable
+    for runner-auto-* -> deploy-runner-tools via _is_applyable."""
+    pb = repo / playbook_rel
+    if not pb.exists():
+        return {"error": f"playbook missing: {playbook_rel}"}
+    wrapper = repo / "scripts" / "ansible-run.sh"
+    extra = ["--limit", limit] if limit else []
+    if wrapper.exists():
+        argv = [str(wrapper), playbook_rel.removeprefix("ansible/"),
+                "-e", f"card_id={card_id}", *extra]
+    else:
+        exe = shutil.which("ansible-playbook")
+        if not exe:
+            return {"error": "ansible-playbook not on PATH"}
+        argv = [exe, playbook_rel, "-e", f"card_id={card_id}", *extra]
+    if runner is None:
+        def runner():
+            return subprocess.run(argv, cwd=repo, capture_output=True,
+                                  text=True, timeout=timeout)
+    try:
+        r = runner()
+    except subprocess.TimeoutExpired:
+        return {"error": f"timeout after {timeout}s"}
+    except Exception as e:  # noqa: BLE001
+        return {"error": f"{type(e).__name__}: {e}"}
+    out = (r.stdout or "") + (r.stderr or "")
+    changed = sum(int(m) for m in _RECAP_CHANGED.findall(out))
+    res = {"playbook": playbook_rel, "rc": r.returncode,
+           "changed": changed, "card_id": card_id}
+    if limit:
+        res["limit"] = limit
+    tail = [ln for ln in out.splitlines() if ln.strip()][-5:]
+    if tail:
+        res["tail"] = tail
+    return res
+
+
 def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
-                      runner=None) -> list | None:
+                      apply: bool = False, runner=None,
+                      apply_runner=None) -> list | None:
     """Annotate would-assess-drift plan items with would_apply results.
-    Returns the results list for the record, or None when disabled."""
+    When apply=True, runner-auto-* items whose check showed changed>0
+    get one real deploy-runner-tools apply (Stage-2 gate). Returns the
+    results list for the record, or None when disabled."""
     if not dry_run:
         return None
     results = []
     for p in plan:
         if p.get("verdict") != "would-assess-drift":
             continue
-        rel = _dryrun_playbook_for(p.get("id") or "")
+        cid = p.get("id") or ""
+        rel = _dryrun_playbook_for(cid)
         if rel is None:
             p["would_apply"] = {"skipped": "no check-mode playbook mapped"}
             continue
         if len(results) >= DRYRUN_MAX:
             p["would_apply"] = {"skipped": f"dry-run cap {DRYRUN_MAX}/tick"}
             continue
-        res = run_playbook_check(repo, rel, limit=_dryrun_limit(p.get("id") or ""),
-                                 runner=runner)
-        res["id"] = p.get("id")
+        limit = _dryrun_limit(cid)
+        res = run_playbook_check(repo, rel, limit=limit, runner=runner)
+        res["id"] = cid
         p["would_apply"] = res
         results.append(res)
+        # Stage-2 gate: check proved drift (rc=0, changed>0) on the one
+        # applyable class -> real apply, same host scope, card_id ledger.
+        if apply and _is_applyable(cid, rel) \
+                and res.get("rc") == 0 and res.get("changed", 0) > 0:
+            ares = run_playbook_apply(repo, rel, card_id=cid, limit=limit,
+                                      runner=apply_runner)
+            res["applied"] = ares
+            p["applied"] = ares
     return results
 
 # Phase-3 resource model: per-line activation slots. devin is live
@@ -771,8 +838,8 @@ def _hist(values) -> dict:
 
 def run_once(api: str, repo: Path, fetch=fetch_json,
              state_dir: Path = STATE_DIR, write_ledger: bool = True,
-             dry_run: bool | None = None,
-             dry_runner=None) -> dict:
+             dry_run: bool | None = None, apply: bool | None = None,
+             dry_runner=None, apply_runner=None) -> dict:
     started = time.time()
     payloads, health = collect(fetch, api, repo)
     now = datetime.now(_BANGKOK)
@@ -784,8 +851,11 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
 
     if dry_run is None:
         dry_run = os.environ.get(DRYRUN_ENV) == "1"
+    if apply is None:
+        apply = os.environ.get(APPLY_RUNNER_TOOLS_ENV) == "1"
     actuation = _actuation_dryrun(decision["plan"], repo, dry_run,
-                                  runner=dry_runner)
+                                  apply=apply, runner=dry_runner,
+                                  apply_runner=apply_runner)
 
     record = {
         "iteration": len(_read_iterations(state_dir)) + 1 if write_ledger else 0,
@@ -797,7 +867,8 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
         "decision": decision,
     }
     if actuation is not None:
-        record["actuation"] = {"mode": "dry-run", "results": actuation}
+        record["actuation"] = {"mode": "dry-run" + ("+apply" if apply else ""),
+                               "results": actuation}
 
     if write_ledger:
         state_dir.mkdir(parents=True, exist_ok=True)
@@ -847,8 +918,10 @@ def print_summary(record: dict) -> None:
         skipped = sum(1 for p in d["plan"]
                       if isinstance(p.get("would_apply"), dict)
                       and "skipped" in p["would_apply"])
+        applied = sum(1 for r in act["results"] if r.get("applied"))
         print(f"  dry-run actuation: {len(ran)} playbook checks, "
               f"{sum(r.get('changed', 0) for r in ran)} would-change tasks"
+              + (f", {applied} applied" if applied else "")
               + (f", {skipped} skipped" if skipped else ""))
     for p in d["plan"][:15]:
         print(f"    {p['verdict']:<12} {p['urgency']:>3} {p['kind']:<15} "
@@ -867,6 +940,10 @@ def main(argv=None) -> int:
     ap.add_argument("--dry-run", action="store_true",
                     help="run mapped playbooks in ansible --check mode "
                          "for would-assess-drift items (read-only)")
+    ap.add_argument("--apply-runner-tools", action="store_true",
+                    help="stage-2: real apply of deploy-runner-tools for "
+                         "runner-auto-* findings whose check shows "
+                         "changed>0 (implies --dry-run)")
     ap.add_argument("--json", action="store_true", help="dump full record")
     args = ap.parse_args(argv)
 
@@ -880,7 +957,9 @@ def main(argv=None) -> int:
 
     record = run_once(args.api, args.repo, state_dir=args.state_dir,
                       write_ledger=not args.no_ledger,
-                      dry_run=True if args.dry_run else None)
+                      dry_run=True if (args.dry_run or args.apply_runner_tools)
+                      else None,
+                      apply=True if args.apply_runner_tools else None)
     if args.json:
         print(json.dumps(record, indent=2, sort_keys=True))
     else:
