@@ -1,0 +1,151 @@
+---
+# audit-board-pipeline.yml — read-only board-pipeline health probe (OPS-3866).
+#
+# Detects INFRASTRUCTURE stalls of the kanban board surface — the failure
+# modes ansible can actually fix — as opposed to lane-capacity stalls
+# (devin daily_cap etc.), which the dispatch-iteration pipeline assessment
+# owns. Each broken surface fails one task (ignore_errors) so the recap
+# failed=N count is the finding count consumed by dispatch_iteration's
+# mode=audit actuation row.
+#
+# Surfaces checked:
+#   1. chaba-board-api.service active + GET /health ok, outboxes empty,
+#      no wp_write_fail streak
+#   2. board statics (cards.json) fresh — kanban render alive
+#   3. kanban-commit.timer active + last service result success — the
+#      single-writer git persistence path
+#   4. dispatch-iteration-shadow.timer active — dead-man for the detector
+#      itself (if the shadow tick dies, nothing else notices)
+#
+# Read-only by contract: systemctl show/is-active, file mtimes, HTTP GETs.
+# NEVER restarts, re-renders, or writes — remediation is a separate,
+# gated playbook once this proves clean.
+#
+# Usage (via scripts/ansible-run.sh):
+#   scripts/ansible-run.sh playbooks/audit-board-pipeline.yml
+#   scripts/ansible-run.sh playbooks/audit-board-pipeline.yml --limit idc03
+
+- name: Audit board pipeline surfaces
+  hosts: idc03
+  gather_facts: false
+  become: false
+  vars:
+    board_api_base: "https://idc03.taila0626a.ts.net:10000"
+    statics_max_age_s: 1800
+    served_checkout: "/home/{{ ansible_user }}/CascadeProjects/chaba-tony-dell"
+
+  tasks:
+    - name: Probe local surfaces (services, timers, statics)
+      ansible.builtin.shell: |
+        python3 - <<'PY'
+        import json, os, subprocess, time, glob
+        out = {}
+        def sh(*a):
+            r = subprocess.run(a, capture_output=True, text=True, timeout=20)
+            return (r.stdout or "").strip()
+        out["board_api_active"] = sh(
+            "systemctl", "--user", "is-active", "chaba-board-api.service")
+        out["kanban_timer_active"] = sh(
+            "systemctl", "--user", "is-active", "kanban-commit.timer")
+        out["kanban_last"] = sh(
+            "systemctl", "--user", "show", "kanban-commit.service",
+            "-p", "ExecMainStatus", "-p", "Result", "--value")
+        out["shadow_timer_active"] = sh(
+            "systemctl", "--user", "is-active",
+            "dispatch-iteration-shadow.timer")
+        base = "{{ served_checkout }}"
+        newest, count = 0.0, 0
+        for f in glob.glob(os.path.join(
+                base, "stacks/web/public/apps/board*/cards.json")):
+            try:
+                newest = max(newest, os.path.getmtime(f))
+                count += 1
+            except OSError:
+                pass
+        out["statics_files"] = count
+        out["statics_age_s"] = round(time.time() - newest, 1) if newest else None
+        print(json.dumps(out))
+        PY
+      register: probe_raw
+      changed_when: false
+
+    - name: Parse probe output
+      ansible.builtin.set_fact:
+        probe: "{{ probe_raw.stdout | from_json }}"
+
+    - name: Probe board-api HTTP surface
+      ansible.builtin.uri:
+        url: "{{ board_api_base }}/health"
+        method: GET
+        return_content: true
+        status_code: [200]
+        timeout: 15
+      register: api_health
+      delegate_to: localhost
+      run_once: true
+      failed_when: false
+
+    # Each surface appends its name to broken_surfaces; the final fail
+    # task turns any breakage into recap failed=1 — the finding count
+    # dispatch_iteration's mode=audit row consumes. (ignore_errors would
+    # count under `ignored`, NOT `failed`, and findings would read 0.)
+    - name: Evaluate board-api service
+      ansible.builtin.set_fact:
+        broken_surfaces: >-
+          {{ broken_surfaces | default([]) +
+             ([] if probe.board_api_active == 'active' else ['board-api-service']) }}
+
+    - name: Evaluate board-api health payload
+      ansible.builtin.set_fact:
+        broken_surfaces: >-
+          {{ broken_surfaces | default([]) +
+             ([] if (
+               api_health.status | default(0) == 200
+               and (api_health.json.ok | default(false)) == true
+               and (api_health.json.commit_outbox_pending | default(999)) == 0
+               and (api_health.json.pub_outbox_pending | default(999)) == 0
+               and (api_health.json.wp_write_fail_streak | default(999)) == 0
+             ) else ['board-api-health']) }}
+      delegate_to: localhost
+      run_once: true
+
+    - name: Evaluate statics freshness
+      ansible.builtin.set_fact:
+        broken_surfaces: >-
+          {{ broken_surfaces | default([]) +
+             ([] if (
+               probe.statics_files | int > 0
+               and (probe.statics_age_s | default(999999)) | float
+                   <= (statics_max_age_s | int)
+             ) else ['board-statics']) }}
+
+    - name: Evaluate kanban-commit path
+      ansible.builtin.set_fact:
+        broken_surfaces: >-
+          {{ broken_surfaces | default([]) +
+             ([] if (
+               probe.kanban_timer_active == 'active'
+               and 'success' in probe.kanban_last
+             ) else ['kanban-commit']) }}
+
+    - name: Evaluate shadow-tick dead-man
+      ansible.builtin.set_fact:
+        broken_surfaces: >-
+          {{ broken_surfaces | default([]) +
+             ([] if probe.shadow_timer_active == 'active'
+                else ['iteration-shadow-timer']) }}
+
+    - name: Report broken surfaces
+      ansible.builtin.fail:
+        msg: "board-pipeline broken surfaces: {{ broken_surfaces | join(', ') }}"
+      when: broken_surfaces | length > 0
+
+    - name: Summary
+      ansible.builtin.debug:
+        msg: >-
+          board-pipeline audit: api_service={{ probe.board_api_active }}
+          statics_age_s={{ probe.statics_age_s }}
+          kanban={{ probe.kanban_timer_active }}/{{ probe.kanban_last }}
+          shadow_timer={{ probe.shadow_timer_active }}
+      delegate_to: localhost
+      run_once: true
