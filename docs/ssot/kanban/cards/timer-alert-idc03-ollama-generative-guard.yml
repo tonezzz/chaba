@@ -1,0 +1,25 @@
+id: timer-alert-idc03-ollama-generative-guard
+title: Timer ollama-generative-guard on idc03 unarmed — no next elapse
+column: backlog
+updated: 2027-01-01 17:44
+priority: high
+auto_done_when:
+- job_green:ollama-generative-guard@idc03
+autonomy: t2
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`ollama-generative-guard.timer` on `idc03` is enabled+active but has NO next elapse on either clock (active-elapsed
+  / Trigger:n/a) — last trigger 01-01 17:29. Fix: `systemctl --user restart ollama-generative-guard.timer` on the
+  host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
+ref: OPS-3974
+comms:
+- at: 2027-01-01 17:44
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 17:44
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); ansible-fleet-services-drift-fix
+    (host:idc03); colab-pack-kanban-triage-scorer (host:idc03) — auto-extracted hints, verify before parallel dispatch'
