@@ -56,6 +56,12 @@ config:
         # phase 4/6 are judged on. Shed-skipping it starved the ledger to
         # 1 tick in a day; measurement must survive load spikes.
         - dispatch-iteration-shadow
+        # bench-kanban-triage-daily exempt (2026-12-31/2027-01-01): shed
+        # ate the 06:24 run on a load-4.3 morning — same starvation class
+        # as the shadow tick. The bench is network-bound (LLM calls),
+        # ~1.2s CPU/day; skipping it stalls the clean-run streak that the
+        # NestBot promotion gate counts. Measurement must survive sheds.
+        - bench-kanban-triage-daily
   repo:
     tony_dell: '%h/CascadeProjects/chaba'
     tony_omen: '%h/CascadeProjects/chaba'
