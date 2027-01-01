@@ -112,7 +112,7 @@ def _clean_rel_path(raw: str) -> str | None:
 
 
 def extract_code_paths(spec: str, touched_paths: list[str] | None = None) -> list[str]:
-    """Collect deduplicated safe relative code paths from touched_paths and spec text."""
+    """Collect deduplicated safe relative code paths, prioritizing spec paths over touched_paths."""
     out: list[str] = []
     seen: set[str] = set()
 
@@ -122,13 +122,13 @@ def extract_code_paths(spec: str, touched_paths: list[str] | None = None) -> lis
             seen.add(cleaned)
             out.append(cleaned)
 
-    for tp in touched_paths or []:
-        if isinstance(tp, str):
-            _add(tp)
     for m in _SPEC_PATH_RE.finditer(spec or ""):
         _add(m.group(1))
     for m in _SPEC_BARE_FILE_RE.finditer(spec or ""):
         _add(m.group(1))
+    for tp in touched_paths or []:
+        if isinstance(tp, str):
+            _add(tp)
     return out
 
 
@@ -217,18 +217,16 @@ def extract_file_outline(abs_path: str, rel_path: str) -> str:
 
 
 def build_repo_context(
-    repo_root: str, paths: list[str], max_bytes: int = 4096
+    repo_root: str,
+    paths: list[str],
+    max_bytes: int = 4096,
+    max_per_file_bytes: int = 1500,
 ) -> tuple[str, list[str]]:
     """Build a bounded signature-outline context block under repo_root."""
     if not repo_root or not paths or max_bytes <= 0:
         return "", []
     root_real = os.path.realpath(repo_root)
-    chunks: list[str] = []
-    included: list[str] = []
-    used = 0
-    truncated = False
-    marker = "\n[truncated]\n"
-
+    valid: list[tuple[str, str]] = []
     for raw in paths:
         rel = _clean_rel_path(raw)
         if not rel:
@@ -238,31 +236,50 @@ def build_repo_context(
             continue
         if not os.path.isfile(abs_cand):
             continue
+        valid.append((rel, abs_cand))
+    if not valid:
+        return "", []
+
+    multi = len(valid) > 1 and max_per_file_bytes > 0
+    chunks: list[str] = []
+    included: list[str] = []
+    used = 0
+    marker = "\n[truncated]\n"
+    marker_len = len(marker.encode("utf-8"))
+
+    for rel, abs_cand in valid:
         try:
             outline = extract_file_outline(abs_cand, rel).strip()
         except OSError:
             continue
         if not outline:
             continue
+        sep = 1 if chunks else 0
+        remaining_total = max_bytes - used - sep
+        if remaining_total <= marker_len + 20:
+            break
         block = f"# {rel}\n{outline}\n"
         block_bytes = len(block.encode("utf-8"))
-        if used + block_bytes <= max_bytes:
+        file_cap = min(max_per_file_bytes, remaining_total) if multi else remaining_total
+        if block_bytes <= file_cap:
             chunks.append(block)
             included.append(rel)
-            used += block_bytes
+            used += block_bytes + sep
         else:
-            remaining = max_bytes - used - len(marker.encode("utf-8"))
-            if remaining > 40:
-                encoded = block.encode("utf-8")[:remaining]
-                chunks.append(encoded.decode("utf-8", errors="ignore") + marker)
+            keep = file_cap - marker_len
+            if keep > 40:
+                encoded = block.encode("utf-8")[:keep]
+                piece = encoded.decode("utf-8", errors="ignore").rstrip() + marker
+                chunks.append(piece)
                 included.append(rel)
-            truncated = True
-            break
+                used += len(piece.encode("utf-8")) + sep
+            if not multi:
+                break
 
     text = "\n".join(chunks).strip()
-    if truncated and "[truncated]" not in text:
-        budget = max(0, max_bytes - len(marker.encode("utf-8")))
-        text = text.encode("utf-8")[:budget].decode("utf-8", errors="ignore").rstrip() + marker.rstrip()
+    if len(text.encode("utf-8")) > max_bytes:
+        budget = max(0, max_bytes - len("\n[truncated]".encode("utf-8")))
+        text = text.encode("utf-8")[:budget].decode("utf-8", errors="ignore").rstrip() + "\n[truncated]"
     return text, included
 
 
@@ -426,6 +443,7 @@ def generate_stage1_pc(
     timeout_s: float = 15.0,
     max_tokens: int = 1024,
     max_context_bytes: int = 4096,
+    max_per_file_bytes: int = 1500,
     fail_open: bool = True,
 ) -> dict[str, Any] | None:
     """Generate a Stage-1 pseudocode-only (`pc`) outline.
@@ -442,7 +460,12 @@ def generate_stage1_pc(
         else:
             paths = extract_code_paths(spec, touched_paths)
         context_text, included_files = (
-            build_repo_context(repo_root, paths, max_bytes=max_context_bytes)
+            build_repo_context(
+                repo_root,
+                paths,
+                max_bytes=max_context_bytes,
+                max_per_file_bytes=max_per_file_bytes,
+            )
             if repo_root
             else ("", [])
         )
@@ -541,6 +564,7 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--timeout", type=float, default=15.0)
     ap.add_argument("--max-tokens", type=int, default=1024)
     ap.add_argument("--max-context-bytes", type=int, default=4096)
+    ap.add_argument("--max-per-file-bytes", type=int, default=1500)
     ap.add_argument("--format", choices=("json", "primer", "text"), default="json")
     ap.add_argument("--out", default=None, help="Optional output file path")
     args = ap.parse_args(argv)
@@ -577,6 +601,7 @@ def main(argv: list[str] | None = None) -> int:
         timeout_s=args.timeout,
         max_tokens=args.max_tokens,
         max_context_bytes=args.max_context_bytes,
+        max_per_file_bytes=args.max_per_file_bytes,
         fail_open=False,
     )
     assert res is not None

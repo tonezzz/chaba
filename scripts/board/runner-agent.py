@@ -1676,6 +1676,8 @@ _DR = None
 _DR_TRIED = False
 _DT = None
 _DT_TRIED = False
+_S1PC = None
+_S1PC_TRIED = False
 
 # Lesson/good lines the devin-path task build injected for the claim
 # currently launching — claim_pass logs them to card comms (the
@@ -1683,6 +1685,94 @@ _DT_TRIED = False
 # posts) so the board shows exactly what the primer added.
 LAST_PRIMER_LINES: list = []
 LAST_GOOD_LINES: list = []
+# NestCode Stage-1 `pc` advisory primer state (OPS-3891 Phase 2).
+LAST_PC_COMMS: list = []
+LAST_PC_RESULT: dict | None = None
+
+
+def stage1_pc_module():
+    """Import scripts/nestcode/stage1_pc.py (OPS-3891 Phase 2).
+
+    runner-agent deploys as a single file, so resolve from candidate
+    repo paths just like dt_module/dr_module. Returns None when no
+    usable copy exists — never raises.
+    """
+    global _S1PC, _S1PC_TRIED
+    if _S1PC_TRIED:
+        return _S1PC
+    _S1PC_TRIED = True
+    cands = []
+    env = os.environ.get("DISPATCH_REPOS_DIR")
+    if env:
+        cands.append(Path(env).resolve().parent / "nestcode")
+    cands += [
+        Path(__file__).resolve().parent.parent / "nestcode",
+        Path.home() / "CascadeProjects/chaba/scripts/nestcode",
+    ]
+    for d in cands:
+        p = d / "stage1_pc.py"
+        if not p.exists():
+            continue
+        try:
+            import importlib.util
+
+            spec = importlib.util.spec_from_file_location("nestcode_stage1_pc", p)
+            if spec and spec.loader:
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                _S1PC = mod
+                return _S1PC
+        except Exception:
+            continue
+    return None
+
+
+def _maybe_apply_nestcode_pc(card: dict, task: str) -> str:
+    """Fail-open advisory Stage-1 `pc` primer hook (OPS-3891 Phase 2).
+
+    Strictly gated behind NESTCODE_PC_PRIMER=1 AND card tag `nestcode-pc`.
+    Never blocks claims, never mutates allowed_paths/host pins/gates.
+    """
+    global LAST_PC_RESULT
+    if os.environ.get("NESTCODE_PC_PRIMER", "0").strip().lower() not in (
+        "1",
+        "true",
+        "yes",
+        "on",
+    ):
+        return task
+    tags = [str(t).strip().lower() for t in (card.get("tags") or [])]
+    if "nestcode-pc" not in tags:
+        return task
+    try:
+        s1 = stage1_pc_module()
+        if not s1:
+            print("warn: nestcode stage1_pc module unavailable", file=sys.stderr)
+            return task
+        a = _act(card)
+        repo_name = str(a.get("repo") or "chaba")
+        repo_dir = Path.home() / "CascadeProjects" / repo_name
+        repo_root = str(repo_dir) if repo_dir.is_dir() else None
+        spec_text = (card.get("spec") or card.get("brief") or "").strip()
+        if card.get("title") and spec_text:
+            spec_text = f"{card['title']}\n\n{spec_text}"
+        model = os.environ.get("NESTCODE_PC_MODEL", s1.DEFAULT_MODEL)
+        timeout_s = float(os.environ.get("NESTCODE_PC_TIMEOUT_S", "15"))
+        res = s1.generate_stage1_pc(
+            spec_text,
+            repo_root=repo_root,
+            touched_paths=(a.get("touched_paths") or []),
+            model=model,
+            timeout_s=timeout_s,
+            fail_open=True,
+        )
+        if res and res.get("ok"):
+            LAST_PC_RESULT = res
+            LAST_PC_COMMS.append(s1.format_comms_line(res))
+            return task + "\n\n" + s1.format_primer_block(res)
+    except Exception as e:
+        print(f"warn: nestcode-pc primer failed: {e}", file=sys.stderr)
+    return task
 
 
 def dt_module():
@@ -5974,8 +6064,11 @@ def start_task(card: dict, typ: str) -> tuple:
     a = _act(card)
     # Drop any leftover primer lines from a previous claim — only lines
     # the devin-path build below injects may ride this card's comms.
+    global LAST_PC_RESULT
     LAST_PRIMER_LINES.clear()
     LAST_GOOD_LINES.clear()
+    LAST_PC_COMMS.clear()
+    LAST_PC_RESULT = None
     unit = re.sub(r"[^a-zA-Z0-9_-]", "-",
                   f"runner-{cid}-{int(time.time())}")[:60]
     if typ == "container":
@@ -6135,6 +6228,7 @@ def start_task(card: dict, typ: str) -> tuple:
                 f"{card.get('title', '')}\n\n{card.get('note', '')}"
             task = spec + "\n\n" + RAILS.format(id=cid, host=HOST,
                                                 api=API)
+        task = _maybe_apply_nestcode_pc(card, task)
         if task_runtime() != "systemd":
             # claimable() already declines; double-guard so a forced
             # claim can never invoke the systemd-run-based launcher.
@@ -6276,6 +6370,16 @@ def start_task(card: dict, typ: str) -> tuple:
         tid = r.stdout.strip().splitlines()[-1].strip()
         unit = f"devin-task-{tid}"
         enforce_task_limits(unit)
+        if LAST_PC_RESULT and tid:
+            try:
+                td = Path.home() / ".local/share/devin-dispatch/tasks" / tid
+                if td.is_dir():
+                    (td / "stage1-pc.json").write_text(
+                        json.dumps(LAST_PC_RESULT, indent=2, ensure_ascii=False) + "\n",
+                        encoding="utf-8",
+                    )
+            except Exception as e:
+                print(f"warn: could not persist stage1-pc.json: {e}", file=sys.stderr)
     return unit, tid, ""
 
 
@@ -7973,6 +8077,10 @@ def claim_pass(st: dict) -> bool:
             api("/comment", {"id": cid, "from": "chaba", "text": msg})
             LAST_PRIMER_LINES.clear()
             LAST_GOOD_LINES.clear()
+        if LAST_PC_COMMS:
+            for pc_msg in LAST_PC_COMMS:
+                api("/comment", {"id": cid, "from": "chaba", "text": pc_msg})
+            LAST_PC_COMMS.clear()
         _notify(cid, "start", f"claimed {typ} — {unit}")
         # Re-resolve AFTER start_task: a kk_mac_local claim whose lane
         # declined at admission fell back to a local lane under this

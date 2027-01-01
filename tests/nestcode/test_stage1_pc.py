@@ -34,12 +34,13 @@ def test_extract_code_paths_filters_and_dedupes():
         "Update scripts/foo/bar.py and rust/mod/lib.rs; avoid ../escape.py "
         "and /abs/path.py. Also check scripts/foo/bar.py and helper.ts."
     )
-    touched = ["host:tony-dell", "scripts/foo/bar.py", "pkg/a.go", "../bad.py", "/etc/x.py"]
+    touched = ["host:tony-dell", "scripts/aaa/first.py", "scripts/foo/bar.py", "pkg/a.go", "../bad.py", "/etc/x.py"]
     assert s1.extract_code_paths(spec, touched) == [
         "scripts/foo/bar.py",
-        "pkg/a.go",
         "rust/mod/lib.rs",
         "helper.ts",
+        "scripts/aaa/first.py",
+        "pkg/a.go",
     ]
 
 
@@ -106,6 +107,32 @@ def test_build_repo_context_containment_and_truncation(tmp_path: Path):
     assert files == ["big.py"]
     assert "[truncated]" in text
     assert len(text.encode("utf-8")) <= 220
+
+
+def test_build_repo_context_per_file_cap_prevents_starvation(tmp_path: Path):
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    big1 = repo / "alpha.py"
+    big1.write_text("\n".join(f"def alpha_{i}(x: int) -> int:\n    return x\n" for i in range(60)), encoding="utf-8")
+    target = repo / "target.py"
+    target.write_text("def primary_entry(flag: bool) -> str:\n    return 'ok'\n", encoding="utf-8")
+
+    # Multi-file mode caps alpha.py so target.py is still included
+    text, files = s1.build_repo_context(
+        str(repo), ["alpha.py", "target.py"], max_bytes=1200, max_per_file_bytes=400
+    )
+    assert files == ["alpha.py", "target.py"]
+    assert "def primary_entry" in text
+    assert "[truncated]" in text
+    assert len(text.encode("utf-8")) <= 1200
+
+    # Single-file mode can still use the full max_bytes budget
+    solo_text, solo_files = s1.build_repo_context(
+        str(repo), ["alpha.py"], max_bytes=1000, max_per_file_bytes=300
+    )
+    assert solo_files == ["alpha.py"]
+    assert len(solo_text.encode("utf-8")) > 500
+    assert len(solo_text.encode("utf-8")) <= 1000
 
 
 def test_extract_json_variants():
