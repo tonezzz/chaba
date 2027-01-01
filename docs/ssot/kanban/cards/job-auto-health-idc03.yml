@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
-column: done
-updated: 2027-01-01 13:26
+column: review
+updated: 2027-01-01 14:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,22 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-28 21:29
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: nlm-queue-watch (NotebookLM deep-tier watch (dead-queue growth
-    + RPC 502 rate)) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es),
-    consec-fail=1 — last error: ''{"ok": true, "job": "nlm-queue-watch", "service_result": "exit-code", "rc": 1,
-    "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mddb_error'''
-  req: jhs-idc03-nlm-queue-watch-new-e4
-- at: 2026-12-28 21:29
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: chaba-starboard-tracker — was failing (consecutive-failures:4),
-    now green.'
-  req: jhs-idc03-chaba-starboard-tracker-rec-e17
-- at: 2026-12-28 21:29
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: deploy-preflight — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-deploy-preflight-rec-e41
 - at: 2026-12-28 21:29
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: log-shipper-severe — was failing (timer-no-next-elapse), now green.'
@@ -1025,6 +1009,17 @@ comms:
 - at: 2027-01-01 13:26
   from: chaba
   text: closed by chaba
+- at: 2027-01-01 14:25
+  from: chaba
+  text: moved done -> review
+- at: 2027-01-01 14:25
+  from: chaba
+  text: '[job-health-sweep] 1 job(s) failing again on idc03 — card reopened.'
+- at: 2027-01-01 14:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 442 attempt(s), 442 success(es), consec-fail=0'
+  req: jhs-idc03-cam-wall-pull-vps-new-e61
 action:
   status: done
 spec_verified: '2026-12-29'
