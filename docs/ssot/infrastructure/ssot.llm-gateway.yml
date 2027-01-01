@@ -109,6 +109,14 @@ budgets:
       runner-agent.py OpenCode launchers default empty llm_key_alias to
       this key with ADA/CHABA fallback so lane storms cannot starve
       interactive opencode."
+    paid-frontier: "live $25 / 30d, unrestricted models — dedicated
+      paid_frontier dispatch lane key (SEC-0081, minted 2027-01-01).
+      Stored in ~/.config/secrets/litellm-paid.env across all 6 runner
+      hosts (idc02, idc03, tony-dell, con01, tony-omen, mn01) and seeded
+      in each host's Ansible vault. Both runner-agent.py OpenCode
+      launchers route _paid_dispatch runs strictly to LITELLM_KEY_PAID
+      (no fallback to DEVNEST/ADA/CHABA) so paid bursts cannot starve
+      free lanes or interactive opencode."
     ocb: "live $50 / 30d, unrestricted models — OpenChamber pane
       (SEC-1689 P2, minted 2026-12-05). openchamber.service drop-in
       10-litellm-env.conf -> litellm-ocb.env (LITELLM_KEY=LITELLM_KEY_OCB)
@@ -142,6 +150,7 @@ budgets:
     - {alias: kk, max_budget: 5, budget_duration: "30d", allowlist_required: true}
     - {alias: cline, max_budget: 1, budget_duration: null, allowlist_required: true}
     - {alias: devnest, max_budget: 20, budget_duration: "30d", allowlist_required: false}
+    - {alias: paid-frontier, max_budget: 25, budget_duration: "30d", allowlist_required: false}
     - {alias: ocb, max_budget: 50, budget_duration: "30d", allowlist_required: false}
     - {alias: litellm-probe, max_budget: 2, budget_duration: "30d", allowlist_required: false}
     - {alias: LITELLM_KEY_BENCH, max_budget: null, budget_duration: null, allowlist_required: false,
@@ -171,6 +180,7 @@ budgets:
       LITELLM_KEY_MICHAEL: michael        # $5/30d, 14-model list
       litellm-chaba.env LITELLM_KEY: chaba
       litellm-devnest.env LITELLM_KEY_DEVNEST: devnest
+      litellm-paid.env LITELLM_KEY_PAID: paid-frontier
     coverage_notes:
       chaba: >-
         50 models after 2026-12-09 fix: all job classes, all gemini
@@ -202,7 +212,8 @@ budgets:
         cf-qwen3-30b (missing live cf-qwen38-27b/cf-llama4-scout/
         cf-gemma4-26b); has or-free-* + ollama-qwen7b.
       unrestricted: >-
-        ada-sec1286 (env LITELLM_KEY_ADA), ada, devnest, ocb, and the
+        ada-sec1286 (env LITELLM_KEY_ADA), ada, devnest, paid-frontier,
+        ocb, and the
         orphaned LITELLM_KEY_BENCH-alias row all carry models={} —
         every model_name callable, including paid or-* legs.
       stale_entries: >-

@@ -5214,22 +5214,29 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp,
     return env
 
 
-def _opencode_key_shell(raw_alias) -> tuple[str, str]:
+def _opencode_key_shell(raw_alias, *, paid: bool = False) -> tuple[str, str]:
     """Return (shell_prefix, err) resolving LITELLM_KEY for OpenCode runs.
-    Empty alias defaults to DEVNEST with ADA -> CHABA -> LITELLM_KEY fallback;
-    explicit aliases stay strict so a misconfigured pin fails loudly."""
+    Empty alias defaults to DEVNEST with ADA -> CHABA -> LITELLM_KEY fallback
+    for free/non-paid runs, and strictly to LITELLM_KEY_PAID for paid_frontier
+    runs (SEC-0081 — never starve DEVNEST/ADA/CHABA). Explicit aliases stay
+    strict so a misconfigured pin fails loudly."""
     raw = str(raw_alias or "").strip()
-    alias = (raw or "devnest").upper()
+    alias = (raw or ("paid" if paid else "devnest")).upper()
     if alias not in ("ADA", "CHABA", "BENCH", "KK", "MICHAEL", "CLINE",
-                     "DEVNEST", "OCB"):
+                     "DEVNEST", "OCB", "PAID"):
         return "", "unknown profile credential alias"
-    key_expr = ("${LITELLM_KEY_DEVNEST:-${LITELLM_KEY_ADA:-${LITELLM_KEY_CHABA:-${LITELLM_KEY:-}}}}"
-                if not raw else "${LITELLM_KEY_" + alias + ":-}")
+    if not raw and paid:
+        key_expr = "${LITELLM_KEY_PAID:-}"
+    elif not raw:
+        key_expr = "${LITELLM_KEY_DEVNEST:-${LITELLM_KEY_ADA:-${LITELLM_KEY_CHABA:-${LITELLM_KEY:-}}}}"
+    else:
+        key_expr = "${LITELLM_KEY_" + alias + ":-}"
     return (
         "set -a; "
         "[ -f $$HOME/.config/secrets/litellm-chaba.env ] && . $$HOME/.config/secrets/litellm-chaba.env; "
         "[ -f $$HOME/.config/secrets/litellm-keys.env ] && . $$HOME/.config/secrets/litellm-keys.env; "
         "[ -f $$HOME/.config/secrets/litellm-devnest.env ] && . $$HOME/.config/secrets/litellm-devnest.env; "
+        "[ -f $$HOME/.config/secrets/litellm-paid.env ] && . $$HOME/.config/secrets/litellm-paid.env; "
         f"export LITELLM_KEY={key_expr}; ",
         "",
     )
@@ -5254,7 +5261,9 @@ def launch_profile_dispatch(card, env, taskdir, worktree, tid):
     meta.update(executor="opencode:profile-run", lane_envelope=env, opencode_binary=oc_bin,
                 verifier_sha256=hashlib.sha256(verifier.read_bytes()).hexdigest())
     meta_path.write_text(json.dumps(meta, indent=1))
-    key_shell, key_err = _opencode_key_shell((_act(card)).get("llm_key_alias"))
+    key_shell, key_err = _opencode_key_shell(
+        (_act(card)).get("llm_key_alias"),
+        paid=_paid_dispatch(card, str(env.get("model") or "")))
     if key_err:
         return "", "", key_err
     shell = (
@@ -5566,7 +5575,9 @@ def _start_opencode_lane(card: dict, lane: str, unit: str) -> tuple:
     # The event stream tees to events.jsonl — durable proof for the
     # finish pass (artifact extraction, tool-call audit) that also
     # survives journal rotation.
-    key_shell, key_err = _opencode_key_shell(a.get("llm_key_alias"))
+    key_shell, key_err = _opencode_key_shell(
+        a.get("llm_key_alias"),
+        paid=_paid_dispatch(card, model))
     if key_err:
         return "", "", key_err
     oc_argv = [oc_bin, "run", "--format", "json"]

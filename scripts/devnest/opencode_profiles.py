@@ -800,8 +800,8 @@ def classify_candidate(path: str, kind: str, policy: dict) -> dict:
 # ------------------------------------------------------------- key/env
 
 def litellm_key() -> str:
-    for var in ("LITELLM_KEY", "LITELLM_KEY_BENCH", "LITELLM_KEY_CHABA",
-                "LITELLM_KEY_ADA"):
+    for var in ("LITELLM_KEY", "LITELLM_KEY_DEVNEST", "LITELLM_KEY_BENCH",
+                "LITELLM_KEY_CHABA", "LITELLM_KEY_ADA"):
         if os.environ.get(var):
             return os.environ[var]
     for name, vars_ in (
@@ -809,7 +809,9 @@ def litellm_key() -> str:
             # LITELLM_KEY_ADA first and that key is budget-capped upstream —
             # first-match file order handed every profile run a dead key
             # (2026-12-19 s2-pilot: five provider.invalid-request 422s).
-            # Prefer BENCH/CHABA; ADA is the last resort (SEC-0081).
+            # Prefer DEVNEST/BENCH/CHABA; ADA is the last resort (SEC-0081).
+            # Never include LITELLM_KEY_PAID in the default fallback chain.
+            ("litellm-devnest.env", ("LITELLM_KEY_DEVNEST",)),
             ("litellm-keys.env", ("LITELLM_KEY_BENCH", "LITELLM_KEY_CHABA",
                                   "LITELLM_KEY", "LITELLM_KEY_ADA")),
             ("litellm-chaba.env", ("LITELLM_KEY",))):

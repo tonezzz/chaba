@@ -517,7 +517,8 @@ ACTION_TYPES = {"dispatch", "manual"}
 # dict-option `action:` values answer-sweep.py will execute verbatim —
 # keep in sync with answer-sweep.ACTIONS (KNB-0180)
 OPTION_ACTIONS = {"queue", "retry", "close", "hold", "none"}
-LLM_KEY_ALIASES = {"ada", "chaba", "bench", "kk", "michael", "cline"}
+LLM_KEY_ALIASES = {"ada", "chaba", "bench", "kk", "michael", "cline",
+                   "devnest", "ocb", "paid"}
 # action keys a caller may set — status/runner/task_id are board-owned and
 # silently dropped so a spawn can't fake a running card. verify_* are the
 # held-out verifier contract read by the opencode profile verify.py
