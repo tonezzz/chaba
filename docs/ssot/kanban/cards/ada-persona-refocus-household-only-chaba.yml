@@ -1,0 +1,83 @@
+id: ada-persona-refocus-household-only-chaba
+title: 'Persona refocus: Chaba :8008 = household-only; migrate non-household consumers to Ada :8002'
+column: backlog
+updated: 2027-01-01 15:09
+brief: 'Tony directive 2027-01-01: keep Chaba (:8008) for household surfaces; migrate all NON-household usage to
+  Ada (:8002). Context: ada-chaba is effectively idle (~18 msg events/14d, only health-checks recently) — the household
+  never adopted it, so refocus rather than expand (supersedes the TG-relay-for-:8008 question on OPS-3757 pending
+  Tony''s final call).'
+priority: medium
+ansible: 'na: config/SSOT repoint work, no playbook'
+spec: 'AUDIT FIRST, then remap. (1) Enumerate every consumer of :8008: LINE_NAME_BACKENDS @chaba + tony-ha group
+  pin, PWA /apps/ha/ada-chaba, Chaba App HOUSE row, ada-guest :8011 (CHABA_MEMORY — household guests stay Chaba?),
+  any agent/ops consumers of the chaba memory instance or :8123 backend on tony-omen, devnest/dispatch references.
+  (2) Classify each consumer household vs non-household — the tony-ha LINE group needs Tony''s call (his group but
+  house-scoped name). (3) Non-household consumers repoint to :8002/Ada; household set stays :8008. (4) Update ssot.apps.ada-persons.yml
+  persona-lanes docs + ada-persona-map.md to declare the household-only scope. (5) If nothing non-household exists,
+  the card reduces to documentation + closing OPS-3757''s TG question (no TG relay for household-only Chaba unless
+  wanted). Done when: every :8008 consumer is classified and either confirmed-household or repointed; persona docs
+  declare the scope.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798790989
+  touched_paths:
+  - host:tony-ha
+  - host:tony-omen
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2027-01-01 15:09
+  from: chaba
+  text: classified as devin (fallback conf 0.20)
+- at: 2027-01-01 15:09
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 15:09
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 15:09
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 15:09
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 15:09
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ansible-fleet-services-drift-fix (host:tony-omen);
+    hermes-lane-expansion-eval-admit-bounded-e4923a (host:tony-omen); iteration-dry-run-starvation-dryrun-max-751ad3
+    (host:tony-omen); nestcode-p0-followup-tails-spec-gap (host:tony-omen) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2027-01-01 15:09
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2027-01-01 15:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either, scope)'
+- at: 2027-01-01 15:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-research-repo-create'' (backlog/idle shares directive,
+    exist, map)'
+- at: 2027-01-01 15:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares nothing,
+    persona, pwa)'
+- at: 2027-01-01 15:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-fwd21-recheck-2027-01-21'' (backlog/idle shares
+    2027, final)'
+- at: 2027-01-01 15:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''deploy-map-audit-instances'' (backlog/idle shares instance, map)'
+- at: 2027-01-01 15:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-key-rotation-jan21-ada-ha-tony'' (backlog/idle shares 14d, 2027)'
+- at: 2027-01-01 15:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-usd-pressure-rotation-portfolio-validation'' (backlog/idle
+    shares rather, row)'
+ref: ADA-3961
