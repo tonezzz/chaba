@@ -1,7 +1,7 @@
 id: oc-feed-kanban-stale-cards
 title: Audit kanban cards stuck in doing/review past their freshness window
-column: doing
-updated: 2027-01-01 20:35
+column: backlog
+updated: 2027-01-01 20:37
 priority: medium
 tags:
 - opencode-lane
@@ -58,15 +58,13 @@ action:
     timeout_s: 420
   touched_paths:
   - docs/ssot/kanban/cards
-  status: running
+  status: failed
   queued_at: 1798810521
   attempts: 2
-  last_failure: 'exit=1 vice: Main process exited, code=exited, status=1/FAILURE | devin-task-oc-feed-kanban-stale-cards-1798810408.service:
-    Failed with result ''exit-code''. | devin-task-oc-feed-kanban-stale-cards-1798810408.service: Consumed 1min
-    30.616s CPU time.'
-  result: 'exit=1 vice: Main process exited, code=exited, status=1/FAILURE | devin-task-oc-feed-kanban-stale-cards-1798810408.service:
-    Failed with result ''exit-code''. | devin-task-oc-feed-kanban-stale-cards-1798810408.service: Consumed 1min
-    30.616s CPU time.'
+  last_failure: 'exit=1 -feed-kanban-stale-cards-1798810529.service: Failed with result ''exit-code''. | devin-task-oc-feed-kanban-stale-cards-1798810529.service:
+    Consumed 58.113s CPU time over 1min 20.197s wall clock time, 628M memory peak, 283.7M memory swap peak.'
+  result: 'exit=1 -feed-kanban-stale-cards-1798810529.service: Failed with result ''exit-code''. | devin-task-oc-feed-kanban-stale-cards-1798810529.service:
+    Consumed 58.113s CPU time over 1min 20.197s wall clock time, 628M memory peak, 283.7M memory swap peak.'
   runner: tony-dell
   task_id: oc-feed-kanban-stale-cards-1798810529
 ref: KNB-3986
@@ -207,6 +205,10 @@ comms:
   from: chaba
   text: started devin-task-oc-feed-kanban-stale-cards-1798810529 on tony-dell (dispatch executor=opencode profile=ssot-research
     model=litellm/gemini-3.5-flash-lite)
+- at: 2027-01-01 20:37
+  from: tony-dell
+  text: 'finished (failed): exit=1 -feed-kanban-stale-cards-1798810529.service: Failed with result ''exit-code''.
+    | devin-task-oc-feed-kanban-stale-ca — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
 claim:
   since: 2027-01-01 20:35
-  session: oc-feed-kanban-stale-cards-1798810529
