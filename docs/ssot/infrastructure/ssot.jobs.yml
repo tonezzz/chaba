@@ -3275,14 +3275,14 @@ jobs:
     the gate working, not a broken unit. Explicit ANSIBLE_CONFIG is set in
     the wrapper (delegated tasks need the vault password file).'
 - id: mddb-backup-remote-retention
-  name: mddb-backups-idc03 hot-tier retention (keep 2/bank, archive->gdrive cold)
+  name: mddb-backups-idc03 hot-tier retention (keep 1/bank, archive->gdrive cold)
   host: idc02
   dispatch: systemd
   emit_run: true
-  on_calendar: 'Sun *-*-* 12:00:00 Asia/Bangkok'
+  on_calendar: '*-*-* 12:00:00 Asia/Bangkok'
   persistent: true
   timeout: 12h
-  exec: /usr/bin/env MDDB_RETENTION_KEEP=2 /usr/bin/bash %h/CascadeProjects/chaba/scripts/mddb/mddb-backup-remote-retention.sh --apply
+  exec: /usr/bin/env MDDB_RETENTION_KEEP=1 /usr/bin/bash %h/CascadeProjects/chaba/scripts/mddb/mddb-backup-remote-retention.sh --apply
   condition_path: '%h/CascadeProjects/chaba/scripts/mddb/mddb-backup-remote-retention.sh'
   note: 'Card idc02-disk-97 (2026-12-13, Tony approved): the offload
     target had NO retention — 56G and growing ~10G/week was the #1
@@ -3296,7 +3296,15 @@ jobs:
     ~25GiB/9 files. 12h timeout covers WAN upload of the initial
     backlog. KEEP lowered 3 -> 2 on 2026-12-18 (Tony approved): the
     cold archive is the durable tier, ~12G more stays free on idc02.
-    Dry-run without --apply.'
+    2027-01-01: KEEP 2 -> 1 and weekly -> daily (Tony approved inline):
+    compressed snapshots now run 2-4G each (mddb-cms hit 4.1G) as the
+    DBs grow ~5-8G/day, so keep-2 drifted toward ~25-30G hot; the cold
+    archive is size-verified durable and leg-C restic already versions
+    the hot dir, so hot-1 loses no real recovery tier. Daily cadence is
+    a no-op when nothing is eligible and closes the mid-week disk-fill
+    gap that caused idc02-disk-97 (offload lands Sun 10:00, stragglers
+    previously waited a full week for retention). Dry-run without
+    --apply.'
 - id: mddb-pre-upgrade-prune
   name: Prune pre-upgrade mddb backup snapshots past card-close+soak
   host: idc03
