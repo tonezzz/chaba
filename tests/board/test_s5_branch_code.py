@@ -1,14 +1,14 @@
-"""OPS-3855 regression: the S5 branch-code supervised admission window
+"""OPS-3855 regression: the S5 branch-code admission window
 and the pending_independent closeout tri-state.
 
-branch-code is unattended:false by profile contract — it never serves
-the unattended lane. Hosts at S5 admit a branch_code envelope only when
-it is supervised (unattended:false), strong-tier-modelled, rollback-
-carrying and independent_devin-verified; hosts below S5 keep the
-S3/S4 window verbatim. A clean run ends verification_status=
-pending_independent BY DESIGN — the closeout must hold the merge
-WITHOUT a failure verdict (tri-state None), write a durable
-closeout_independent_review_pending packet, and never write
+branch-code served supervised-only until the 2027-01-01 unattended
+flip (Tony directive after the OPS-3865 pilot passed). Hosts at S5 now
+admit a branch_code envelope in EITHER supervision mode when it is
+strong-tier-modelled, rollback-carrying and independent_devin-verified;
+hosts below S5 keep the S3/S4 window verbatim. A clean run ends
+verification_status=pending_independent BY DESIGN — the closeout must
+hold the merge WITHOUT a failure verdict (tri-state None), write a
+durable closeout_independent_review_pending packet, and never write
 profile-verified.json (which merge-sweep reads as mergeable proof).
 """
 
@@ -138,14 +138,15 @@ class S5BranchCodeAdmissionTest(unittest.TestCase):
                 self._prepare()
         self._at_stage("S4", go)
 
-    def test_unattended_true_refused_even_at_s5(self):
+    def test_unattended_true_admitted_at_s5_since_flip(self):
+        # 2027-01-01 unattended flip: unattended branch-code envelopes
+        # queue + run now — the merge is still held for independent
+        # attestation either way (that floor never moved).
         card = _card()
         card["action"]["lane_envelope"]["unattended"] = True
-
-        def go():
-            with self.assertRaises((ValueError, TypeError, KeyError)):
-                self._prepare(card)
-        self._at_stage("S5", go)
+        env = self._at_stage("S5", lambda: self._prepare(card))
+        self.assertEqual(True, env["unattended"])  # preserved, not flipped
+        self.assertEqual("probe", env["id"])
 
     def test_non_strong_model_refused(self):
         card = _card()
@@ -369,10 +370,9 @@ class BoardApiBranchCodeDoorTest(unittest.TestCase):
         out = self.api.do_create(self._body(), "test")
         self.assertEqual(out.get("id"), ENVELOPE["card"], out)
 
-    def test_unattended_true_refused(self):
-        with self.assertRaises(ValueError) as cm:
-            self.api.do_create(self._body(unattended=True), "test")
-        self.assertIn("branch-code", str(cm.exception))
+    def test_unattended_true_admitted_since_flip(self):
+        out = self.api.do_create(self._body(unattended=True), "test")
+        self.assertEqual(out.get("id"), ENVELOPE["card"], out)
 
     def test_wrong_stage_refused(self):
         with self.assertRaises(ValueError):

@@ -1,7 +1,8 @@
-# Task: branch-code (supervised S5 isolated-worktree code task)
+# Task: branch-code (S5 isolated-worktree code task)
 
-Implement `{{TASK}}` inside this isolated worktree (`status: enabled`,
-`unattended: false` — supervised S5 pilot only).
+Implement `{{TASK}}` inside this isolated worktree. Every run —
+supervised or unattended — ends `pending_independent`: the merge is held
+for independent review, never self-approved.
 
 Contract:
 - Modify/create files ONLY inside your declared `allowed_paths` and write the

@@ -4941,8 +4941,15 @@ def start_kk_mac_lane(card: dict, unit: str) -> tuple:
         if wterr:
             return "", "", wterr
         base = f"origin/{ent.get('default_branch') or 'master'}"
-        sh(["git", "-C", str(root), "fetch", "-q", "origin",
-            ent.get('default_branch') or 'master'], timeout=300)
+        fr = sh(["git", "-C", str(root), "fetch", "-q", "origin",
+                 ent.get('default_branch') or 'master'], timeout=300)
+        if fr.returncode:
+            # an unchecked fetch failure used to cut the worktree from a
+            # STALE origin/master silently — the run then diffs/merges
+            # against a base the repo moved past (OPS-3865 retro)
+            return "", "", ("worktree base fetch failed — refusing to "
+                            "cut from a possibly-stale origin ref: "
+                            + (fr.stderr or fr.stdout).strip()[:200])
         r = sh(["git", "-C", str(root), "worktree", "add", "-B", branch,
                 str(worktree), base], timeout=120)
         if r.returncode:
@@ -5217,11 +5224,11 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp,
         lane_stage = ""
     s4_open = lane_stage in ("S4", "S5")
     # S5 widening (OPS-3855): at the terminal stage the branch-code
-    # profile + branch_code class join the admitted set — SUPERVISED
-    # only. branch-code is unattended:false by profile contract, so
-    # this window inverts the unattended check for it: every other
-    # profile still requires unattended:true, branch_code requires
-    # unattended:false. lane_gate.admit() re-decides stage/rollback/
+    # profile + branch_code class join the admitted set. Supervised-only
+    # until the 2027-01-01 unattended flip (Tony directive after the
+    # OPS-3865 pilot): branch-code now admits EITHER supervision mode —
+    # watched and unwatched runs both end pending_independent and never
+    # self-merge. lane_gate.admit() re-decides stage/rollback/
     # strong-model/independent-verifier at claim-probe and run time.
     s5_open = lane_stage == "S5"
     classes = (("read_only", "report", "diagnosis") if remote_read
@@ -5234,7 +5241,7 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp,
                 if not remote_read else S3_REMOTE_READ_PROFILES)
     branch_code_sup = (prof["id"] == "branch-code"
                        and env.get("task_class") == "branch_code")
-    unattended_ok = (env.get("unattended", True) is False
+    unattended_ok = (True
                      if branch_code_sup
                      else env.get("unattended", True) is True)
     prof_stages = prof.get("stages") or ["S3"]
@@ -5256,8 +5263,8 @@ def prepare_profile_dispatch(card, tid, prof, model, ocp,
                          "(" + "/".join(sorted(S3_STAGED_PROFILES)) + ")"
                          + (" plus S4 artifact-write reversible writes "
                             if s4_open else "")
-                         + (" plus S5 branch-code supervised "
-                            "(unattended:false) worktree tasks "
+                         + (" plus S5 branch-code worktree tasks "
+                            "(merge held for independent review) "
                             if s5_open else "")
                          + ("(this host's lane is " + lane_stage + ")"
                             if s4_open else "")
@@ -5579,8 +5586,15 @@ def _start_opencode_lane(card: dict, lane: str, unit: str) -> tuple:
         if wterr:
             return "", "", wterr
         base = f"origin/{ent.get('default_branch') or 'master'}"
-        sh(["git", "-C", str(root), "fetch", "-q", "origin",
-            ent.get('default_branch') or 'master'], timeout=300)
+        fr = sh(["git", "-C", str(root), "fetch", "-q", "origin",
+                 ent.get('default_branch') or 'master'], timeout=300)
+        if fr.returncode:
+            # an unchecked fetch failure used to cut the worktree from a
+            # STALE origin/master silently — the run then diffs/merges
+            # against a base the repo moved past (OPS-3865 retro)
+            return "", "", ("worktree base fetch failed — refusing to "
+                            "cut from a possibly-stale origin ref: "
+                            + (fr.stderr or fr.stdout).strip()[:200])
         r = sh(["git", "-C", str(root), "worktree", "add", "-B", branch,
                 str(worktree), base], timeout=120)
         if r.returncode:
