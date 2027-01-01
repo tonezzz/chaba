@@ -256,7 +256,7 @@ fi
 # a .local-conflict-* sidecar and the next sync regenerates fresher
 # values anyway. Deliberate vault edits still land via dispatch->master
 # merges upstream; only same-window races auto-resolve.
-GENERATED_RE="${SAFE_PULL_GENERATED_RE:-^docs/ssot/generated/|^docs/ssot/jobs/|^docs/ssot/focus-inbox/|^docs/ssot/kanban/cards/|^reports/SSOT_OPTIMIZATION_WARNINGS\.json$|^stacks/web/public/apps/ha/ssot\.ui\.ha\.yml$|^ansible/inventory/.*/vault[^/]*\.yml$}"
+GENERATED_RE="${SAFE_PULL_GENERATED_RE:-^docs/ssot/generated/|^docs/ssot/jobs/|^docs/ssot/focus-inbox/|^docs/ssot/kanban/cards/|^docs/ssot/kanban/\.render-state|^reports/SSOT_OPTIMIZATION_WARNINGS\.json$|^stacks/web/public/apps/ha/ssot\.ui\.ha\.yml$|^ansible/inventory/.*/vault[^/]*\.yml$}"
 GC_DAYS="${SAFE_PULL_AUTOSTASH_GC_DAYS:-7}"
 ARCHIVE_DIR="${SAFE_PULL_STASH_ARCHIVE:-$HOME/.local/share/chaba-stash-archive}"
 
