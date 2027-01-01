@@ -1,7 +1,7 @@
 id: oc-feed-disk-timer-health
 title: 'Bounded report: host disk and timer health snapshot'
-column: backlog
-updated: 2027-01-01 13:46
+column: doing
+updated: 2027-01-01 13:47
 priority: medium
 tags:
 - opencode-lane
@@ -21,7 +21,7 @@ action:
   lane: free_lane
   touched_paths:
   - scripts/devnest/host_snapshot.py
-  status: queued
+  status: running
   queued_at: 1798785984
   executor: opencode
   task_class: report
@@ -65,6 +65,8 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
+  runner: mn01
+  attempts: 1
 comms:
 - at: 2027-01-01 13:46
   from: chaba
@@ -101,4 +103,9 @@ comms:
 - at: 2027-01-01 13:46
   from: chaba
   text: 'possible duplicate/overlap: live card ''oc-feed-jobs-ssot-audit'' (backlog/queued shares 3940, feed, feedstock)'
+- at: 2027-01-01 13:47
+  from: mn01
+  text: claimed
 ref: OPS-3953
+claim:
+  since: 2027-01-01 13:47
