@@ -7375,8 +7375,9 @@ def _devin_lane_deny_msg(reason: str, retry: int) -> str:
             "stagger":
             f"staggered release window (~{max(1, retry)}s left)",
             "daily_cap":
-            f"fleet devin daily completed cap reached "
-            f"(~{max(1, retry // 60)}m until ICT reset)",
+            f"fleet devin daily completed cap reached — lane "
+            f"trickles 1 session, slot busy "
+            f"(~{max(1, retry)}s)",
             "day_cap":
             f"fleet devin daily claim budget reached "
             f"(~{max(1, retry // 60)}m until ICT reset)",

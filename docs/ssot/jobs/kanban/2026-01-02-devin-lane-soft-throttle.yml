@@ -1,0 +1,125 @@
+title: devin-lane soft-throttle + honest spend + spillover signal
+subtitle: daily_cap cliff -> 1-session trickle; failed sessions count toward the spend budget; /queue carries lane pressure
+icon: 🚦
+id: 2026-01-02-devin-lane-soft-throttle
+status: done
+owner: devin-dispatch
+project: chaba
+card: devin-lane-governance-soft-throttle-hone-c9d7bb
+evidence:
+  card: DEV-3939
+  directive: >
+    Pros/cons review 2026-12-31/2027-01-01 (53-card stall,
+    daily_cap=20 hit, ~2.5d drain for 47 queued). Three improvements:
+    (1) SOFT-THROTTLE — daily_cap is a cliff; graduated degradation
+    completed>=cap -> effective_cap=1 trickle instead of 0, keep
+    DAY_CAP=60 hard bound. (2) HONEST SPEND — failed sessions burn
+    ACUs but did not count toward DAILY_COMPLETED_CAP (26 claims /
+    23 completed / 3 failed); count completed+failed. (3) SPILLOVER
+    SIGNAL — /devin-lane denial is local per-host; wire lane-pressure
+    into /queue or fleet-vitals so the board shows devin-capped
+    pressure proactively. Done when: a capped day still trickles at
+    least 1 job, failed sessions count toward spend, and the board
+    surfaces lane-capacity pressure.
+changes:
+  scripts/board/board-api.py:
+    - >
+      _devin_lane_day_spent(day) = completed + failed — the daily
+      spend budget now counts every session that burned quota, not
+      just successful ones (honest spend).
+    - >
+      _devin_lane_budget(state, day) — shared view {daily_completed_cap,
+      today_completed, today_failed, daily_spent, throttled, claim_cap}.
+      throttled = spent >= DAILY_COMPLETED_CAP; claim_cap =
+      min(_devin_lane_cap(state), 1) while throttled else the adaptive
+      concurrency cap (0 stays 0 — a disabled concurrency gate is not
+      re-armed by the budget).
+    - >
+      _devin_lane_gate re-ordered: brake hold -> staggered release ->
+      day_cap (DAY_CAP claims+adopted, still the hard bound, denies
+      until ICT midnight) -> claim_cap check. Over the spend budget a
+      busy trickle slot denies reason=daily_cap with the ~60-90s
+      per-host jittered retry (slot frees on release) instead of the
+      old until-midnight lockout. Non-throttled saturation still
+      denies reason=cap.
+    - >
+      Every /devin-lane response (GET status, POST status/check/
+      acquire incl. refresh+deny+grant) now carries the budget block;
+      GET status also gained day_cap/day_used which only POST status
+      used to expose.
+    - >
+      _devin_lane_pressure() + queue_view() "lanes": {"devin": {...}} —
+      read-only (reconcile in memory, file never saved) projection of
+      gate/inflight/caps/would_deny/throttled/claim_cap/daily_spent/
+      day_used/denied_today/brake_until so /queue consumers see
+      devin-capped pressure before claims start failing (spillover).
+  scripts/board/kanban-dispatch.py:
+    - >
+      _devin_lane_deny_msg daily_cap text now reads "lane trickles 1
+      session, slot busy (~Ns)" — the old "until ICT reset" copy was
+      wrong once the cliff became a trickle. devin_lane_slots()
+      prefers claim_cap (falls back to static cap on old servers) so
+      the pass pre-filter matches the enforced trickle width.
+  scripts/board/runner-agent.py:
+    - >
+      Same daily_cap deny-message update (runner-agent has no
+      devin_lane_slots — acquire remains the authoritative gate).
+  scripts/board/dispatch_iteration.py:
+    - >
+      _lane_available + _line_slots prefer claim_cap over
+      effective_cap/cap so shadow capacity math sees the trickle width
+      (would-hold/would-reroute signals stay truthful on capped days).
+  scripts/render-board2.py:
+    - >
+      Lanes panel devin-sem line shows "spend <completed+failed>/<cap>"
+      and an amber "trickle 1" chip whenever throttled — pressure is
+      visible even when no denial is active. fmtRetry renders
+      seconds-scale retries as ~Nm (was always ~Nh, which showed "0h"
+      for trickle denials); lane-table gate shows "daily cap — trickle
+      1" proactively when throttled-but-not-denying.
+  scripts/triage_taxonomy.py:
+    - >
+      lane_gate_daily_cap advisory updated: spend budget spent ->
+      trickle one session / wait ~1-2m or reroute (was: wait for
+      ICT-midnight reset). Regex still matches "daily completed cap"
+      in the deny text; bench gold classes unchanged.
+  docs/ssot/infrastructure/ssot.devin-claims.yml:
+    - >
+      doing_limit documents the new semantics: DAILY_COMPLETED_CAP is
+      a completed+failed spend budget with soft-throttle; DAY_CAP is
+      the hard bound.
+  tests/board/test_devin_lane_gate.py:
+    - >
+      test_daily_completed_cap_blocks_and_reports_status rewritten as
+      test_daily_completed_cap_soft_throttles_to_trickle (grant on
+      free trickle slot, daily_cap deny only while slot busy, short
+      retry, budget fields on status/check/acquire). New:
+      test_daily_spend_counts_failed_sessions,
+      test_day_cap_still_hard_stops_under_throttle,
+      test_queue_view_surfaces_lane_pressure.
+verification:
+  - >
+    python3 -m unittest tests.board.test_devin_lane_gate — 32 tests OK
+    (incl. 3 new soft-throttle/honest-spend/pressure tests).
+  - >
+    python3 -m unittest tests.board.test_dispatch_iteration
+    tests.board.test_queue_starvation — 141 tests OK.
+  - >
+    python3 -m unittest tests.board.test_board_api_reads
+    test_board_api_fleet_vitals test_board_api_claim_gates
+    test_lanes_restructure test_runner_agent_lane — 133 tests OK;
+    test_fleet_rate_limit_brake test_claim_order
+    test_stalled_claim_lifecycle test_kanban_stats_lane — 83 tests OK.
+  - >
+    py_compile clean on all six edited scripts.
+notes: >
+  Deploy note: board-api.py changes take effect on the next
+  chaba-board-api.service restart on idc03 (served checkout pull +
+  restart per usual cadence — no unit/env change needed; the env
+  names are unchanged). Clients (runner-agent/kanban-dispatch) are
+  fail-open and tolerate old servers (claim_cap absent -> static cap
+  fallback); old clients tolerate new fields (additive only).
+  Residual gap (documented, not in spec): sessions whose lease expires
+  without a release verdict count as 'ended' but not completed/failed,
+  so they still under-count spend — a future card could add an
+  'unverdicted' bucket if the soak shows it matters.

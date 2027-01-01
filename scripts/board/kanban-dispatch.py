@@ -373,8 +373,9 @@ def _devin_lane_deny_msg(reason: str, retry: int) -> str:
             "stagger":
             f"staggered release window (~{max(1, retry)}s left)",
             "daily_cap":
-            f"fleet devin daily completed cap reached "
-            f"(~{max(1, retry // 60)}m until ICT reset)",
+            f"fleet devin daily completed cap reached — lane "
+            f"trickles 1 session, slot busy "
+            f"(~{max(1, retry)}s)",
             "day_cap":
             f"fleet devin daily claim budget reached "
             f"(~{max(1, retry // 60)}m until ICT reset)",
@@ -461,7 +462,12 @@ def devin_lane_slots() -> int | None:
     if not st or not st.get("gate"):
         return None
     try:
-        cap = int(st.get("cap") or 0)
+        # claim_cap is the cap the gate enforces for NEW leases — it
+        # folds in the adaptive effective_cap and the daily-spend
+        # trickle (1 while throttled); pre-soft-throttle servers only
+        # send the static cap.
+        _cc = st.get("claim_cap")
+        cap = int(_cc) if _cc is not None else int(st.get("cap") or 0)
         inflight = int(st.get("inflight") or 0)
     except (TypeError, ValueError):
         return None
