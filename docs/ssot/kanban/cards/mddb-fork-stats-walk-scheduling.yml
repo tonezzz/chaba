@@ -1,7 +1,7 @@
 id: mddb-fork-stats-walk-scheduling
 title: 'mddb-fork: stats-walk scheduling — post-boot warmup gate + low-traffic window'
 column: review
-updated: 2027-01-02 00:47
+updated: 2027-01-02 00:48
 brief: TTL alone cannot gate the first-demand post-restart stats walk, which lands inside the fragile boot window
   next to the vector rebuild — schedule/defer it instead.
 priority: medium
@@ -41,9 +41,6 @@ spec: 'Goal: make the whole-database statistics walk (walkStats, db_stats.go —
   until warmup elapses) and nextAfter reflects the window.'
 ref: MEM-2941
 comms:
-- at: 2026-12-21 19:18
-  from: tony
-  text: card captured via board-api
 - at: 2026-12-21 19:18
   from: chaba
   text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
@@ -724,6 +721,11 @@ comms:
   from: chaba
   text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20270101-235723-goal-make-the-whole-database-s.md
     declares not-done/partial: "Done-when: fork commit merged; image built; mddb-cms restart")'
+- at: 2027-01-02 00:48
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as mddb-fork-stats-walk-scheduling-spec-gap
+    (1 item(s): Done-when: fork commit merged; image built; mddb-cms restart shows NO stats walk during warmup and
+    nextAfter reflects the window)'
 spec_verified: '2026-12-29'
 ansible: 'na: mddb-fork behavior change; rollout/deploy handled separately'
 action:

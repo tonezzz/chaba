@@ -1,0 +1,110 @@
+id: mddb-fork-stats-walk-scheduling-spec-gap
+title: 'mddb-fork-stats-walk-scheduling: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2027-01-02 00:48
+brief: 'Auto-carded by merge-sweep: dispatch 20270101-235723-goal-make-the-whole-database-s covered only part of
+  mddb-fork-stats-walk-scheduling''s spec — these items were declared not-done/partial in its outcome doc.'
+ansible: 'na: mddb-fork behavior change; rollout/deploy handled separately'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of mddb-fork-stats-walk-scheduling — spec_coverage gap declared by dispatch 20270101-235723-goal-make-the-whole-database-s
+  (outcome doc dispatch-outcome-20270101-235723-goal-make-the-whole-database-s.md).
+
+  Parent card: docs/ssot/kanban/cards/mddb-fork-stats-walk-scheduling.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=mddb-fork-stats-walk-scheduling sig=038a1c9553f89388 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Done-when: fork commit merged; image built; mddb-cms restart shows NO stats walk during warmup and nextAfter
+  reflects the window
+
+
+  --- parent spec (context) ---
+
+  Goal: make the whole-database statistics walk (walkStats, db_stats.go — O(all docs+revisions+meta) CRC32, ~6.5min/~300MB/s
+  on the 61GB mddb-cms) schedulable instead of purely demand-driven.
+
+
+  Context (card ops-mddb-cms-stats-walk-db-growth-20261221): MDDB_STATS_TTL now 86400 caps steady-state walks at
+  ~1/day, but TWO gaps remain: (1) the first stats call after every boot walks immediately (e.val==nil -> cheap
+  -> startWalk) — on mddb-cms that lands ~1-4min post-ready INSIDE the vector-rebuild/warmup window, a documented
+  wedge co-factor (2026-12-21 incident: stats walk 6m37s overlapping job-runs float32 rebuild + write congestion
+  collapse); (2) walks fire at whatever time demand arrives — no low-traffic preference.
+
+
+  Change (fork, services/mddbd/db_stats.go + config):
+
+  1. MDDB_STATS_WARMUP_S (default e.g. 900): suppress stats-walk start until server uptime exceeds it OR vector
+  index reports ready — whichever later; stats endpoints keep serving the pending/stale response meanwhile (statsPending
+  already exists).
+
+  2. Optional MDDB_STATS_WINDOW=HH:MM-HH:MM (TZ-aware): when a TTL-expired walk becomes due, defer startWalk until
+  inside the window; serve stale snapshot outside it. Demand outside the window does NOT trigger the walk.
+
+  3. Keep it env-driven; unit tests for warmup suppression + window gating; go test ./services/mddbd stays green.
+
+
+  Deploy is a SEPARATE step (image rebuild + quadlet bump + quiet-window restart) — do not deploy from the coding
+  dispatch.
+
+
+  Done-when: fork commit merged; image built; mddb-cms restart shows NO stats walk during warmup (journal silent
+  until warmup elapses) and nextAfter reflects the window.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/kanban/cards/mddb-fork-stats-walk-scheduling.yml
+  status: queued
+  queued_at: 1798825670
+  lane: devin
+  lane_source: jevos
+comms:
+- at: 2027-01-02 00:47
+  from: chaba
+  text: classified as devin (jevos conf 0.51)
+- at: 2027-01-02 00:47
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-02 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-02 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (review/done shares boot, defer,
+    demand, fork, inside, instead)'
+- at: 2027-01-02 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-fwd21-recheck-2027-01-21'' (backlog/idle shares
+    fire, parent)'
+- at: 2027-01-02 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-usd-pressure-rotation-portfolio-validation'' (backlog/idle
+    shares become, overlapping)'
+- at: 2027-01-02 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-merge-proposals-cms-publish-hardening'' (backlog/queued
+    shares commit, exceed, instead, two, wedge)'
+- at: 2027-01-02 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares config,
+    quadlet, serve, serving, until)'
+- at: 2027-01-02 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mn01-xmeye-vms-archived-2027-01-01'' (backlog/idle shares config,
+    image, inside, quadlet, snapshot)'
+- at: 2027-01-02 00:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/done shares change, pending, stay,
+    whole)'
+- at: 2027-01-02 00:48
+  from: chaba
+  text: auto-carded from mddb-fork-stats-walk-scheduling's spec_coverage gap — dispatch 20270101-235723-goal-make-the-whole-database-s
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20270101-235723-goal-make-the-whole-database-s.md)
+    carry the context
+ref: OPS-4004
