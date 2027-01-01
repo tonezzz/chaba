@@ -5852,6 +5852,28 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
         else:
             a.pop("task_class", None)
             changed.append("task_class cleared")
+    if ("task_class" in s or "lane" in s) and "executor" not in s:
+        # OPS-3914: queue-time classify at /card create may have stamped
+        # executor=kk_mac_local (or claude/hermes) before a follow-up
+        # /card-set lands a different task_class/lane. Re-validate the
+        # executor/task_class pair and clear an inconsistent executor
+        # stamp so the card does not hard-stick on every host.
+        cur_ex = str(a.get("executor") or "").strip()
+        cur_tc = str(a.get("task_class") or "").strip()
+        bad_pair = (
+            (cur_ex == "kk_mac_local"
+             and cur_tc not in dr.KK_MAC_TASK_CLASSES)
+            or (cur_ex == "claude" and cur_tc
+                and cur_tc not in dr.CLAUDE_TASK_CLASSES)
+            or (cur_ex == "hermes" and cur_tc
+                and cur_tc not in dr.HERMES_TASK_CLASSES)
+        )
+        if bad_pair:
+            a.pop("executor", None)
+            a.pop("executor_source", None)
+            changed.append(
+                f"stale executor={cur_ex} cleared "
+                f"(task_class={cur_tc or 'none'} not admitted)")
     if "agent_profile" in s:
         if nap:
             a["agent_profile"] = nap
