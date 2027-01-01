@@ -1,6 +1,6 @@
 id: oc-canary-litellm-spend-20270101
 title: 'Report: LiteLLM alias spend summary, last 24h (opencode lane canary)'
-column: backlog
+column: doing
 updated: 2027-01-01 09:21
 priority: low
 tags:
@@ -16,7 +16,7 @@ spec: 'Read-only analysis. Summarize the last 24 hours of LiteLLM gateway usage 
 ansible: 'na: uncategorized — triage on first touch'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798770079
   touched_paths:
   - docs/ssot/infrastructure/ssot.llm-gateway.yml
@@ -66,6 +66,9 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
+  runner: mn01
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2027-01-01 09:19
   from: chaba
@@ -181,8 +184,12 @@ comms:
     oc-canary-litellm-spend-v3-20270101 (docs/ssot/infrastructure/ssot.llm-gateway.yml, host:idc02); oc-degraded-mode-canary-litellm-spend-20261231
     (host:idc02); opencode-phone-termux-proxy-durable-spec-gap (host:idc02) — auto-extracted hints, verify before
     parallel dispatch'
+- at: 2027-01-01 09:21
+  from: mn01
+  text: claimed
 ref: OPS-3914
 spec_verified: '2027-01-01'
 auto_done_when:
 - evals/opencode-lane/out/oc-canary-litellm-spend-20270101.json exists with verdict=pass
-claim: {}
+claim:
+  since: 2027-01-01 09:21
