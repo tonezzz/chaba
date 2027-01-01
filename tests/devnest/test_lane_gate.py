@@ -962,6 +962,37 @@ class FastTrack(unittest.TestCase):
         self.assertIn("error", self.track())
         self.assertEqual(mod.load_stage()["current_stage"], "S1")
 
+    def test_fast_track_refuses_while_still_at_or_below_incident_stage(self):
+        st = stage_state("S2")
+        st["qualification"] = {"at": "x", "incident": {"stage": "S2"}}
+        mod.save_stage(st)
+        ev = json.loads(self.ap.read_text())
+        ev["promote_to"] = "S5"
+        self.ap.write_text(json.dumps(ev))
+        self.assertIn("error", self.track(stage="S5"))
+        self.assertEqual(mod.load_stage()["current_stage"], "S2")
+
+    def test_fast_track_allows_after_climbing_past_incident_stage(self):
+        import hashlib
+        qual = {
+            "at": "x",
+            "incident": {"stage": "S2"},
+            "ledger_bytes": 0,
+            "ledger_sha256": hashlib.sha256(b"").hexdigest(),
+        }
+        st = stage_state("S3")
+        st["qualification"] = qual
+        mod.save_stage(st)
+        ev = json.loads(self.ap.read_text())
+        ev["promote_to"] = "S5"
+        self.ap.write_text(json.dumps(ev))
+        r = self.track(stage="S5")
+        self.assertEqual(r["fast_tracked"], "S5")
+        self.assertEqual(r["from"], "S3")
+        after = mod.load_stage()
+        self.assertEqual(after["current_stage"], "S5")
+        self.assertEqual(after["qualification"], qual)
+
 
 class EnvelopeLibrary(unittest.TestCase):
     def test_five_s0_envelopes_parse_and_lint(self):
