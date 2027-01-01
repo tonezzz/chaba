@@ -4,7 +4,7 @@ Description=Kanban iteration dry-run actuation — ansible --check diffs (OPS-38
 [Service]
 Type=oneshot
 TimeoutStartSec=1800
-ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/board/dispatch_iteration.py --once --dry-run --repo %h/CascadeProjects/chaba
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba/scripts/board/dispatch_iteration.py --once --dry-run --repo %h/CascadeProjects/chaba --trigger timer
 ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job dispatch-iteration-dryrun --host tony_dell --unit %n
 Environment="BOARD_API=https://idc03.taila0626a.ts.net:10000"
 Environment="DISPATCH_ITERATION_DRYRUN_MAX=3"
