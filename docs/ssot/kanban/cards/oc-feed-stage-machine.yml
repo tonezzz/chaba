@@ -1,7 +1,7 @@
 id: oc-feed-stage-machine
 title: Summarize opencode lane stage machine and evidence gates
-column: backlog
-updated: 2027-01-01 13:58
+column: doing
+updated: 2027-01-01 16:59
 priority: medium
 tags:
 - opencode-lane
@@ -21,8 +21,8 @@ action:
   touched_paths:
   - docs/kb/opencode-lane-program.md
   - scripts/board/dispatch_repos.py
-  status: failed
-  queued_at: 1798786229
+  status: running
+  queued_at: 1798797549
   executor: opencode
   task_class: report
   lane_envelope:
@@ -62,15 +62,11 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  attempts: 2
-  result: 'exit=1 tus=1/FAILURE | devin-task-oc-feed-stage-machine-1798786284.service: Failed with result ''exit-code''.
-    | devin-task-oc-feed-stage-machine-1798786284.service: Consumed 1min 5.185s CPU time over 3min 29.130s wall
-    clock time, 378.5M memory peak.'
+  attempts: 1
   last_failure: 'exit=1 tus=1/FAILURE | devin-task-oc-feed-stage-machine-1798786284.service: Failed with result
     ''exit-code''. | devin-task-oc-feed-stage-machine-1798786284.service: Consumed 1min 5.185s CPU time over 3min
     29.130s wall clock time, 378.5M memory peak.'
-  runner: tony-macbook
-  task_id: oc-feed-stage-machine-1798786284
+  runner: tony-omen
 comms:
 - at: 2027-01-01 13:46
   from: chaba
@@ -186,6 +182,13 @@ comms:
 - at: 2027-01-01 13:58
   from: chaba
   text: 'closeout reverify failed 3x, holding: staged profile closeout held: profile controller did not exit successfully'
+- at: 2027-01-01 16:59
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2027-01-01 16:59
+  from: tony-omen
+  text: claimed
 ref: OPS-3952
 claim:
-  since: 2027-01-01 13:51
+  since: 2027-01-01 16:59
