@@ -1,7 +1,7 @@
 id: oc-feed-focus-inbox-stale
 title: Audit focus-inbox entries older than 14 days without resolution
-column: doing
-updated: 2027-01-01 19:49
+column: review
+updated: 2027-01-01 19:50
 priority: medium
 tags:
 - opencode-lane
@@ -58,11 +58,15 @@ action:
     timeout_s: 420
   touched_paths:
   - docs/ssot/focus-inbox
-  status: running
+  status: done
   queued_at: 1798807631
   runner: tony-dell
   attempts: 1
   task_id: oc-feed-focus-inbox-stale-1798807763
+  result: 'exit=0 _IM_MODULE='''' XMODIFIERS=''@im=BasicCheck'' |   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP=''LXQt''
+    | devin-task-oc-feed-focus-inbox-stale-1798807763.service: Consumed 18.779s CPU time over 32.127s wall clock
+    time, 413.4M memory peak.'
+  verified: true
 ref: OPS-3987
 comms:
 - at: 2027-01-01 19:47
@@ -137,6 +141,22 @@ comms:
   text: 'con01 defers: installed runner-agent drifted from canonical origin/master (/home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py)
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means the snapshot is genuinely
     behind master or pinned to an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2027-01-01 19:50
+  from: tony-dell
+  text: 'finished (ok): exit=0 _IM_MODULE='''' XMODIFIERS=''@im=BasicCheck'' |   Set IM_CONFIG_CURRENT_DESKTOP <-
+    XDG_CURRENT_DESKTOP=''LXQt'' | devin'
+- at: 2027-01-01 19:50
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/oc-feed-focus-inbox-stale-1798807763/artifact.out
+    sha256=b7579a61fc62a34642ecf143025ee398f1e4c0df68c8ba147af18a9dcfe70fc1; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2027-01-01 19:50
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/oc-feed-focus-inbox-stale-1798807763/artifact.out
+    sha256=b7579a61fc62a34642ecf143025ee398f1e4c0df68c8ba147af18a9dcfe70fc1; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-oc-feed-focus-inbox-stale-1798807763'',
+    ''commit'', ''-q'', ''-m'', ''artifact: oc-feed-focus-inbox-stale verified opencode profile-run output'', ''--'',
+    ''evals/opencode-lane/out/oc-fee'
 claim:
   since: 2027-01-01 19:49
-  session: oc-feed-focus-inbox-stale-1798807763
+review_kind: verify
