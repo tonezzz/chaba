@@ -62,6 +62,28 @@ config:
         # ~1.2s CPU/day; skipping it stalls the clean-run streak that the
         # NestBot promotion gate counts. Measurement must survive sheds.
         - bench-kanban-triage-daily
+        # watchdog/observability/control-plane exempt (OPS-3884,
+        # 2027-01-01): the shed flapped ~38% duty cycle on idc03 and was
+        # silently skipping the very jobs that detect drift, report
+        # failures, and feed the fleet dock. These are cheap (seconds of
+        # CPU) and ARE the alerting path — shedding them converts a load
+        # spike into invisible degradation. Batch/content/dispatch work
+        # (kanban-dispatch, kanban-sync, chaba-board-render, news/wp
+        # producers, dispatch-wt-clean) stays shed-able on purpose.
+        - served-checkout-watchdog
+        - job-health-sweep
+        - verify-closeout
+        - fix-guard
+        - chaba-report-watch
+        - log-shipper-severe
+        - ada-live-canary
+        - consumer-canary
+        - chaba-fleet-vitals
+        - kanban-notify
+        - runner-tools-converge
+        - timer-catalog-audit
+        - socket-census-audit
+        - superseded-branch-audit
   repo:
     tony_dell: '%h/CascadeProjects/chaba'
     tony_omen: '%h/CascadeProjects/chaba'
