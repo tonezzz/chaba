@@ -502,17 +502,19 @@ def run_playbook_apply(repo: Path, playbook_rel: str,
     pb = repo / playbook_rel
     if not pb.exists():
         return {"error": f"playbook missing: {playbook_rel}"}
-    wrapper = repo / "scripts" / "ansible-run.sh"
-    extra = ["--limit", limit] if limit else []
-    if wrapper.exists():
-        argv = [str(wrapper), playbook_rel.removeprefix("ansible/"),
-                "-e", f"card_id={card_id}", *extra]
-    else:
-        exe = shutil.which("ansible-playbook")
-        if not exe:
-            return {"error": "ansible-playbook not on PATH"}
-        argv = [exe, playbook_rel, "-e", f"card_id={card_id}", *extra]
     if runner is None:
+        wrapper = repo / "scripts" / "ansible-run.sh"
+        extra = ["--limit", limit] if limit else []
+        if wrapper.exists():
+            argv = [str(wrapper), playbook_rel.removeprefix("ansible/"),
+                    "-e", f"card_id={card_id}", *extra]
+        else:
+            exe = shutil.which("ansible-playbook")
+            if not exe:
+                return {"error": "ansible-playbook not on PATH"}
+            argv = [exe, playbook_rel, "-e", f"card_id={card_id}",
+                    *extra]
+
         def runner():
             cargv, stimeout = _bounded(argv, timeout)
             return subprocess.run(cargv, cwd=repo, capture_output=True,

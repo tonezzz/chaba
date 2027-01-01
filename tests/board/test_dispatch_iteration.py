@@ -1028,6 +1028,76 @@ lines:
         self.assertIn("apply_blocked",
                       plan["runner-auto-idc03"]["would_apply"])
 
+    def test_apply_escalation_blocks_after_apply_max(self):
+        # OPS-3927: applies that succeed (rc=0) but leave drift in
+        # place (persistent changed>0) hit APPLY_MAX -> blocked +
+        # surfaced as would-card, no further apply attempts.
+        drift = card("runner-auto-idc03", column="review",
+                     action={"status": "idle"})
+        fetch = FakeFetch(self._routes(drift))
+        calls = []
+
+        def ok_apply():
+            import subprocess
+            calls.append(True)
+            return subprocess.CompletedProcess(
+                args=[], returncode=0,
+                stdout="idc03 : ok=7 changed=1 failed=0\n", stderr="")
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo(td)
+            sd = Path(td) / "state"
+            rec = None
+            with unittest.mock.patch.dict(
+                    "os.environ", {di.APPLY_RUNNER_TOOLS_ENV: "1"}):
+                for _ in range(di.APPLY_MAX + 1):
+                    rec = di.run_once("http://test", repo, fetch=fetch,
+                                      state_dir=sd, dry_run=True,
+                                      apply=True,
+                                      dry_runner=self._runner(changed=1),
+                                      apply_runner=ok_apply)
+        self.assertEqual(len(calls), di.APPLY_MAX)
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        self.assertEqual(plan["runner-auto-idc03"]["verdict"],
+                         "would-card")
+        self.assertIn("apply_blocked",
+                      plan["runner-auto-idc03"]["would_apply"])
+
+    def test_apply_escalation_fail_streak_resets_on_rc0(self):
+        # OPS-3927: rc==0 resets the consecutive-failure streak —
+        # FAIL_MAX-1 fails, one success, FAIL_MAX-1 fails must NOT
+        # block (streak never reaches FAIL_MAX).
+        drift = card("runner-auto-idc03", column="review",
+                     action={"status": "idle"})
+        fetch = FakeFetch(self._routes(drift))
+        calls = []
+        outcomes = ([2] * (di.APPLY_FAIL_MAX - 1)
+                    + [0] + [2] * (di.APPLY_FAIL_MAX - 1))
+
+        def scripted_apply():
+            import subprocess
+            calls.append(True)
+            rc = outcomes[len(calls) - 1]
+            return subprocess.CompletedProcess(
+                args=[], returncode=rc, stdout="boom\n", stderr="")
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo(td)
+            sd = Path(td) / "state"
+            rec = None
+            with unittest.mock.patch.dict(
+                    "os.environ", {di.APPLY_RUNNER_TOOLS_ENV: "1"}):
+                for _ in outcomes:
+                    rec = di.run_once("http://test", repo, fetch=fetch,
+                                      state_dir=sd, dry_run=True,
+                                      apply=True,
+                                      dry_runner=self._runner(changed=1),
+                                      apply_runner=scripted_apply)
+        self.assertEqual(len(calls), len(outcomes))
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        self.assertEqual(plan["runner-auto-idc03"]["verdict"],
+                         "would-assess-drift")
+        self.assertNotIn("apply_blocked",
+                         plan["runner-auto-idc03"]["would_apply"])
+
     def test_canary_drift_emits_would_card(self):
         # OPS-3928: scheduled canary with changed>0 becomes a
         # canary-drift plan item.
