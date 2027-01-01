@@ -6,7 +6,7 @@ brief: 'A nohup bash loop (~/.local/bin/pr-green-merge.sh, pid-launched 2026-12-
   every 10min during the dispatch-PR treadmill. It is undeclared: dies on reboot, invisible to audit-hosts/drift
   checks, no job-runs telemetry.'
 priority: medium
-spec: 'PHASED PLAN (2026-12-31 Tony: fold expansion ideas in; hardened 2026-01-01 after interim-loop field report).
+spec: 'PHASED PLAN (2026-12-31 Tony: fold expansion ideas in; hardened 2027-01-01 after interim-loop field report).
 
 
   INTERIM STATE (running): ~/.local/bin/pr-green-merge.sh under setsid+nohup on tony-dell, 600s cadence. State dir
@@ -26,7 +26,7 @@ spec: 'PHASED PLAN (2026-12-31 Tony: fold expansion ideas in; hardened 2026-01-0
   3. render-jobs.py --host tony_dell --ids <id> --install; verify timer armed + manual service run logs correctly.
 
   4. Silence detection: heartbeat file must be probed — wire pr-green-merge.heartbeat staleness (>2x interval) into
-  job-health-sweep or fleet-status so a dead loop is VISIBLE. This was the 2026-01-01 incident: loop died silently
+  job-health-sweep or fleet-status so a dead loop is VISIBLE. This was the 2027-01-01 incident: loop died silently
   ~13h, detected only because a green PR sat unmerged.
 
   5. Retire the nohup loop (touch stop file) only after the unit is verified end-to-end.
@@ -170,6 +170,9 @@ comms:
 - at: 2027-01-01 09:54
   from: chaba
   text: 'tony-omen defers: fleet devin daily completed cap reached (~845m until ICT reset)'
+- at: 2027-01-01 09:54
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
 spec_verified: '2027-01-01'
 action:
   type: dispatch
