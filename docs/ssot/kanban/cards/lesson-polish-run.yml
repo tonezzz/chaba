@@ -1,7 +1,7 @@
 id: lesson-polish-run
 title: 'lesson-polish: Fable pass on audit-flagged lessons (auto-queued)'
-column: doing
-updated: 2027-01-01 07:45
+column: review
+updated: 2027-01-01 07:50
 brief: Auto-queued by chaba-lessons-audit when R1/R3/R4 flags > 0 — the Fable polish pass; standing card, re-armed
   each audit run (AUD-0831 loop).
 priority: medium
@@ -46,11 +46,14 @@ action:
   - scripts/ada/litellm_chat.py
   - scripts/lesson-thai-exceptions.yml
   - scripts/lessons-audit.py
-  status: running
+  status: done
   queued_at: 1798764284
   runner: idc02
   attempts: 1
   task_id: lesson-polish-run-1798764312
+  result: 'exit=0 Started devin-task-lesson-polish-run-1798764312.service - runner lesson-polish-run hermes lesson_polish.
+    | devin-task-lesson-polish-run-1798764312.service: Consumed 2min 29.648s CPU time.'
+  verified: false
 ansible: 'na: uncategorized — triage on first touch'
 ref: OPS-3910
 comms:
@@ -121,6 +124,13 @@ comms:
 - at: 2027-01-01 07:45
   from: chaba
   text: started devin-task-lesson-polish-run-1798764312 on idc02 (dispatch executor=hermes)
+- at: 2027-01-01 07:50
+  from: idc02
+  text: 'finished (ok): exit=0 Started devin-task-lesson-polish-run-1798764312.service - runner lesson-polish-run
+    hermes lesson_polish. | devin-'
+- at: 2027-01-01 07:50
+  from: chaba
+  text: 'hermes pass (live-upsert): 10/10 passed, 10 upserted, model=gemini-3.5-flash-lite (/home/tony/.local/share/devin-dispatch/tasks/lesson-polish-run-1798764312/verdict.json)'
 claim:
   since: 2027-01-01 07:45
-  session: lesson-polish-run-1798764312
+review_kind: verify
