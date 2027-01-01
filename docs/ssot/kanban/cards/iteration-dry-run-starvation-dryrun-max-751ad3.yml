@@ -1,0 +1,89 @@
+id: iteration-dry-run-starvation-dryrun-max-751ad3
+title: 'iteration dry-run starvation: DRYRUN_MAX tail items never assessed'
+column: backlog
+updated: 2027-01-01 14:09
+priority: high
+tags:
+- iteration
+- OPS-3866
+- bug
+spec: 'Bug found 2026-01-01 in dispatch_iteration._actuation_dryrun: DRYRUN_MAX (env=3) caps results per tick but
+  plan order is deterministic — runner-auto-idc03/kk-mac/tony-dell always win; runner-auto-tony-omen and ALL ansible-*-alert
+  drift findings emit would-assess-drift every tick yet never get a --check (verified in iterations.jsonl: ''skipped:
+  dry-run cap 3/tick'' permanently). FIX: rotate the assessment window per tick — e.g. sort would-assess-drift items
+  by (iteration + index) hash or keep a persisted cursor in state_dir so each tick assesses the next slice; also
+  consider raising DRYRUN_MAX since --check playbooks are read-only. Done when: over N consecutive ticks every would-assess-drift
+  item gets assessed at least once (test with >MAX findings).'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - host:idc03
+  - host:kk-mac
+  - host:tony-dell
+  - host:tony-omen
+  status: queued
+  queued_at: 1798787386
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+ansible: 'na: uncategorized — triage on first touch'
+comms:
+- at: 2027-01-01 14:09
+  from: chaba
+  text: classified as free_lane (kw:plan* conf 1.00)
+- at: 2027-01-01 14:09
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2027-01-01 14:09
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 14:09
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); aihub-bridge-auth-token-activation
+    (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''iteration-sub-line-wire-audit-findings-i-b7ee8a'' (backlog/queued
+    shares 3866, assess, iteration)'
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares alway,
+    since)'
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''iteration-sublime-scheduler'' (backlog/queued shares iteration,
+    tick)'
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stale-quantized-ann-checkpoint-db70e3'' (backlog/queued
+    shares bug, persisted)'
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-sort-cards-icons-within-columns-fl-f1a02f'' (backlog/queued
+    shares sort)'
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares deterministic)'
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-sweep-20261230'' (backlog/idle shares slice)'
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-sweep-20261231'' (backlog/queued shares slice)'
+ref: OPS-3956

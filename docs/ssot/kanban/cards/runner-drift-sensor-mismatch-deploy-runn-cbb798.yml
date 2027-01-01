@@ -1,0 +1,89 @@
+id: runner-drift-sensor-mismatch-deploy-runn-cbb798
+title: 'runner-drift sensor mismatch: deploy-runner-tools --check clean while bootstrap audit reports violations'
+column: backlog
+updated: 2027-01-01 14:09
+priority: high
+tags:
+- iteration
+- OPS-3866
+- bug
+spec: 'Bug found 2026-01-01: iteration actuation runs deploy-runner-tools.yml --check per runner-auto-<host> finding;
+  ledger shows changed=0 on idc03/kk-mac/tony-dell so no apply fires — yet review-sweep on the same cards reports
+  ''still failing — bootstrap violations'' (tool-pin sha mismatches; mn01 runner-agent drifted from canonical origin/master).
+  The check playbook does not measure what the bootstrap audit flags, so Stage-2 apply can never trigger on the
+  drift actually reported. FIX options: (a) extend deploy-runner-tools --check to cover the bootstrap-violation
+  classes (tool-pin sha, local-bin drift, runner-agent canonical sha); or (b) map those finding classes to the playbook
+  that actually remediates them in the actuation policy table. Investigate what the bootstrap probe checks (runner-agent
+  bootstrap audit / review-sweep(runner-auto)) vs what deploy-runner-tools verifies, then close the gap. Done when:
+  a seeded tool-pin drift produces changed>0 in --check and the apply path fires.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - host:idc03
+  - host:kk-mac
+  - host:mn01
+  - host:tony-dell
+  status: queued
+  queued_at: 1798787387
+  lane: codemod
+  lane_source: kw
+ansible: 'na: uncategorized — triage on first touch'
+comms:
+- at: 2027-01-01 14:09
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2027-01-01 14:09
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 14:09
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); aihub-bridge-auth-token-activation
+    (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares iteration, produce,
+    stage, table)'
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''iteration-ad-hoc-trigger-stamping-propos-8a464f'' (doing/idle shares
+    3866, iteration, trigger)'
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''promote-pr-green-merge-loop-to-declared-b543a8'' (backlog/queued
+    shares bin, local)'
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc02-local-bin-census'' (backlog/done shares bin,
+    local)'
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-us-edgar-fox-shares-0-421-unit-scale-b178e5'' (backlog/queued
+    shares bug, cover)'
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares reported,
+    while)'
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-fwd21-recheck-2027-01-21'' (backlog/idle shares
+    fire)'
+- at: 2027-01-01 14:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-models-verify-lane-safety-column'' (backlog/queued shares
+    violation)'
+ref: OPS-3957
