@@ -12889,6 +12889,31 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     MDDB_CMS_URL: 'http://100.102.134.91:11027'
   exec: /home/tony/venv-embeddings/bin/python /home/tony/CascadeProjects/chaba/scripts/weaviate/index-cms-pages.py --refresh-export --resume-from-weaviate --local-embed --batch-size 256
   note: 'Daily CMSPage sync from MDDB ada-cms-pages* to Weaviate :8084 (bench verdict a, 2027-01-01). Uses ~/venv-embeddings (chonkie==1.7.0 + sentence-transformers) for --local-embed. See docs/ssot/jobs/mddb/2027-01-01-weaviate-cms-pages-sync.yml.'
+- id: dispatch-iteration-dryrun
+  name: Kanban iteration dry-run actuation — ansible --check diffs (OPS-3876)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  every: 1h
+  timeout: 30m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/board/dispatch_iteration.py --once --dry-run --repo %h/CascadeProjects/chaba
+  env:
+    BOARD_API: https://idc03.taila0626a.ts.net:10000
+    DISPATCH_ITERATION_DRYRUN_MAX: '3'
+    DISPATCH_ITERATION_DRYRUN_TIMEOUT: '600'
+  note: >-
+    Stage-1 ansible actuation of the production-line complex (card
+    iteration-stage-1-ansible-dry-run-actuat-9c7e39 OPS-3876; parent
+    OPS-3866). Runs the SAME shadow iteration on the ansible control
+    host (idc03 has no ansible-core) with --dry-run: each
+    would-assess-drift verdict triggers ansible --check --diff via
+    scripts/ansible-run.sh (check mode = read-only by contract; runs
+    are appended to the ansible-runs ledger). runner-auto-<host>
+    findings are --limit scoped — a fleet-wide deploy-runner-tools
+    check exceeds 10min while a single-host check is ~25s. Output is
+    the would_apply evidence base for the Stage-2 apply gate: which
+    playbooks would change what, per tick. Max 3 playbook checks per
+    tick, 10min each — worst case ~30min inside the timeout.
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

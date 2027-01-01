@@ -8,5 +8,13 @@ priority: high
 note: 'Auto-recovered 2026-12-31: nest-mn01 healthy for 2 consecutive ticks (status=ok, state=ok).'
 help: 'Trigger a manual regen: cms_automation run_now for ''nest-mn01'' (or POST /api/cms/pages/nest-mn01/regenerate).
   If it repeats, check the page''s generator command in the registry doc.'
-updated: '2026-12-31'
+updated: 2027-01-01 08:32
 ansible: 'na: uncategorized — triage on first touch'
+comms:
+- at: 2027-01-01 08:32
+  from: devin
+  text: 'RESOLVED 2026-12-31 ~19:00Z: nest-mgr.service on mn01 was SIGTERM''d by earlyoom during a mem-pressure
+    event (systemd logged Result=success, ExecMainStatus=15) — Restart=on-failure correctly did NOT fire on a clean-looking
+    exit, leaving the host dead ~18h. Restarted manually (active). ROOT CAUSE fixed fleet-wide: unit now Restart=always
+    on all 6 nest hosts (idc02/idc03/con01/mn01/tony-omen/tony-macbook), verified active+always. Canonical unit
+    + PR #667 (fix/nestmgr-restart-always). Caveat: mn01 h'

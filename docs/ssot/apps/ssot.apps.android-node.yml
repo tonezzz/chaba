@@ -16,7 +16,7 @@ device:
   os: Android 15 / MagicOS 9, user build, no root
   tailnet_name: chaba-phone  # renamed from honor-x5d 2026-12-19 (verified via tailscale status)
   tailscale_ip: 100.92.65.6
-  lan_ip: 192.168.2.80  # DHCP — floats across SSIDs (observed .80 2026-12-31, was .78; roamed OFF home LAN to 172.20.10.3 on 2027-01-01 ~00:20 — see known_issues)
+  lan_ip: 192.168.2.80  # DHCP — floats across SSIDs (observed .80 2026-12-31, was .78; roamed OFF home LAN to 172.20.10.x on 2027-01-01 ~00:20 — see known_issues)
   bluetooth_name: HONOR X5d
 
 software:
@@ -103,7 +103,7 @@ known_issues:
   - "adb tcpip 5555 does NOT survive reboot; wireless debugging (TLS, Settings>Developer options) DOES survive and needs NO pairing code on MagicOS — existing adb RSA keys authorized. Port is ephemeral (seen 35189, 38321); watchdog discovers via mDNS + 30000-50000 scan."
   - "LAN IP floats across SSIDs (DHCP) -> always prefer tailnet IP or phone helper on tony-macbook. Observed .80 on 2026-12-31 (was .78); the cast lane needs a router DHCP reservation for a stable Chromecast URL — hls-serve rebinds on IP change but a playing Chromecast keeps the old URL."
   - "Screen capture needs shell uid: Termux uid gets 'ERROR: no display' from screenrecord and screencap fails (verified 2026-12-30). Path = Shizuku+rish (pending bring-up, card phone-screen-to-tv-hls-cast). CachedFreezerManager also kills any cast when screen off+locked — keep phone awake/unlocked while casting."
-  - "Cast lane requires the phone ON THE HOME LAN (192.168.2.x): the Chromecast cannot route to tailnet or to NAT'd networks. Verified 2027-01-01: phone roamed OFF the home LAN — wifi_ip now 172.20.10.3 (non-home subnet, unreachable from 192.168.2.x — tony-dell ping fails; phone reaches 192.168.2.67 outbound only). Even fully unfrozen, hls-serve on 172.20.10.x is uncastable — check /cmd status wifi_ip before cast-tv.sh start. Root cause of roam unknown (hotspot? extender router-mode? travel?) — needs Tony confirmation whether phone was intentionally off-site."
+  - "Cast lane requires the phone ON THE HOME LAN (192.168.2.x): the Chromecast cannot route to tailnet or to NAT'd networks. Verified 2027-01-01: phone roamed OFF the home LAN — wifi_ip now 172.20.10.x (non-home subnet, unreachable from 192.168.2.x — tony-dell ping fails; phone reaches 192.168.2.67 outbound only). Even fully unfrozen, hls-serve on 172.20.10.x is uncastable — check /cmd status wifi_ip before cast-tv.sh start. Root cause of roam unknown (hotspot? extender router-mode? travel?) — needs Tony confirmation whether phone was intentionally off-site."
   - "2027-01-01 freeze event: Termux froze ~21:52 12-31, ssh fail >28min, watchdog posted outage alert 00:51; adb wireless-debug endpoint died (port rotated 37975->40163->closed, adb stayed 'offline' — handshake never completed, likely adbd wedged or re-pair needed). Native DebugServer :8001 stayed alive throughout — first confirmed thaw-path-independent liveness probe. Physical unlock remains the reliable recovery."
   - "SIM (TRUE-H 520/04): detected + APNs provisioned but network DENIES registration (CS rejectCause 17/15, PS cause 7), no LTE fallback confirmed 2026-12-19 — carrier-side, likely new-SIM provisioning; Tony should call TRUE 1331."
 
