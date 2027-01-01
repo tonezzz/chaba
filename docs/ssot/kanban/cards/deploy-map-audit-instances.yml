@@ -1,7 +1,7 @@
 id: deploy-map-audit-instances
 title: 'Deploy-map audit: promote-lane instance drift'
 column: backlog
-updated: 2026-12-29 09:42
+updated: 2027-01-01 13:36
 spec: promote-lane.sh's lanes registry names an instance whose config dir is absent on every candidate host — a
   promote would have nowhere to write. Remediation (fix lanes registry or recreate the instance) is a separate decision.
 action:
@@ -22,3 +22,10 @@ comms:
   text: 'Triage (2026-12-29): blocked/needs-owner-decision — specific finding (2026-12-18): promote-lane instance
     `ada-ha` config dir absent on every candidate host (tony-dell,idc03). Next: decide recreate instance config
     or remove/fix lanes registry entry; then re-audit.'
+- at: 2027-01-01 13:36
+  from: devin
+  text: 'Superseded-by: iteration mode:audit rows in ssot.production-lines.yml now emit audit-finding-* plan items
+    for this signal class (streak-counted, would-card promoted) — the iteration loop is the single drift surface
+    going forward. This standing card stays until the first clean audit-mode cycle proves equivalence, then retire.
+    Fix/assessment work for current findings is carded separately where needed (AUD-3946/AUD-3947 for service+worktree
+    drift).'
