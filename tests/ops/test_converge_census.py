@@ -369,6 +369,19 @@ class CensusPairsTests(unittest.TestCase):
                      "playbooks/deploy-devin-desktop-gpu-off.yml"):
             self.assertIn(want, names)
 
+    def test_localhost_pairs_are_manual(self):
+        # 'hosts: localhost' is invocation-relative (dell under the
+        # timer, a laptop by hand) and --limit localhost cannot scope
+        # implicit localhost (rc=1 'no hosts to target') — these pairs
+        # must never enter the digest/auto rotation.
+        pairs = census.census_pairs()
+        loc = [p for p in pairs if p["host"] == "localhost"]
+        self.assertTrue(loc)  # sanity: localhost plays exist
+        for p in loc:
+            self.assertEqual(p["tier"], "manual", p["playbook"])
+            self.assertTrue(any("localhost" in r for r in p["reasons"]),
+                            p["playbook"])
+
 
 if __name__ == "__main__":
     unittest.main()
