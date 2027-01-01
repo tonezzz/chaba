@@ -27,6 +27,11 @@ STATE = REPO / "docs/ssot/kanban/.render-state-board2"
 # /srv/public mount, so each render mirrors them into the app dir where
 # Caddy's file_server exposes them as attachments/<card-id>/<file>
 ATTACH_SRC = REPO / "docs/ssot/kanban/attachments"
+# precompiled Tailwind utilities for the board page — copied into each
+# app dir as tw.css (replaces the cdn.tailwindcss.com runtime compiler,
+# whose post-render style re-injection caused the whole-column flash);
+# rebuild via scripts/board/build-board-tw.sh after template edits
+TW_CSS = REPO / "scripts/board/tw.board.css"
 POLL_SECONDS = 4
 
 # reuse the data pipeline from render-board.py (same dir, dash filename)
@@ -60,7 +65,6 @@ PAGE = r"""<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#1a1a2e">
   <title>Board</title>
-  <script src="https://cdn.tailwindcss.com"></script>
   <style>
     html { font-size: 16px; }
     .bg-bg { background-color: #1a1a2e; }
@@ -253,6 +257,12 @@ PAGE = r"""<!doctype html>
                           background:rgba(5,9,20,.55); }
     }
   </style>
+  <!-- Precompiled Tailwind utilities (scripts/board/build-board-tw.sh).
+       Replaces cdn.tailwindcss.com, whose runtime observer re-injected
+       styles after every board render — the whole-column flash. Kept
+       AFTER the custom <style> so utilities win ties, matching the CDN's
+       append-to-head cascade position. -->
+  <link rel="stylesheet" href="tw.css">
 </head>
 <body class="bg-bg text-slate-100 min-h-screen flex flex-col" style="height:100vh">
   <nav class="bg-card border-b border-slate-700 px-3 py-2 flex items-center gap-3">
@@ -609,28 +619,38 @@ function actChip(c) {
     ? (claimAge(c) ? ` <span class="ex-lane">${claimAge(c)}</span>` : '') : '';
   const extra = exBadge(a) + lane + att + qpb + ehb + age;
   if (st === 'queued')
-    return `<span class="badge bg-amber-800/80 text-amber-100" title="queued for dispatch${hh}"><span class="act-dot"></span>⏳ queued</span>${extra} `;
+    return `<span class="badge bg-amber-800/80 text-amber-100" title="queued for dispatch${hh}"><span class="act-dot"${pulseDelay(c.id)}></span>⏳ queued</span>${extra} `;
   if (['running', 'claimed', 'starting', 'verifying'].includes(st))
-    return `<span class="badge bg-sky-800/80 text-sky-100" title="${esc(st)}${hh}${tid}"><span class="act-dot"></span>⚙ ${esc(st)}${hh}${tid}</span>${extra} `;
+    return `<span class="badge bg-sky-800/80 text-sky-100" title="${esc(st)}${hh}${tid}"><span class="act-dot"${pulseDelay(c.id)}></span>⚙ ${esc(st)}${hh}${tid}</span>${extra} `;
   if (st === 'stalled')
-    return `<span class="badge bg-red-800/80 text-red-100" title="stalled — attempt cap${hh}"><span class="act-dot"></span>✗ stalled</span>${extra} `;
+    return `<span class="badge bg-red-800/80 text-red-100" title="stalled — attempt cap${hh}"><span class="act-dot"${pulseDelay(c.id)}></span>✗ stalled</span>${extra} `;
   if (st === 'failed')
     return `<span class="badge bg-red-900/70 text-red-200" title="last run failed${a.last_failure ? ': ' + esc(String(a.last_failure).slice(0, 120)) : ''}">✗ failed</span>${extra} `;
   return extra ? extra + ' ' : '';
 }
 function _actChipBase(c, a, st, tid, hh) {
   if (st === 'queued')
-    return `<span class="badge bg-amber-800/80 text-amber-100" title="queued for dispatch${hh}"><span class="act-dot"></span>⏳ queued</span> `;
+    return `<span class="badge bg-amber-800/80 text-amber-100" title="queued for dispatch${hh}"><span class="act-dot"${pulseDelay(c.id)}></span>⏳ queued</span> `;
   if (['running', 'claimed', 'starting', 'verifying'].includes(st))
-    return `<span class="badge bg-sky-800/80 text-sky-100" title="${esc(st)}${hh}${tid}"><span class="act-dot"></span>⚙ ${esc(st)}${hh}${tid}</span> `;
+    return `<span class="badge bg-sky-800/80 text-sky-100" title="${esc(st)}${hh}${tid}"><span class="act-dot"${pulseDelay(c.id)}></span>⚙ ${esc(st)}${hh}${tid}</span> `;
   if (st === 'stalled')
-    return `<span class="badge bg-red-800/80 text-red-100" title="stalled — attempt cap${hh}"><span class="act-dot"></span>✗ stalled</span> `;
+    return `<span class="badge bg-red-800/80 text-red-100" title="stalled — attempt cap${hh}"><span class="act-dot"${pulseDelay(c.id)}></span>✗ stalled</span> `;
   if (st === 'failed')
     return `<span class="badge bg-red-900/70 text-red-200" title="last run failed${a.last_failure ? ': ' + esc(String(a.last_failure).slice(0, 120)) : ''}">✗ failed</span> `;
   return '';
 }
 function actLive(c) {
   return ACT_LIVE.includes(((c.action || {}).status) || 'idle');
+}
+// desynchronize the shared 1.6s pulse animations — identical start times
+// made every live dot / fleet dot / doing-hot count breathe in unison
+// (the whole-board shimmer). A stable per-key negative delay spreads
+// phases across the cycle; inline style beats the class animation.
+function pulseDelay(key) {
+  let h = 0;
+  const s = String(key || '');
+  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+  return ` style="animation-delay:-${(h % 160) / 100}s"`;
 }
 
 // tight row: title + label chips + comment/request affordances
@@ -664,7 +684,11 @@ function rowHtml(c, ctx) {
     `</div></div>`;
 }
 
-function colHtml(col) {
+// column model — colHtml split into head / docks / keyed list items so
+// renderBoard can reconcile per card instead of swapping whole columns
+// (board5 flash fix: a single card change used to rebuild its entire
+// column — every card row re-rendered, scroll/focus/drag state lost)
+function colModel(col) {
   const all = cardsFor(col.id);
   const norm = all.filter(c => !AUTO_RE.test(c.id));
   const autos = all.filter(c => AUTO_RE.test(c.id));
@@ -672,36 +696,43 @@ function colHtml(col) {
   let moreRow = '';
   if (col.id === 'done' && q === '' && !moreOpen.has('done')
       && vis.length > PAGE) {
-    moreRow = `<div class="more-tog" data-col="done">▸ show ${vis.length - PAGE} more</div>`;
+    moreRow = `<div class="more-tog" data-col="done" data-k="more">▸ show ${vis.length - PAGE} more</div>`;
     vis = vis.slice(0, PAGE);
   } else if (col.id === 'done' && moreOpen.has('done') && q === ''
       && norm.length > PAGE) {
-    moreRow = `<div class="more-tog" data-col="done">▾ show less</div>`;
+    moreRow = `<div class="more-tog" data-col="done" data-k="more">▾ show less</div>`;
   }
-  let inner = vis.map(c => rowHtml(c, col.id)).join('')
-    || '<div class="text-slate-600 text-[11px] italic px-1 py-2">—</div>'
-    + moreRow;
+  const items = [];
+  const visRows = vis.map(c => rowHtml(c, col.id));
+  // legacy precedence preserved: rows || ('—' + moreRow) — moreRow only
+  // ever rendered in the empty case (where it is always '' today)
+  if (visRows.length) {
+    vis.forEach((c, i) => items.push({key: c.id, html: visRows[i]}));
+  } else {
+    items.push({key: 'empty', html: '<div class="text-slate-600 text-[11px] italic px-1 py-2" data-k="empty">—</div>'});
+    if (moreRow) items.push({key: 'more', html: moreRow});
+  }
   const autoVis = autos.filter(c => matchQ(c, q));
   const diskVis = autoVis.filter(isOpsDisk);
   const autoRest = autoVis.filter(c => !isOpsDisk(c));
   if (diskVis.length) {
     const dopen = diskOpen[col.id] !== false || q !== '';
-    inner += `<div class="autobox mt-1">` +
+    items.push({key: 'autodisk', html: `<div class="autobox mt-1" data-k="autodisk">` +
       `<div class="auto-tog disk-tog" data-col="${col.id}">${dopen?'▾':'▸'} 💾 ops-disk (${diskVis.length})</div>` +
-      (dopen ? `<div class="mt-1">${diskVis.map(c => rowHtml(c, col.id)).join('')}</div>` : '') + `</div>`;
+      (dopen ? `<div class="mt-1">${diskVis.map(c => rowHtml(c, col.id)).join('')}</div>` : '') + `</div>`});
   }
   if (autoRest.length) {
     const open = !!autoOpen[col.id] || q !== '';
-    inner += `<div class="autobox mt-1">` +
+    items.push({key: 'auto', html: `<div class="autobox mt-1" data-k="auto">` +
       `<div class="auto-tog" data-col="${col.id}">${open?'▾':'▸'} automation (${autoRest.length})</div>` +
-      (open ? `<div class="mt-1">${autoRest.map(c => rowHtml(c, col.id)).join('')}</div>` : '') + '</div>';
+      (open ? `<div class="mt-1">${autoRest.map(c => rowHtml(c, col.id)).join('')}</div>` : '') + '</div>'});
   }
   const hot = col.id === 'doing' && all.length > 0;
   const nVis = vis.length + autoVis.length;
   const cl = collapsedCols.has(col.id) ? ' collapsed' : '';
   // board3: informative column head — total chip + status sub-counts +
   // health tint. Computed from action.status / autonomy / auto_done_when.
-  let countHtml = `<span class="col-count">${q ? nVis + '/' + all.length : all.length}</span>`;
+  let countHtml = `<span class="col-count"${pulseDelay(col.id)}>${q ? nVis + '/' + all.length : all.length}</span>`;
   let subHtml = '';
   if (B3 && !q) {
     const st = id => ((id.action || {}).status) || 'idle';
@@ -729,6 +760,9 @@ function colHtml(col) {
       if (auto >= 15) countHtml = countHtml.replace('col-count"', 'col-count warn"');
     }
   }
+  const head = `<div class="col-head" title="click to ${cl ? 'expand' : 'collapse'}"><span>${col.title}</span>` +
+    countHtml + subHtml +
+    `<span class="col-tog">${cl ? '▸' : '▾'}</span></div>`;
   // board4: fleet dock mounts inside the doing column (between the
   // col-head and the card list) — class seeded from persisted collapse
   // state so board re-renders don't flicker it open for a poll cycle
@@ -739,12 +773,56 @@ function colHtml(col) {
   // B4_BLOCK_JS so the id stays unique
   const lanesDock = (B4 && col.id === 'doing')
     ? `<div class="dock${panelCollapsed.lanes ? ' collapsed' : ''}" id="lanes-panel" style="margin:2px 6px 4px">${lanesDockHtml}</div>` : '';
-  return `<div class="col${cl}${hot ? ' doing-hot' : ''}${col.id === 'lab' ? ' col-virtual' : ''}" data-col="${col.id}">` +
-    `<div class="col-head" title="click to ${cl ? 'expand' : 'collapse'}"><span>${col.title}</span>` +
-    countHtml + subHtml +
-    `<span class="col-tog">${cl ? '▸' : '▾'}</span></div>` +
-    fleetDock + lanesDock +
-    `<div class="col-list">${inner}</div></div>`;
+  return {id: col.id,
+          cls: 'col' + cl + (hot ? ' doing-hot' : '') + (col.id === 'lab' ? ' col-virtual' : ''),
+          head, docks: fleetDock + lanesDock, items};
+}
+function colHtmlFromModel(m) {
+  return `<div class="${m.cls}" data-col="${m.id}">` + m.head + m.docks +
+    `<div class="col-list">${m.items.map(i => i.html).join('')}</div></div>`;
+}
+// keyed reconciliation of one column's .col-list: replace only the card
+// rows / fragments whose markup changed, keep order, drop vanished keys.
+// Sigs live JS-side (colHeadSig/colItemSig) so they survive the element
+// recreations a full rebuild performs.
+function reconcileCol(colEl, m) {
+  if (colEl.className !== m.cls) colEl.className = m.cls;
+  if (colHeadSig[m.id] !== m.head) {
+    const he = colEl.querySelector('.col-head');
+    if (he) he.outerHTML = m.head;
+    colHeadSig[m.id] = m.head;
+  }
+  const listEl = colEl.querySelector('.col-list');
+  if (!listEl) return;
+  const byKey = new Map();
+  for (const ch of listEl.children) {
+    const k = ch.dataset.id || ch.dataset.k;
+    if (k) byKey.set(k, ch);
+  }
+  const seen = new Set();
+  const tpl = document.createElement('template');
+  let prev = null;
+  for (const it of m.items) {
+    const sk = m.id + '|' + it.key;
+    seen.add(it.key);
+    let node = byKey.get(it.key);
+    if (node && colItemSig[sk] === it.html) {
+      // unchanged — keep the live node (scroll/focus/drag survive)
+    } else {
+      tpl.innerHTML = it.html;
+      const fresh = tpl.content.firstElementChild;
+      if (node) node.replaceWith(fresh); else listEl.insertBefore(fresh, prev ? prev.nextSibling : listEl.firstChild);
+      node = fresh;
+      colItemSig[sk] = it.html;
+    }
+    if (node.previousElementSibling !== prev)
+      listEl.insertBefore(node, prev ? prev.nextSibling : listEl.firstChild);
+    prev = node;
+  }
+  for (const ch of [...listEl.children]) {
+    const k = ch.dataset.id || ch.dataset.k;
+    if (!k || !seen.has(k)) ch.remove();
+  }
 }
 
 // column visibility — hiddenCols persisted in localStorage; the board
@@ -828,11 +906,17 @@ function toggleTicker() {
   applyTicker();
 }
 
+// per-column render signatures — renderBoard reconciles only what
+// changed instead of rebuilding all of #board every poll (board5 flash
+// fix: full-board innerHTML swaps on every card change blinked the
+// whole page and reset every column's scroll/focus/drag state)
+const colHeadSig = {}, colItemSig = {};
 function renderBoard() {
   if (document.getElementById('q').value !== q) document.getElementById('q').value = q;
   const visCols = COLS.filter(c => !hiddenCols.has(c.id));
   const bel = document.getElementById('board');
-  const bhtml = visCols.map(colHtml).join('')
+  const models = visCols.map(colModel);
+  const bhtml = models.map(colHtmlFromModel).join('')
     || '<div class="text-slate-500 text-sm p-4 italic">all columns hidden — use the ▦ columns menu</div>';
   // markup IS the signature; identical string => skip the DOM swap
   // entirely (same trick as renderNeedsYou's nysig / renderTicker's
@@ -842,7 +926,27 @@ function renderBoard() {
   // merged upstream with KNB-2976).
   if (bel.dataset.bsig !== bhtml) {
     bel.dataset.bsig = bhtml;
-    bel.innerHTML = bhtml;
+    const existing = [...bel.children]
+      .filter(el => el.classList.contains('col'));
+    // structural changes (hidden column toggled, empty state, first
+    // paint) fall back to a full rebuild; steady-state card churn goes
+    // through reconcileCol per column below
+    const orderOk = models.length > 0 && existing.length === models.length &&
+      existing.every((el, i) => el.dataset.col === models[i].id);
+    if (!orderOk) {
+      bel.innerHTML = bhtml;
+      for (const k in colHeadSig) delete colHeadSig[k];
+      for (const k in colItemSig) delete colItemSig[k];
+      for (const m of models) {
+        colHeadSig[m.id] = m.head;
+        for (const it of m.items) colItemSig[m.id + '|' + it.key] = it.html;
+      }
+    } else {
+      for (const m of models) {
+        const el = bel.querySelector('.col[data-col="' + m.id + '"]');
+        if (el) reconcileCol(el, m);
+      }
+    }
     wireBoard();
     // re-apply the j/k focus ring — innerHTML swaps wipe the classes
     if (kbId) {
@@ -2127,13 +2231,23 @@ function renderTicker() {
   if (!top.length) {
     html = '<span class="tk-item" style="opacity:.5">— no events —</span>';
   } else {
-    html = top.map(it =>
-      `<span class="tk-item"><b>${esc(it.at)}</b> ${esc(it.id)} · ${esc(it.from)} · ${esc(it.text)}</span><span class="tk-sep">◆</span>`).join('');
+    html = top.map(it => {
+      // comm texts can be paragraphs — untruncated they made a ~49k px
+      // marquee whose px/s speed grew silently with content length (the
+      // duration scaled with item COUNT, not width). Cap the text and
+      // drive duration off measured pixels for a constant calm drift.
+      const txt = String(it.text || '').replace(/\s+/g, ' ').slice(0, 90);
+      return `<span class="tk-item" title="${esc(it.text || '').replace(/"/g, '&quot;')}"><b>${esc(it.at)}</b> ${esc(it.id)} · ${esc(it.from)} · ${esc(txt)}</span><span class="tk-sep">◆</span>`;
+    }).join('');
   }
   if (track.dataset.sig === html) return;
   track.dataset.sig = html;
   track.innerHTML = top.length ? html + html : html;
-  track.style.animationDuration = Math.max(120, top.length * 10) + 's';
+  // constant ~40px/s regardless of content growth: duration = half the
+  // (duplicated) track width / speed, clamped so tiny feeds still drift
+  const half = track.scrollWidth / 2;
+  track.style.animationDuration =
+    Math.min(900, Math.max(90, Math.round(half / 40))) + 's';
 }
 
 // slim poll (KNB-2976): GET /cards?fields=…&comms_tail=3 returns the
@@ -2700,7 +2814,7 @@ function renderFleet() {
         unr[h] ? `${unr[h]} queued with no verdict from this host` : '',
       ].filter(Boolean).join('\n');
       body += `<tr class="border-t border-slate-800/60" title="${esc(tip)}">` +
-        `<td class="pr-2 py-px whitespace-nowrap"><span class="${dotc}">●</span> <b class="${unavail ? 'text-slate-500 line-through' : 'text-slate-200'} font-normal">${esc(hostShort(h))}</b>${unavail ? ' <span class="text-orange-300" title="' + esc(unavail + (hb.avail_reason ? ' — ' + hb.avail_reason : '')) + '">⊘</span>' : ''}</td>` +
+        `<td class="pr-2 py-px whitespace-nowrap"><span class="${dotc}"${act ? pulseDelay(h) : ''}>●</span> <b class="${unavail ? 'text-slate-500 line-through' : 'text-slate-200'} font-normal">${esc(hostShort(h))}</b>${unavail ? ' <span class="text-orange-300" title="' + esc(unavail + (hb.avail_reason ? ' — ' + hb.avail_reason : '')) + '">⊘</span>' : ''}</td>` +
         `<td class="pr-2 py-px ${stale ? 'text-red-400' : 'text-slate-600'}">${stale ? 'STALE' : agoQ(hb.age_s)}</td>` +
         laneCell(h) +
         vitCell(h) +
@@ -2925,6 +3039,7 @@ def main():
                 ensure_ascii=False, default=str))
             app_path.with_name("archive.html").write_text(ARCHIVE_PAGE)
         app_path.write_text(page)
+        shutil.copyfile(TW_CSS, app_path.with_name("tw.css"))
         # ~40-byte build stamp the slim-poll client fetches each tick —
         # mismatch => served page predates this render, reload once
         app_path.with_name("ver.txt").write_text(ver + "\n")
