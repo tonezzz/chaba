@@ -1,0 +1,60 @@
+id: iteration-apply-escalation-backoff-would-bfe3d0
+title: iteration apply escalation — backoff + would-card on repeated apply failure/persistence (OPS-3866)
+column: backlog
+updated: 2027-01-01 10:40
+priority: high
+tags:
+- ops-3866
+- iteration
+- ansible
+spec: 'Stage-2 apply currently refires hourly forever on failure or persistent drift. Add apply-state.json tracking
+  per card: consecutive apply count + failure streak. Block apply at APPLY_MAX=5 applies or FAIL_MAX=3 consecutive
+  rc!=0; blocked items record apply_blocked reason and surface as would-card candidate for human triage. Reset on
+  rc==0. Parent OPS-3866.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798774830
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2027-01-01 10:40
+  from: chaba
+  text: classified as devin (fallback conf 0.18)
+- at: 2027-01-01 10:40
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 10:40
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 10:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''iteration-ansible-actuation-policy-table-b877b6'' (review/done
+    shares 3866, iteration, stage)'
+- at: 2027-01-01 10:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-access-probe-emit-inbox'' (review/idle shares 3866, human,
+    iteration)'
+- at: 2027-01-01 10:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    count, parent)'
+- at: 2027-01-01 10:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-catalog-surfaces'' (review/done shares hourly, surface)'
+- at: 2027-01-01 10:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-fwd21-recheck-2027-01-21'' (backlog/idle shares
+    parent)'
+- at: 2027-01-01 10:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-golden-miss-watch'' (backlog/idle shares persistent)'
+- at: 2027-01-01 10:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (review/done shares max)'
+- at: 2027-01-01 10:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares apply,
+    currently)'
+ref: OPS-3927
