@@ -464,10 +464,23 @@ def census_pairs():
         for host in info["hosts"]:
             if (rel, host) in curated:
                 continue
+            tier, reasons = info["tier"], info["reasons"]
+            if host == "localhost":
+                # 'hosts: localhost' resolves to whoever runs the
+                # playbook — invocation-relative (dell under the timer,
+                # a laptop by hand), so the pair key conflates machines.
+                # --limit localhost can't scope implicit localhost
+                # either (rc=1 'no hosts to target', observed
+                # 2027-01-01). Not a fleet converge pair -> manual
+                # until the playbook pins a real host.
+                tier = "manual"
+                reasons = list(reasons) + [
+                    "localhost play — controller-relative target, not "
+                    "a fleet pair"]
             pairs.append({
-                "playbook": rel, "host": host, "tier": info["tier"],
+                "playbook": rel, "host": host, "tier": tier,
                 "apply_var": info["apply_var"],
-                "reasons": info["reasons"],
+                "reasons": reasons,
                 "modules": info["modules"],
                 "bypass_verified": info["bypass_verified"],
             })
