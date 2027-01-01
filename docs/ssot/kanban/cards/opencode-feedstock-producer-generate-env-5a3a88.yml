@@ -1,7 +1,7 @@
 id: opencode-feedstock-producer-generate-env-5a3a88
 title: 'opencode feedstock producer: generate envelope-staged read-only cards during metered-lane caps'
-column: backlog
-updated: 2027-01-01 19:05
+column: done
+updated: 2027-01-01 19:20
 priority: high
 tags:
 - opencode-lane
@@ -19,7 +19,7 @@ spec: 'Finding 2027-01-01: during the devin daily_cap stall, opencode had 4/4 fr
   cards exist queued and get claimed.'
 action:
   type: dispatch
-  status: queued
+  status: done
   queued_at: 1798784540
   touched_paths:
   - docs/reports/SLUG.md
@@ -256,4 +256,14 @@ comms:
   from: chaba
   text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2027-01-01T12:33:30Z)
     while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2027-01-01 19:20
+  from: devin
+  text: '[antigravity] Merged PR #708 (`294db16bdda`, 3/3 CI green; 4/4 unit tests in `test_opencode_feedstock.py`).
+    Standalone `scripts/devnest/opencode-feedstock.py` detects metered-lane caps, enforces read-only/report allowlists
+    + `classify_lane()==free_lane` + `lint_envelope()` + `check_envelope()`, and deduplicates with 7d cooldown.
+    Live fleet verification: 16 `oc-feed-*` cards present across the pool — 13 `done` (`AUD-3962`, `AUD-3963`, `AUD-3964`,
+    `AUD-3965`, `AUD-3967`, `SYS-3972`, etc.), 1 `revi'
+- at: 2027-01-01 19:20
+  from: devin
+  text: closed by devin
 ref: OPS-3940
