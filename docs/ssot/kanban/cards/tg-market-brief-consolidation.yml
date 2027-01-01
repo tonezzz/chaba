@@ -1,7 +1,7 @@
 id: tg-market-brief-consolidation
 title: Market brief consolidation — one 08:45 ChabaGold market-topic message w/ chart
-column: backlog
-updated: 2027-01-02 00:13
+column: doing
+updated: 2027-01-02 00:50
 priority: medium
 tags:
 - reports
@@ -20,9 +20,6 @@ spec: 'Parent: tg-report-system-consolidation (assessment docs/reports/tg-report
   as one thread, >=1 chart PNG on the 08:45 message, zero standalone duplicate market posts.'
 ref: KNB-3641
 comms:
-- at: 2026-12-31 16:40
-  from: chaba
-  text: 'con01 retry backoff: fail 1/3 — next claim not before 12-31 17:10'
 - at: 2026-12-31 17:10
   from: chaba
   text: 'con01 defers: devin-lane gate: daily_cap'
@@ -697,14 +694,17 @@ comms:
 - at: 2027-01-02 00:13
   from: chaba
   text: 'tony-omen defers: host overloaded (5m load/core 0.80 > 0.8)'
+- at: 2027-01-02 00:50
+  from: idc02
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798710022
   lane: devin
   lane_source: kw
   repo: chaba
-  attempts: 1
+  attempts: 2
   result: 'start failed: devin-lane gate: devin-lane gate: daily_cap'
   sweep:
     conflict_sig: d82717bde4f0|experiments/trading-strategy-eval/daily_loop.py
@@ -712,8 +712,9 @@ action:
     close_held: 2026-12-30 08:20
     spec_cov_carded: tg-market-brief-consolidation-spec-gap
   last_failure: 'start failed: devin-lane gate: devin-lane gate: daily_cap'
+  runner: idc02
 claim:
-  since: 2026-12-31 16:39
+  since: 2027-01-02 00:50
 spec_verified: '2026-12-30'
 ansible: 'na: code/reporting consolidation — job script + chart + thread routing edits, no new infra'
 requests:
@@ -751,4 +752,3 @@ requests:
   answer: resolve — let devin resolve the conflict and land it ★
   executed: 2026-12-30 queue@respond
 review_kind: verify
-awaiting_action: true
