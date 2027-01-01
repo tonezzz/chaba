@@ -1,0 +1,28 @@
+id: caddy-edge
+host: idc01
+description: >-
+  Public edge on idc01 — binds public 157.85.110.99:80/443 and tailnet
+  100.74.146.0:80/443 (Network=host). Standby twin of the idc03 edge;
+  pinned synced cert, takes over api.surf-thailand.com when the CF record
+  repoints here. Separate from camwall-edge (tailnet-only thumbnails).
+verify: >-
+  curl -sf -o /dev/null https://api.surf-thailand.com/ --resolve
+  api.surf-thailand.com:443:157.85.110.99 -w '%{http_code}'
+  | grep -qE '200|502|404'
+requires:
+  - "tool:podman — quadlet runtime (image docker.io/library/caddy:2)"
+ports:
+  - "80 — ACME + redirect, public+tailnet"
+  - "443 — TLS edge, public+tailnet"
+state:
+  - "~/.config/caddy — Caddyfile (IP-bound: rewrite binds when migrating)"
+  - "~/.config/containers/caddy/data — ACME certs/accounts (refreshed by
+     secrets-backup sync from idc03)"
+  - "~/.config/containers/caddy/config — caddy runtime config"
+restore: >-
+  This host IS the restore path for idc03's edge. If idc01 itself dies:
+  rsync ~/.config/caddy + ~/.config/containers/caddy to the target (or let
+  Caddy re-issue), install quadlet, repoint DNS at the new public IP.
+related_cards: [idc01-return-role]
+status: deployed
+deployed: 2026-10-05

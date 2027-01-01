@@ -1,0 +1,38 @@
+# ada.surf-thailand.com — vhost for the cloudflared B+C public edge.
+# Reference snippet for the LIVE idc03 caddy-edge Caddyfile
+# (~/.config/caddy/Caddyfile on idc03 — on-host, not versioned here).
+#
+# Goal: ada.* = sibling of api.surf-thailand.com with the SAME routing,
+# service at root path. Refactor the existing api.* site block into a
+# Caddy snippet and import it from both names — api.* stays live until
+# DNS repoint + soak (rollback path).
+#
+# VERIFY against the live file before applying: match the exact handle
+# set api.* uses today (paths below are per ssot.routes.yml +
+# ada-line-relay/ada-tg-relay stack docs, not read from the live file).
+#
+#   (ada_public) {
+#       handle /webhook/line* {
+#           reverse_proxy 127.0.0.1:8912      # ada-line-relay
+#       }
+#       handle /relay-img/* {
+#           reverse_proxy 127.0.0.1:8912      # ada-line-relay media
+#       }
+#       handle /webhook/tg* {
+#           reverse_proxy 127.0.0.1:8911      # ada-tg-relay
+#       }
+#       handle /cms* {
+#           respond 404                        # stays closed on public names
+#       }
+#       handle {
+#           reverse_proxy 127.0.0.1:8001      # ada-pi-pwa (PWA + API + /ws)
+#       }
+#   }
+#
+#   ada.surf-thailand.com, api.surf-thailand.com {
+#       import ada_public
+#   }
+#
+# The tunnel reaches this file via http://idc03.taila0626a.ts.net:80
+# (caddy-edge already binds the tailnet interface) with
+# Host: ada.surf-thailand.com — no inbound public port needed.

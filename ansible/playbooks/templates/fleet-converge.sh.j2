@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Fleet service convergence for {{ inventory_hostname }} (ssot.audit.hosts.yml).
+# APPLY=1 mutates state; default is audit-only (report deltas).
+set -u
+APPLY="${APPLY:-0}"
+HOST="{{ inventory_hostname }}"
+
+echo "=== fleet-converge: $HOST (APPLY=$APPLY) ==="
+
+# --- Expected services: ensure active ---
+{% for svc in expected_services %}
+{% if svc.expected_state is defined and svc.expected_state == 'active' %}
+# {{ svc.name }} ({{ svc.scope | default('user') }})
+{
+  name="{{ svc.name }}"
+  scope="{{ svc.scope | default('user') }}"
+  if [ "$scope" = "system" ]; then
+    if sudo systemctl is-active --quiet "$name" 2>/dev/null; then :; else
+      echo "INACTIVE-EXPECTED: $name (system)"
+      if [ "$APPLY" = "1" ]; then
+        sudo systemctl enable --now "$name" 2>&1 || echo "  ! enable/start failed for $name"
+      fi
+    fi
+  else
+    if systemctl --user is-active --quiet "$name" 2>/dev/null; then :; else
+      echo "INACTIVE-EXPECTED: $name (user)"
+      if [ "$APPLY" = "1" ]; then
+        systemctl --user enable --now "$name" 2>&1 || echo "  ! enable/start failed for $name"
+      fi
+    fi
+  fi
+}
+{% endif %}
+{% endfor %}
+
+# --- Expected-absent (retired): stop+disable if still running ---
+{% for svc in expected_absent %}
+{
+  name="{{ svc.name }}"
+  scope="{{ svc.scope | default('user') }}"
+  if [ "$scope" = "system" ]; then
+    if sudo systemctl is-active --quiet "$name" 2>/dev/null || \
+       sudo systemctl is-failed --quiet "$name" 2>/dev/null; then
+      echo "RETIRED: $name (system)"
+      if [ "$APPLY" = "1" ]; then
+        sudo systemctl stop "$name" 2>/dev/null || true
+        sudo systemctl disable "$name" 2>/dev/null || true
+        sudo systemctl mask "$name" 2>&1 || echo "  ! mask failed for $name"
+      fi
+    fi
+  else
+    if systemctl --user is-active --quiet "$name" 2>/dev/null || \
+       systemctl --user is-failed --quiet "$name" 2>/dev/null; then
+      echo "RETIRED: $name (user)"
+      if [ "$APPLY" = "1" ]; then
+        systemctl --user stop "$name" 2>/dev/null || true
+        systemctl --user disable "$name" 2>/dev/null || true
+        systemctl --user mask "$name" 2>&1 || echo "  ! mask failed for $name"
+      fi
+    fi
+  fi
+}
+{% endfor %}
+
+echo "=== done: $HOST ==="

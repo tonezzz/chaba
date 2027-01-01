@@ -1,0 +1,96 @@
+title: vcast-auto-* health loop — cast-lane probes -> kanban cards
+subtitle: Mirror of cms-auto-health/gev-auto-health card lifecycle for the cast stack on tony-dell
+icon: monitor
+version: 1
+
+card: vcast-health-loop
+date: 2026-10-05
+dispatch: 20261005-152540-new-chaba-probe-mirroring-scri
+
+summary: |
+  scripts/ada/vcast-auto-health.py probes the cast/vcast stack on
+  tony-dell each kanban-sync tick (15min) and opens a vcast-auto-<lane>
+  card in review on failure, auto-closing to done on recovery — same
+  lifecycle as cms-auto-health.py / logs-kanban.py / gev-auto-health.py.
+  Five lanes:
+
+    audit-cast          audit-cast.timer active + audit-cast.service
+                        Result=success + last run <15min old (3 missed
+                        5-min ticks = the runaway guard is dead)
+    cast-browser-proxy  systemctl is-active + GET :8799/state -> 200.
+                        The unit is a socat forward to cast-browser on
+                        tony-omen (192.168.2.86:8799), so the HTTP probe
+                        covers proxy + backend end-to-end — a dead omen
+                        opens this card (documented single-point risk).
+    yt-live-api         systemctl is-active + GET :8791/status -> 200
+                        (HLS+subs shim behind Ada's yt_cast tool)
+    flap-check          node vcast-flap-check.mjs — self-contained
+                        stale-socket regression harness; falls back to
+                        the chaba-tony-dell checkout when the running
+                        checkout lacks node_modules; one retry before
+                        failing (fixed ports 13010/13991 can collide)
+    lease               GET /api/input-bridge/capture + /displays via
+                        tony-dell Caddy — flags capture leases on
+                        disconnected screens (cast_recast_stale_lease
+                        class) and leases older than 24h
+
+deliverables:
+  - scripts/ada/vcast-auto-health.py — 5 checks, card lifecycle, 12h
+    escalation, glob-close of retired-check cards; env overrides
+    VCAST_PROXY_URL / VCAST_YTLIVE_URL / VCAST_RELAY_BASE /
+    VCAST_FLAP_DIR / VCAST_LEASE_MAX_H / VCAST_AUDIT_MAX_AGE_S /
+    CHABA_REPO
+  - scripts/ada/kanban-sync.sh — runs vcast-auto-health after
+    gev-auto-health; existing `git add docs/ssot/kanban/cards/`
+    commit+push covers output
+  - docs/ssot/kanban/ssot.kanban.yml ops.lanes + ssot.jobs.yml
+    kanban-sync note — lane documented
+  - docs/ssot/kanban/cards/vcast-auto-{flap-check,yt-live-api}.yml —
+    done-state records left by the live verification cycle
+    (stop/start yt-live-api; flap-check's first run hit a transient
+    harness crash and auto-recovered on the next)
+
+decisions:
+  - Every service lane pairs `systemctl --user is-active` with a real
+    endpoint probe and reports both — the gev finding applies here too —
+    a unit can read "active" while the port is dead.
+  - cast-browser-proxy probes GET /state expecting 200, not the gev-style
+    "any <500" — the socat unit forwards to tony-omen, so a dead backend
+    must fail the lane even though the proxy process is alive.
+  - audit-cast freshness uses ExecMainStartTimestamp parsed as naive
+    local time — systemctl renders 'Mon 2026-10-05 15:29:47 +07' and
+    strptime %z rejects a bare +07 offset.
+  - lease lane flags only hard-stale signals — an active lease on a screen
+    /displays reports connected=false, or age >24h (VCAST_LEASE_MAX_H) —
+    all-day cam-wall captures are legitimate, so the age bar is generous.
+    Leases with unparseable `since` are flagged too (registry drift).
+  - flap-check needs `ws`; worktrees don't carry node_modules, so the
+    probe tries CHABA_REPO first then ~/CascadeProjects/chaba-tony-dell.
+    If the kanban-sync worktree should run its own copy — `npm ci` in its
+    stacks/web/input-bridge once.
+  - escalation inherits the sibling lanes' date-granular age calc — a
+    card opened after 12:00 local shows priority=high immediately (age
+    measured from midnight of `updated`). Same wart as cms/gev lanes —
+    fix uniformly if it bothers.
+
+finding:
+  flap_check_transient: |
+    The very first flap-check run crashed with rc=1 and only a Node.js
+    version banner on stderr (likely a bind/startup race on the harness's
+    fixed ports 13010/13991); the immediate rerun passed 7/7. The probe
+    now (a) retries once after 2s before failing the lane and (b) prefers
+    the first stderr line matching error/EADDR/assert as the card note —
+    the raw stderr tail is just "Node.js vNN", useless on a card.
+
+verify: |
+  python3 scripts/ada/vcast-auto-health.py      # live run, prints lane status
+  systemctl --user stop yt-live-api
+  python3 scripts/ada/vcast-auto-health.py      # -> vcast-auto-yt-live-api in review
+  systemctl --user start yt-live-api; sleep 3
+  python3 scripts/ada/vcast-auto-health.py      # -> card auto-closes to done
+
+  Ran exactly this cycle on 2026-10-05: vcast-auto-yt-live-api opened in
+  review on the stopped tick (note carried both is-active=inactive and
+  :8791 connection-refused) and closed on the next run after start.
+  yt-live-api was idle at the time (/status transcoding=false); picked
+  over cast-browser-proxy to avoid touching the 60s panel-cast path.

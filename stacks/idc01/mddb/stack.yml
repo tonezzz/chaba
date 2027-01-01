@@ -1,0 +1,21 @@
+id: mddb
+unit: mddb.service
+host: idc01
+description: >-
+  RETIRED — old mddb leader quadlet on idc01, masked 2026-10-06 when the
+  leader moved to idc03. The unit file stays in repo (and on the host,
+  masked) so the data dir and rollback path stay documented, but it must
+  never start again: two leaders would fork the replication stream.
+  Live replacement: stacks/idc01/mddb-follower/ (mddb-follower.service
+  :11123, the designated promote target).
+verify: >-
+  systemctl --user is-enabled mddb | grep -q masked
+state:
+  - "~/.config/containers/mddb/data.leader-retired-20261006 — retired
+     leader DB, kept as a cold fallback seed"
+restore: >-
+  Do NOT unmask. To reuse the retired data, copy it into a fresh follower
+  or a new leader's data/ — never start this unit.
+related_cards: [idc01-return-role]
+status: retired
+deployed: 2026-10-06

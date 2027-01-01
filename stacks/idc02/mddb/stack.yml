@@ -1,0 +1,38 @@
+id: mddb
+host: idc02
+description: >-
+  mddb read-only follower on idc02 (tailnet 100.123.163.11 :11023/:11024) —
+  warm replica of the idc03 leader. Moved here from tony-dell 2026-10-05:
+  dell's contended HDD never finished the fork's post-snapshot verify inside
+  MDDB_VERIFY_TIMEOUT=6h; on idc02's SSD the same swap takes ~4 min.
+  NOTE: the deployed quadlet's Description still says "follower of idc01" —
+  stale string from the scp, leader addr correctly points at idc03.
+  Port 11025 is also bound on this tailnet IP by a rootlessport publisher —
+  not declared by the unit; left undocumented pending identification.
+verify: >-
+  curl -sf http://100.123.163.11:11023/v1/health | grep -q '"status":"healthy"'
+  && curl -sf http://100.123.163.11:11023/v1/replication/status
+  | grep -q '"role": *"follower"'
+secrets:
+  - "~/.config/containers/systemd/mddb.container — deployed quadlet carries
+     MDDB_REPLICATION_SECRET inline, same convention as idc01/mddb-follower
+     (version it, never print it)"
+requires:
+  - "tool:podman — quadlet runtime"
+  - "tcp:100.102.134.91:11024 — idc03 leader replication gRPC"
+ports:
+  - "11023 — HTTP API (MDDB_ADDR, Network=host)"
+  - "11024 — replication gRPC (MDDB_GRPC_ADDR)"
+state:
+  - "~/.config/containers/mddb/data — follower DB (self-seeds from leader
+     snapshot on first start)"
+  - "~/.config/containers/mddb/vaults — blob vaults"
+restore: >-
+  Fresh seed: stop, wipe data/, start — follower pulls a full snapshot and
+  swaps it in after verify (~5 min total on idc02 SSD). Image is a local
+  fork build (localhost/mddb:2.15.4-lsn): rebuild in
+  ~/CascadeProjects/mddb-fork on tony-dell, `podman save | ssh idc02
+  podman load`. Promote path: mddb-follower on idc01 is promote-first.
+related_cards: [idc01-return-role, mddb-follower-stall]
+status: deployed
+deployed: 2026-10-05
