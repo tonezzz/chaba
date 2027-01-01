@@ -36,7 +36,7 @@
 #   ansible-run.sh playbooks/devin-desktop-health.yml --check --limit tony-dell
 #   ansible-run.sh playbooks/devin-desktop-health.yml --limit tony-dell
 #   ansible-run.sh playbooks/devin-desktop-health.yml --limit tony-dell \
-#     -e health_apply=true -e pin_mode=interactive -e pin_approvals=allowAll
+#     -e health_apply=true -e card_id=<id> -e pin_mode=interactive -e pin_approvals=allowAll
 #
 # Artifacts: reports/ansible-benchmark/devin-desktop-health/<ts>/
 #   summary.json, report.md (controller-local, written via localhost)
@@ -54,6 +54,21 @@
     argv_path: "{{ ansible_facts['user_dir'] }}/.devin/argv.json"
     logs_dir: "{{ ansible_facts['user_dir'] }}/.config/Devin/logs"
     crashpad_dir: "{{ ansible_facts['user_dir'] }}/.config/Devin/Crashpad/completed"
+
+  pre_tasks:
+    - name: Require card traceability for a gated apply run
+      ansible.builtin.assert:
+        that:
+          - card_id is defined or card_ref is defined
+        fail_msg: >-
+          Gated apply (-e health_apply=true) requires
+          traceability: re-run with -e card_id=<card> or
+          -e card_ref=<ref> (ssot.ansible-change-procedure gated_apply
+          var contract).
+      when:
+        - health_apply | bool
+        - not ansible_check_mode
+      tags: [always]
 
   tasks:
     # now() re-evaluates per host — each host freezes its own stamp; the
