@@ -127,7 +127,9 @@ def schedule_interval_h(job: dict) -> float | None:
     """Expected producer interval in hours, or None."""
     if job.get("every"):
         return _every_hours(str(job["every"]))
-    cal = str(job.get("on_calendar") or "").split("#")[0].strip()
+    oc = job.get("on_calendar")
+    cal = ("; ".join(oc) if isinstance(oc, list) else str(oc or ""))
+    cal = cal.split("#")[0].strip()
     if not cal:
         return None
     low = cal.lower()
@@ -221,7 +223,9 @@ def cadence_from_jobs(job_list: list[dict]):
     ivs = [i for i in ivs if i is not None]
     fast = min(ivs) if ivs else None
     sched = {str(j.get("id")): str(j.get("every") or
-                                    j.get("on_calendar") or "")
+                                    ("; ".join(j["on_calendar"])
+                                     if isinstance(j.get("on_calendar"), list)
+                                     else j.get("on_calendar") or ""))
              for j in job_list[:6]}
     if fast is None:
         cad = None

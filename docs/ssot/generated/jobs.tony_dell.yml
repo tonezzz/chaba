@@ -505,6 +505,10 @@ jobs:
   - id: ops-percussion
     schedule: "every 1m"
     dispatch: "systemd"
+  - id: panic-dip-shadow
+    schedule: "*-*-* 18:30:00"
+    dispatch: "systemd"
+    persistent: true
   - id: picks-tracker
     schedule: "*-*-* 21:00:00 Asia/Bangkok"
     dispatch: "systemd"
@@ -674,6 +678,14 @@ jobs:
     persistent: true
   - id: settrade-email-sync
     schedule: "*-*-* 06:45:00"
+    dispatch: "systemd"
+    persistent: true
+  - id: settrade-flow-capture-auction
+    schedule: ["Mon-Fri *-*-* 09:35:00", "Mon-Fri *-*-* 09:55:00"]
+    dispatch: "systemd"
+    persistent: true
+  - id: settrade-flow-capture-session
+    schedule: ["Mon-Fri *-*-* 10:30:00", "Mon-Fri *-*-* 12:00:00", "Mon-Fri *-*-* 14:30:00", "Mon-Fri *-*-* 16:45:00"]
     dispatch: "systemd"
     persistent: true
   - id: settrade-flow-collect

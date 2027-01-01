@@ -343,8 +343,12 @@ def render_timer(j):
         "",
         "[Timer]",
     ]
-    if "on_calendar" in j:
-        lines.append(f"OnCalendar={j['on_calendar']}")
+    oc = j.get("on_calendar")
+    if oc:
+        # str or list[str] — repeated OnCalendar= lines are OR'd by
+        # systemd (e.g. 6 fixed intraday capture times in one job).
+        for cal in ([oc] if isinstance(oc, str) else list(oc)):
+            lines.append(f"OnCalendar={cal}")
         # Herd control (2026-12-08): every calendar job elapses on the same
         # wall-clock boundary fleet-wide — :00/:15/:30/:45 stacks and the
         # 06:45 daily-report pileup all land simultaneously, so host load

@@ -7971,6 +7971,77 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     17:45 ICT is after the 16:30 SET close and after set-intraday-collect;
     persistent=true catches missed days. Research data collection only —
     no alerts or trading action.'
+- id: settrade-flow-capture-auction
+  name: SETtrade flow capture — auction-window snapshot + volume-by-price
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar:
+    - Mon-Fri *-*-* 09:35:00
+    - Mon-Fri *-*-* 09:55:00
+  persistent: true
+  jitter: 0
+  timeout: 6m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/settrade-flow-capture.py --tag auction
+  note: 'SYS-3715 / SYS-3803 — declared home for the flow-capture timer
+    that was hand-installed 2026-12-30 (auction half). Captures SETtrade
+    marketdata snapshot (top-of-book + day summary) and volume-by-price
+    buy/sell % per symbol via the AI Hub bridge (127.0.0.1:9876,
+    session-bound to a logged-in wma1.settrade.com tab). Output:
+    ~/set-eval/flow/YYYY-MM-DD/{auction.json,flow.jsonl} — the flagship
+    unmined signal class (order-flow alpha study gated on ~60-90d of
+    accumulation). flow.jsonl appends one compact line per capture
+    (snap+vbp payloads identical to the pretty JSON); <tag>.json is
+    last-write-wins per tag. Split from the session job because
+    systemd unit
+    files cannot express strftime %%H%%M tag-switching (esc() would
+    mangle it) — the tag is now fixed per job. jitter:0 keeps the
+    auction window exact. persistent=true catches missed days.
+    Research data collection only — no alerts or trading action.'
+- id: settrade-flow-capture-session
+  name: SETtrade flow capture — intraday session snapshots + volume-by-price
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar:
+    - Mon-Fri *-*-* 10:30:00
+    - Mon-Fri *-*-* 12:00:00
+    - Mon-Fri *-*-* 14:30:00
+    - Mon-Fri *-*-* 16:45:00
+  persistent: true
+  jitter: 0
+  timeout: 6m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/settrade-flow-capture.py --tag ses
+  note: 'SYS-3715 / SYS-3803 — declared home for the flow-capture timer
+    (session half; see settrade-flow-capture-auction). Four captures
+    bracket the continuous session: mid-morning, pre-lunch, post-lunch,
+    post-close. Output appends to the same
+    ~/set-eval/flow/YYYY-MM-DD/{ses.json,flow.jsonl} — one compact
+    flow.jsonl line per capture; ses.json keeps the last (16:45)
+    payload. jitter:0 preserves the sampling
+    grid. persistent=true catches missed days. Research data
+    collection only — no alerts or trading action.'
+- id: panic-dip-shadow
+  name: Panic-dip shadow tracker — SET >=8% down-day next-open paper entries
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 18:30:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python ../trading-strategy-eval/panic_dip_shadow.py >> %h/set-eval/panic-dip-shadow.log 2>&1'
+  note: 'OPS-3993 / SYS-3803 — declared home for the panic-dip shadow
+    tracker (was hand-installed at ~/.local/share/chaba-ops/, script
+    now vendored to experiments/trading-strategy-eval/panic_dip_shadow.py
+    with repo-relative data path). Recomputes the regime-gated rule
+    deterministically from the TR panel each run: >=8% (and >=5%
+    informational) TR down-day while SET >200d SMA -> hypothetical
+    next-open entry, exit +5td; rewrites
+    ~/set-eval/panic-dip-shadow/{signals.jsonl,status.json}.
+    daily_loop brief surfaces the entry_date==today queue
+    (looplib/panicdip.py). 18:30 ICT is after the 16:30 close and the
+    ~18:00 TR panel sync; stale>4d prints a loud warning. Research
+    shadow only — no orders.'
 - id: tfex-options-collect
   name: TFEX SET50 options chain + per-series history collector
   host: tony_dell

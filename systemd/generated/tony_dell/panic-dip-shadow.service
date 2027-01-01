@@ -1,0 +1,8 @@
+[Unit]
+Description=Panic-dip shadow tracker — SET >=8% down-day next-open paper entries (job:panic-dip-shadow, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=600
+ExecStart=/usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python ../trading-strategy-eval/panic_dip_shadow.py >> %h/set-eval/panic-dip-shadow.log 2>&1'
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job panic-dip-shadow --host tony_dell --unit %n
