@@ -1,0 +1,95 @@
+id: iteration-ci-failure-catalog-source-gh-r-c3a4ab
+title: 'iteration: CI-failure catalog source — gh run list vs board-api endpoint'
+column: backlog
+updated: 2027-01-01 11:43
+priority: medium
+tags:
+- iteration
+- ci
+- design-decision
+spec: 'OPS-3866 follow-up. The dispatch-iteration catalog has no CI signal: failed GitHub workflow runs (validate,
+  ssot, repo-lint, ansible-lint, mcp-verify, cms-audit, jobs-units, ci-gate) never become ci-finding items, so CI
+  regressions on master are invisible to the loop until a human notices.
+
+
+  DECISION NEEDED — pick the signal source:
+
+  A) gh run list on the exec checkout (tony_dell ~/CascadeProjects/chaba): zero new infra, runs where the iteration
+  job already lives; needs gh auth on that host and per-repo scoping; ~1 API call per tick, free tier rate limits
+  are fine at hourly cadence.
+
+  B) board-api endpoint /ci-failures: centralizes the read, other consumers could use it; requires board-api change
+  + deploy on idc03 before the iteration can consume it.
+
+
+  Either way the consumer side is the same: map failed runs to ci-finding items (workflow, head_sha, conclusion,
+  url) → would-card verdicts; dedupe by run id across ticks; ansible-lint failures could additionally route to would-run-playbook
+  remediation.
+
+
+  Done when: failed master-branch workflow runs appear as ci-finding items in iterations.jsonl within one tick of
+  failing, with a would-card verdict, and no duplicate items across ticks.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798778613
+  touched_paths:
+  - host:idc03
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2027-01-01 11:43
+  from: chaba
+  text: classified as devin (kw:failing conf 1.00)
+- at: 2027-01-01 11:43
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 11:43
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 11:43
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 11:43
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 11:43
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); colab-pack-kanban-triage-scorer
+    (host:idc03); conformance-sweep-20261231 (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 11:43
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2027-01-01 11:43
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-01 11:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    side, until, validate)'
+- at: 2027-01-01 11:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/queued shares finding,
+    jsonl, verdict)'
+- at: 2027-01-01 11:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ncm-code-blocks-detail-composer'' (lab/idle shares design, fine,
+    pick)'
+- at: 2027-01-01 11:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either, mcp)'
+- at: 2027-01-01 11:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/idle shares auth, side)'
+- at: 2027-01-01 11:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-digest-limit-100-arbitrary-page'' (backlog/queued shares invisible,
+    limit)'
+ref: OPS-3930
