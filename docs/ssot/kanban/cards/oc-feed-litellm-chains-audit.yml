@@ -1,7 +1,7 @@
 id: oc-feed-litellm-chains-audit
 title: Audit LiteLLM fallback chains for retired or duplicate aliases
 column: backlog
-updated: 2027-01-01 16:27
+updated: 2027-01-01 19:30
 priority: medium
 tags:
 - opencode-lane
@@ -59,17 +59,12 @@ action:
   touched_paths:
   - host:idc02
   - stacks/idc02/litellm/config.yaml
-  status: failed
-  queued_at: 1798795546
-  attempts: 2
-  result: 'exit=1 /FAILURE | devin-task-oc-feed-litellm-chains-audit-1798795557.service: Failed with result ''exit-code''.
-    | devin-task-oc-feed-litellm-chains-audit-1798795557.service: Consumed 27.849s CPU time over 42.963s wall clock
-    time, 555.1M memory peak.'
+  status: queued
+  queued_at: 1798806607
+  attempts: 0
   last_failure: 'exit=1 /FAILURE | devin-task-oc-feed-litellm-chains-audit-1798795557.service: Failed with result
     ''exit-code''. | devin-task-oc-feed-litellm-chains-audit-1798795557.service: Consumed 27.849s CPU time over
     42.963s wall clock time, 555.1M memory peak.'
-  runner: tony-dell
-  task_id: oc-feed-litellm-chains-audit-1798795557
 ansible: 'na: uncategorized — triage on first touch'
 ref: AUD-3971
 comms:
@@ -155,5 +150,12 @@ comms:
 - at: 2027-01-01 16:27
   from: chaba
   text: 'tony-dell retry backoff: fail 1/3 — next claim not before 01-01 16:57'
+- at: 2027-01-01 19:30
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2027-01-01 19:30
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 0.95 > 0.7)'
 claim:
   since: 2027-01-01 16:25
