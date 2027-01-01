@@ -1,7 +1,7 @@
 id: oc-feed-stage-machine
 title: Summarize opencode lane stage machine and evidence gates
-column: doing
-updated: 2027-01-01 13:47
+column: backlog
+updated: 2027-01-01 13:50
 priority: medium
 tags:
 - opencode-lane
@@ -21,8 +21,8 @@ action:
   touched_paths:
   - docs/kb/opencode-lane-program.md
   - scripts/board/dispatch_repos.py
-  status: running
-  queued_at: 1798785984
+  status: queued
+  queued_at: 1798786229
   executor: opencode
   task_class: report
   lane_envelope:
@@ -62,9 +62,13 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  runner: tony-omen
   attempts: 1
-  task_id: oc-feed-stage-machine-1798786034
+  result: 'exit=1 , status=1/FAILURE | devin-task-oc-feed-stage-machine-1798786034.service: Failed with result ''exit-code''.
+    | devin-task-oc-feed-stage-machine-1798786034.service: Consumed 46.988s CPU time over 3min 3.816s wall clock
+    time, 506.7M memory peak.'
+  last_failure: 'exit=1 , status=1/FAILURE | devin-task-oc-feed-stage-machine-1798786034.service: Failed with result
+    ''exit-code''. | devin-task-oc-feed-stage-machine-1798786034.service: Consumed 46.988s CPU time over 3min 3.816s
+    wall clock time, 506.7M memory peak.'
 comms:
 - at: 2027-01-01 13:46
   from: chaba
@@ -120,7 +124,10 @@ comms:
 - at: 2027-01-01 13:47
   from: chaba
   text: 'tony-dell defers: {"error": "not claimable (status=running)"}'
+- at: 2027-01-01 13:50
+  from: tony-omen
+  text: 'finished (failed): exit=1 , status=1/FAILURE | devin-task-oc-feed-stage-machine-1798786034.service: Failed
+    with result ''exit-code''. | devin — auto-retry queued (attempt 2/2) (column -> backlog)'
 ref: OPS-3952
 claim:
   since: 2027-01-01 13:47
-  session: oc-feed-stage-machine-1798786034
