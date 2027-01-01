@@ -1,7 +1,7 @@
 id: iteration-apply-escalation-backoff-would-bfe3d0
 title: iteration apply escalation — backoff + would-card on repeated apply failure/persistence (OPS-3866)
-column: backlog
-updated: 2027-01-01 22:52
+column: doing
+updated: 2027-01-01 22:53
 priority: high
 tags:
 - ops-3866
@@ -13,10 +13,13 @@ spec: 'Stage-2 apply currently refires hourly forever on failure or persistent d
   rc==0. Parent OPS-3866.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798774830
   lane: devin
   lane_source: fallback
+  runner: mn01
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2027-01-01 10:40
   from: chaba
@@ -348,4 +351,9 @@ comms:
 - at: 2027-01-01 22:52
   from: chaba
   text: 'mn01 defers: staggered release window (~13s left)'
+- at: 2027-01-01 22:53
+  from: mn01
+  text: claimed
 ref: OPS-3927
+claim:
+  since: 2027-01-01 22:53
