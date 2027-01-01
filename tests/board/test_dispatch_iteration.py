@@ -921,5 +921,84 @@ lines:
             di.main([])
 
 
+class Chaos(unittest.TestCase):
+    """Failure-mode tests: the loop must degrade honestly, never
+    crash a tick or write a corrupt ledger."""
+
+    def _routes(self, **over):
+        base = {"/queue": {"ok": True, "queued": [], "human_waiting": [],
+                           "claimed": [], "counts": {}, "hosts": {}},
+                "/cards": {"cards": []},
+                "/devin-lane": {"ok": True, "would_deny": None,
+                                "inflight": 0, "cap": 8,
+                                "effective_cap": 8},
+                "/brake": {"ok": True, "families": {}},
+                "/board/needs-you": {"items": []},
+                "/fleet-vitals": {"ok": True, "hosts": {}}}
+        base.update(over)
+        return base
+
+    def test_single_source_failure_degrades(self):
+        routes = self._routes(**{"/queue": TimeoutError("board-api wedged")})
+        fetch = FakeFetch(routes)
+        with tempfile.TemporaryDirectory() as td:
+            rec = di.run_once("http://test", Path(td), fetch=fetch,
+                              state_dir=Path(td) / "state",
+                              dry_run=False)
+            # tick still produced a plan + ledger record
+            self.assertTrue((Path(td) / "state"
+                             / "iterations.jsonl").exists())
+        self.assertFalse(rec["sources"]["queue"]["ok"])
+        self.assertIn("decision", rec)
+
+    def test_all_sources_down_still_records(self):
+        boom = TimeoutError("connection refused")
+        routes = {p: boom for p in
+                  ("/queue", "/cards", "/devin-lane", "/brake",
+                   "/board/needs-you", "/fleet-vitals")}
+        fetch = FakeFetch(routes)
+        with tempfile.TemporaryDirectory() as td:
+            rec = di.run_once("http://test", Path(td), fetch=fetch,
+                              state_dir=Path(td) / "state",
+                              dry_run=False)
+        api_sources = {"queue", "cards", "devin_lane", "brake",
+                       "needs_you", "fleet_vitals"}
+        self.assertTrue(all(not rec["sources"][k].get("ok")
+                            for k in api_sources))
+        # empty API catalog -> plan carries pipeline (+ any local
+        # job-health findings, which are source-independent)
+        kinds = {p["kind"] for p in rec["decision"]["plan"]}
+        self.assertIn("pipeline", kinds)
+        self.assertLessEqual(kinds, {"pipeline", "job-failure"})
+
+    def test_malformed_payloads_survive(self):
+        routes = self._routes(
+            **{"/cards": {"cards": "not-a-list"},
+               "/queue": {"queued": "garbage", "claimed": 42,
+                          "counts": "x"},
+               "/board/needs-you": {"items": "nope"},
+               "/fleet-vitals": {"hosts": ["bad"]}})
+        fetch = FakeFetch(routes)
+        with tempfile.TemporaryDirectory() as td:
+            rec = di.run_once("http://test", Path(td), fetch=fetch,
+                              state_dir=Path(td) / "state",
+                              dry_run=False)
+        self.assertIn("decision", rec)
+
+    def test_ledger_corruption_skipped(self):
+        with tempfile.TemporaryDirectory() as td:
+            sd = Path(td) / "state"
+            sd.mkdir(parents=True)
+            (sd / "iterations.jsonl").write_text(
+                '{"at":"2027-01-01T00:00:00+07:00","decision":{"plan":[]}}\n'
+                "NOT JSON\n"
+                '{"at":"bad-date","decision":{"plan":[{"id":"x","verdict":"observe"}]}}\n')
+            recs = di._read_iterations(sd)
+            self.assertEqual(len(recs), 2)  # bad JSON line skipped
+            verdicts = di._prior_verdicts(sd)
+            self.assertEqual(verdicts.get("x", {}).get("verdict"),
+                             "observe")
+
+
 if __name__ == "__main__":
     unittest.main()
