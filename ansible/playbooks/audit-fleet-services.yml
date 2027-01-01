@@ -53,8 +53,8 @@
         mem = sh("free -h | grep -E '^Mem:'").split()
         dfr = sh("df -h / | tail -1").split()
         out = {
-            "active_user": lines(sh(r"systemctl --user list-units --no-pager --plain 2>/dev/null | grep -E '\.(service|scope|timer)' | awk '{print $1, $3}'")),
-            "active_sys": lines(sh(r"systemctl list-units --state=active --no-pager --plain | grep -E '\.(service|scope|timer)' | awk '{print $1, $3}'")),
+            "active_user": lines(sh(r"systemctl --user list-units --no-pager --plain 2>/dev/null | grep -E '\.(service|scope|timer|socket)' | awk '{print $1, $3}'")),
+            "active_sys": lines(sh(r"systemctl list-units --state=active --no-pager --plain | grep -E '\.(service|scope|timer|socket)' | awk '{print $1, $3}'")),
             "failed_user": lines(sh(r"systemctl --user list-units --failed --no-pager --plain 2>/dev/null | grep -E '\.(service|scope)' | awk '{print $1}'")),
             "failed_sys": lines(sh(r"systemctl list-units --failed --no-pager --plain | grep -E '\.(service|scope)' | awk '{print $1}'")),
             # list-units omits unloaded oneshots; needed for type: oneshot

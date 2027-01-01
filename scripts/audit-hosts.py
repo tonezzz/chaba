@@ -262,10 +262,10 @@ def linux_services(host: str, ssh: bool) -> dict:
         return run_ssh(host, cmd, timeout) if ssh else run_local(cmd, timeout)
     run = _run
     active, _err_active, _ = run(
-        r"systemctl --user list-units --no-pager --plain | grep -E '\.(service|scope|timer)' | awk '{print $1, $3}'"
+        r"systemctl --user list-units --no-pager --plain | grep -E '\.(service|scope|timer|socket)' | awk '{print $1, $3}'"
     )
     active_sys, _err_active_sys, _ = run(
-        r"systemctl list-units --state=active --no-pager --plain | grep -E '\.(service|scope|timer)' | awk '{print $1, $3}'"
+        r"systemctl list-units --state=active --no-pager --plain | grep -E '\.(service|scope|timer|socket)' | awk '{print $1, $3}'"
     )
     failed_user, _err_user, _ = run(
         r"systemctl --user list-units --failed --no-pager --plain | grep -E '\.(service|scope)' | awk '{print $1}'"

@@ -1,0 +1,53 @@
+id: fleet-services-drift-reconcile-2026-01-02
+title: Fleet service-drift reconciliation — audit probe socket fix + SSOT census cleanup
+card: ansible-fleet-services-drift-fix
+date: 2026-01-02
+host: idc02
+status: done
+repo: chaba
+
+summary: >
+  Reconciled all service-drift deltas from reports/ansible-benchmark/services/
+  across the 7-host fleet audit. Fresh probe+diff pass (python port of
+  service-audit-deltas.j2 verified 1:1) took unexplained deltas from ~90 to 7,
+  every remainder documented with an accept/retire decision or a follow-up card.
+
+evidence:
+  - 'Fresh snapshots + deltas: reports/ansible-benchmark/services-fresh/ (probe.py, diff.py, snapshots/, deltas/, ssot.audit.hosts.merged.yml) — gitignored workdir artifacts, regenerate with render-jobs.py --merge-expected-services + probe.py + diff.py.'
+  - 'Delta counts before -> after: con01 13->1, idc02 13->3, idc03 17->1, mn01 6->1, tony-dell 31->1, tony-omen 10->0, macbook 0 (offline_ok, unreachable).'
+
+root_causes_fixed:
+  - 'PROBE BLIND SPOT: audit-fleet-services.yml + scripts/audit-hosts.py collected active units with grep \\.(service|scope|timer) — .socket units were never seen, so every type:socket expected_services entry (idc03 litellm-fwd/upstream-fwd-1144x/ada-relay-fwd) permanently deltaed "missing". Added socket to both greps. Socket-activated .service companions on idc03 re-typed service->oneshot (file-exists contract, matches their "stays disabled, activated per-connection" notes).'
+  - 'STALE CENSUS ENTRIES: ssot.audit.hosts.yml carried hand-declared (and copy-pasted "derived from ssot.jobs.yml") entries for jobs that moved hosts or were never installed on that host — removed chaba-nag.*/chaba-report-watch.*/ada-ocb-bridge-sync.timer/device-telemetry.timer/report-distill.timer/doc-mirror.timer from con01+tony-dell, kanban-dispatch.service+device-telemetry.timer from idc02, chaba-bge-education-shadow.timer (job enabled:false) + focus-dispatcher-overnight.* (moved to idc03) from idc03/tony-omen, duplicate device-telemetry.timer on omen.'
+  - 'mddb-lab.service on idc02 moved expected_services->expected_absent (masked 2026-11-24 wind-down, unit file now gone). tei-embed-bge-m3-cuda.service on omen kept expected_state:inactive (masked after exit-137 OOM — masked counts as absent for oneshot checks; stale failed state cleared via reset-failed).'
+  - 'UNDECLARED LEGIT UNITS declared expected_services: con01 immich-{machine-learning,network,postgres,redis}+n8n quadlets; idc02 oauth2-proxy{,-photos,-viz}+caddy-inode-watch+trade-backup pairs; idc03 ada-guest+ada-tg-relay-claw+ollama-l7-proxy+phone-watchdog pair+gmail-netdata-hygiene pair; mn01 icloud-mcp; tony-dell guacamole+guacd+kk-viz+navidrome+rclone-kk-music pair+settrade-flow-capture hand pair; tony-omen chaba-phone-mirror+sd-server. System timers etc-snapshot.timer (fleet-restic role) declared scope:system on con01/idc02/idc03/mn01/tony-omen (tony-dell already had it); chaba-tmp-janitor.timer (tmp-janitor.yml) declared scope:system on mn01/tony-dell/tony-omen.'
+  - 'tony-dell ollama-tailnet-fwd.{socket,service} moved expected_absent->expected_services (socket type:socket + service type:oneshot) — it is wanted litellm tailnet infra, listening is intended; the old absent declaration only passed because the probe could not see sockets.'
+  - 'known_failed entries added with reasons: finding-reporters that exit non-zero on findings by design (checkout-writer-audit on dell/idc02/omen, audit-edge-upstreams on con01, chaba-pytest-suite on omen — test-failure signal already carded); AI-Hub bridge timeout cluster on dell (OPS-4010); converge-lane ansible rc failures (OPS-4011); dell-restic-offsite-prune (OPS-4012); stock podman-auto-update on con01 (timer disabled 2026-01-02).'
+
+host_repairs:
+  - 'con01: stopped tei-rerank-bge/gte (post-eval bench quadlets, card bench-quadlets-must-stop-after-eval done 2026-12-31); disabled podman-auto-update.timer (stock unit failed exit 125 every fire — user-bus dial refused).'
+  - 'mn01: enabled+started mha-state-push.service (declared expected, was disabled+never-run since 2026-10-17 migration — mn-ha-dev state feed was dead).'
+  - 'idc03/tony-omen/tony-dell: reset-failed stale oneshot residue (saturation-shed era timeouts, transient market-report timeout, recovered wp-cam-snapshot, stale weekly audits).'
+  - 'tony-dell: gated apply jobs-units-converge.yml --limit tony-dell -e jobs_units_apply=true -e card_id=ansible-fleet-services-drift-fix via scripts/ansible-run.sh — installed panic-dip-shadow + settrade-flow-capture-auction/session + vi-paper-mark units, enabled 3 timers, re-armed ~50 wedged monotonic (OnUnitActiveSec) timers that read enabled+active with no next elapse (latent dark-job class from card elapsed-timer-blind-spot-onunitactivesec). 207 timers verified 0 problems. converge-check auto-apply skips this pair (service restart/reload task outside module whitelist) so the apply was manual-gated.'
+
+remaining_deltas_documented:
+  - 'boot target drift con01/idc02/idc03 (graphical.target observed vs multi-user.target declared) — needs root systemctl set-default; card OPS-4013 (headless-servers-boot-target-graphical-drift).'
+  - 'idc02 zram-swap.service — system oneshot crash-looping "zramctl: no free zram device", restart counter >53k; /swapfile still provides swap; card OPS-4008.'
+  - 'idc02 ansible-audit-board.service failed — audit lane reporting real sub-check drift (jobs-render-drift should clear now that dell units installed; programs-catalog/audit-worktrees are separate lanes); left visible intentionally.'
+  - 'mn01 playwright-server.service — starts (Listening :3939) then SIGTERM ~2s, restart-loop, now dead; card OPS-4009.'
+  - 'tony-dell chrome-cdp-headless.service declared-absent-but-running — pre-existing documented drift pending card playlive-chrome-dell-unit-retire-or-converge.'
+  - 'tony-macbook unreachable (offline_ok) — reconciled from SSOT side only: kk-external-backup already expected_absent (retired 2026-12-24), device-telemetry.timer declared (laptop beacon copy is intended).'
+
+followup_cards:
+  - OPS-4008 idc02-zram-swap-crashloop
+  - OPS-4009 mn01-playwright-server-sigterm-loop
+  - OPS-4010 dell-aihub-bridge-command-timeouts
+  - OPS-4011 dell-converge-lane-ansible-rc-failures
+  - OPS-4012 dell-restic-offsite-prune-exit1
+  - OPS-4013 headless-servers-boot-target-graphical-drift
+
+verify: >
+  cd reports/ansible-benchmark/services-fresh && python3 probe.py && python3 diff.py
+  — or the real lane: ansible-playbook playbooks/audit-fleet-services.yml
+  (guard: --check only in dispatch). Expect the same 7 explained deltas;
+  boot-target/zram/playwright clear when their cards land.
