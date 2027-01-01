@@ -1,7 +1,7 @@
 id: mddb-fork-stale-quantized-ann-checkpoint-db70e3
 title: 'mddb-fork: stale quantized .ann checkpoint resurrects index after config rollback'
 column: doing
-updated: 2027-01-01 23:45
+updated: 2027-01-01 23:50
 brief: 'Found live 2026-12-30 during mddb-data-consolidation-eval rollback: after removing quantization+diskOnlyVectors
   from a collection config and restarting, the persisted quantized checkpoint (mddb.db.ann/<collection>.ann) still
   restores the QuantizedVectorIndex — planSearch then routes all flat/auto vector searches to raw int8 with NO disk
@@ -22,10 +22,6 @@ spec: 'In mddb-fork (persist-quantized branch lineage), checkpoint restore (rest
   addendum 2026-12-30; raw artifacts docs/reports/mddb-eval-2026-12-30/.'
 ref: MEM-3689
 comms:
-- at: 2026-12-30 02:29
-  from: chaba
-  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
-    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
 - at: 2026-12-30 02:29
   from: chaba
   text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
@@ -711,6 +707,13 @@ comms:
   from: devin
   text: 'dispatch started: cloned mddb-fork persist-quantized@906cea45 into worktree, inspecting restoreIndexes/readCheckpoint
     + persist_quantized.go'
+- at: 2027-01-01 23:50
+  from: devin
+  text: 'DONE (patch-ready, not deployed): persistRestore now refuses the quantized checkpoint section when the
+    collection''s current config resolves to QuantNone — stale int8 can no longer resurrect after a quantization
+    rollback, and the next checkpoint write drops the section automatically. Commit da187959 on fix/quantized-ann-checkpoint-config-gate
+    (base persist-quantized@906cea45). Tests: new unit + server-level rollback repro PASS; internal/vector suite
+    PASS. Deliverables: docs/ssot/jobs/mddb/2026-01'
 spec_verified: '2026-12-30'
 ansible: 'na: mddb-fork code fix + image rebuild; deploy via existing mddb rollout path'
 action:
