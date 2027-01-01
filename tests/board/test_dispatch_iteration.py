@@ -846,6 +846,63 @@ lines:
         ids = [r["id"] for r in rec["actuation"]["results"]]
         self.assertIn("canary:jobs-canary", ids)
 
+    def test_apply_escalation_blocks_after_fail_max(self):
+        # OPS-3927: consecutive apply failures hit FAIL_MAX -> blocked
+        # + surfaced as would-card, no further apply attempts.
+        drift = card("runner-auto-idc03", column="review",
+                     action={"status": "idle"})
+        fetch = FakeFetch(self._routes(drift))
+        calls = []
+
+        def failing_apply():
+            import subprocess
+            calls.append(True)
+            return subprocess.CompletedProcess(
+                args=[], returncode=2, stdout="boom\n", stderr="")
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo(td)
+            sd = Path(td) / "state"
+            rec = None
+            with unittest.mock.patch.dict(
+                    "os.environ", {di.APPLY_RUNNER_TOOLS_ENV: "1"}):
+                for _ in range(di.APPLY_FAIL_MAX + 1):
+                    rec = di.run_once("http://test", repo, fetch=fetch,
+                                      state_dir=sd, dry_run=True,
+                                      apply=True,
+                                      dry_runner=self._runner(changed=1),
+                                      apply_runner=failing_apply)
+        self.assertEqual(len(calls), di.APPLY_FAIL_MAX)
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        self.assertEqual(plan["runner-auto-idc03"]["verdict"],
+                         "would-card")
+        self.assertIn("apply_blocked",
+                      plan["runner-auto-idc03"]["would_apply"])
+
+    def test_canary_drift_emits_would_card(self):
+        # OPS-3928: scheduled canary with changed>0 becomes a
+        # canary-drift plan item.
+        fetch = FakeFetch(self._routes())
+        policy = """
+lines:
+  infra-actuation:
+    ansible_actuation:
+      jobs-canary:
+        playbook: ansible/playbooks/deploy-runner-tools.yml
+        mode: check
+        every_ticks: 1
+"""
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo_with_policy(td, policy)
+            rec = di.run_once("http://test", repo, fetch=fetch,
+                              state_dir=Path(td) / "state",
+                              dry_run=True,
+                              dry_runner=self._runner(changed=4))
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        p = plan.get("canary-drift-jobs-canary")
+        self.assertIsNotNone(p)
+        self.assertEqual(p["verdict"], "would-card")
+        self.assertIn("changed=4", p["reason"])
+
     def test_env_flag_enables_dry_run(self):
         drift = card("runner-auto-idc02", column="review",
                      action={"status": "idle"})
