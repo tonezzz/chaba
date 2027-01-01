@@ -12934,6 +12934,21 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     check is the gate and next tick's check must show changed=0.
     Only that one playbook+class can ever mutate — everything else
     stays dry-run.
+- id: iteration-retro
+  name: Dispatch-iteration Phase-4 retro — plan-vs-actual metrics (OPS-3866)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: Mon *-*-* 06:40:00
+  persistent: true
+  exec: /usr/bin/python3 /home/tony/CascadeProjects/chaba-tony-dell/scripts/board/iteration_retro.py --ledger /home/tony/.local/state/dispatch-iteration/iterations.jsonl
+  note: >-
+    Weekly Phase-4 evidence report over the shadow ledger: would-queue
+    adoption, queued->claimed latency per executor, hold-reason
+    histogram, verdict churn, carried streaks, source-health failures.
+    Read-only analysis — the input the Phase-6 autonomy gate needs
+    before any --activate path is earned. Runs on idc03 where the
+    shadow timer writes its ledger.
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

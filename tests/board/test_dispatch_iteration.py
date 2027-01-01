@@ -513,15 +513,21 @@ class Reroute(unittest.TestCase):
                 "/board/needs-you": {"items": []},
                 "/fleet-vitals": {"ok": True, "hosts": {}}}
 
-    def _run(self, cards, lane="free_lane", envelope_plan=True):
+    def _run(self, cards, lane="free_lane", envelope_plan=True,
+             fallback=None):
         fetch = FakeFetch(self._routes(cards))
         plan = {"envelope": {}, "action": {}} if envelope_plan else None
+        fb = fallback if fallback is not None else \
+            {"executor": "devin", "reason": "mutating-intent"}
         patcher = unittest.mock.patch.object(
             di._dispatch_repos, "classify_lane", return_value=lane)
         epatch = unittest.mock.patch.object(
             di._dispatch_repos, "lane_envelope_plan",
             return_value=plan)
-        with tempfile.TemporaryDirectory() as td, patcher, epatch:
+        fpatch = unittest.mock.patch.object(
+            di._dispatch_repos, "lane_envelope_fallback",
+            return_value=fb)
+        with tempfile.TemporaryDirectory() as td, patcher, epatch, fpatch:
             return di.run_once("http://test", Path(td), fetch=fetch,
                                state_dir=Path(td) / "state",
                                dry_run=False)
@@ -532,8 +538,21 @@ class Reroute(unittest.TestCase):
         rec = self._run([c])
         p = [x for x in rec["decision"]["plan"] if x["id"] == "q1"][0]
         self.assertEqual(p["verdict"], "would-reroute")
-        self.assertEqual(p["reroute_to"], "free_lane")
+        self.assertEqual(p["reroute_to"], "opencode")
         self.assertIn("free-opencode", p["reason"])
+
+    def test_reroute_follows_fallback_to_antigravity(self):
+        # envelope unstageable but queue fallback would pick agy —
+        # the proposal names the executor the queue would really use.
+        c = card("q1", action={"status": "queued", "executor": "devin",
+                               "type": "repo"})
+        rec = self._run([c], envelope_plan=None,
+                        fallback={"executor": "antigravity",
+                                  "reason": "single-repo"})
+        p = [x for x in rec["decision"]["plan"] if x["id"] == "q1"][0]
+        self.assertEqual(p["verdict"], "would-reroute")
+        self.assertEqual(p["reroute_to"], "antigravity")
+        self.assertIn("antigravity", p["reason"])
 
     def test_no_reroute_when_classifier_agrees(self):
         c = card("q1", action={"status": "queued", "executor": "devin",
@@ -552,6 +571,17 @@ class Reroute(unittest.TestCase):
         p = [x for x in rec["decision"]["plan"] if x["id"] == "q1"][0]
         self.assertEqual(p["verdict"], "observe")
 
+    def test_no_reroute_when_fallback_returns_devin(self):
+        # unstageable envelope + fallback lands back on devin — the
+        # pinned line — so there is genuinely nothing to reroute to.
+        c = card("q1", action={"status": "queued", "executor": "devin",
+                               "type": "repo"})
+        rec = self._run([c], envelope_plan=None,
+                        fallback={"executor": "devin",
+                                  "reason": "mutating-intent"})
+        p = [x for x in rec["decision"]["plan"] if x["id"] == "q1"][0]
+        self.assertEqual(p["verdict"], "observe")
+
     def test_no_reroute_when_target_line_full(self):
         # fill the opencode pool: all 4 hosts overloaded
         cards = [card(f"q{i}",
@@ -564,7 +594,13 @@ class Reroute(unittest.TestCase):
         with tempfile.TemporaryDirectory() as td, \
                 unittest.mock.patch.object(di._dispatch_repos,
                                            "classify_lane",
-                                           return_value="free_lane"):
+                                           return_value="free_lane"), \
+                unittest.mock.patch.object(
+                    di._dispatch_repos, "lane_envelope_plan",
+                    return_value={"envelope": {}, "action": {}}), \
+                unittest.mock.patch.object(
+                    di._dispatch_repos, "lane_envelope_fallback",
+                    return_value=None):
             rec = di.run_once("http://test", Path(td), fetch=fetch,
                               state_dir=Path(td) / "state",
                               dry_run=False)
