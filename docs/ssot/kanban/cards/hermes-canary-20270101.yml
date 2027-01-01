@@ -1,7 +1,7 @@
 id: hermes-canary-20270101
 title: Hermes executor canary 2027-01-01 (shadow seed lessons, Devin-substitute probe)
-column: backlog
-updated: 2027-01-01 19:58
+column: doing
+updated: 2027-01-01 20:05
 brief: Shadow-mode canary for executor=hermes on idc02 — replay 2 seeded lessons through the bounded lesson_polish
   runner; verifies the lane end-to-end after today's live-upsert run (lesson-polish-run 10/10).
 priority: low
@@ -25,8 +25,11 @@ action:
   touched_paths:
   - evals/hermes-lesson-polish/seed-2026-12-29.json
   - host:idc02
-  status: queued
+  status: running
   queued_at: 1798806727
+  runner: idc02
+  attempts: 1
+  task_id: hermes-canary-20270101-1798808728
 ansible: 'na: uncategorized — triage on first touch'
 ref: OPS-3981
 comms:
@@ -128,3 +131,12 @@ comms:
     (litellm-chaba), 0 upserted. lesson-61a68f0ff43e R3:no-pointer fixed via lesson_insert_pointer (48.4s); lesson-00750611bace
     R1:overdue -> CLEAN via lesson_touch_meta (7.2s). Evidence: idc02:/tmp/hermes-canary-20270101/{verdict.json,result.md}.
     Card stays queued for the executor-lane claim once idc02 load drops.'
+- at: 2027-01-01 20:05
+  from: idc02
+  text: claimed
+- at: 2027-01-01 20:05
+  from: chaba
+  text: started devin-task-hermes-canary-20270101-1798808728 on idc02 (dispatch executor=hermes)
+claim:
+  since: 2027-01-01 20:05
+  session: hermes-canary-20270101-1798808728
