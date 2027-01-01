@@ -1,0 +1,25 @@
+id: timer-alert-idc02-nest-orphan-reaper
+title: Timer nest-orphan-reaper on idc02 unarmed — no next elapse
+column: backlog
+updated: 2027-01-02 02:14
+priority: high
+auto_done_when:
+- job_green:nest-orphan-reaper@idc02
+autonomy: t2
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`nest-orphan-reaper.timer` on `idc02` is enabled+active but has NO next elapse on either clock (active-elapsed
+  / Trigger:n/a) — last trigger 01-02 02:00. Fix: `systemctl --user restart nest-orphan-reaper.timer` on the host
+  (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc02`.'
+ref: OPS-4007
+comms:
+- at: 2027-01-02 02:14
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-02 02:14
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ansible-fleet-services-drift-fix (host:idc02); conformance-deploy-agy-cli-scope-gate
+    (host:idc02); hermes-lane-expansion-eval-admit-bounded-e4923a (host:idc02); mddb-preupgrade-offsite-copies-no-prune-path
+    (host:idc02) — auto-extracted hints, verify before parallel dispatch'
