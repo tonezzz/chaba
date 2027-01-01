@@ -1,0 +1,74 @@
+id: ada-trading-memory-access
+title: 'Ada voice: trading-system memory + live status tool'
+column: backlog
+updated: 2027-01-01 18:02
+priority: medium
+spec_verified: '2027-01-01'
+ansible: 'na: code+service work, no playbook'
+tags:
+- ada-voice
+- trading
+- memory
+- tools
+spec: 'Tony ask 2027-01-01: Ada should answer questions about the trading system — statuses, positions, alerts,
+  report details — by voice. Two layers:
+
+
+  LAYER A — live status tool. mcp-trade (chaba repo mcp-servers/mcp-trade/server.py, OPS-3711) already exposes the
+  whole read surface: trading_status/strategies/journal/marks/score/paper/report + gated trading_run. It is stdio-only
+  and reads tony-dell-local files (strategy-registry, ~/set-eval, ~/gold-eval, docs/reports). Ada runs on idc03
+  and cannot reach it. Plan: (1) expose the read tools over tailnet HTTP on tony-dell — thin FastMCP streamable-http
+  or a small read-only shim reusing server.py functions, declared systemd unit per host-hygiene rules; (2) new backend/tools.d/ada_trading.py
+  in ada-voice calling it, subcommands mapping to the MCP tools, read-only (trading_run excluded or confirmed-gated);
+  (3) tool_guide.yml entry + tests/scenarios.
+
+
+  LAYER B — durable memory. Trading reports (docs/reports/vi-*, gold-*, set-*) may not be indexed into MDDB chaba-docs
+  (docs-sync appears to skip reports/). Options: extend docs-sync coverage, or add a curated ada-ha-bank-trading
+  MDDB collection + periodic digest job pushing scoreboard/NAV/journal summaries so memory_search answers historical
+  questions.
+
+
+  DECISIONS FOR TONY: which personas get the tool (tony-only vs kk/michael); whether trading_run stays excluded;
+  bank vs docs-sync for Layer B.'
+ref: MEM-3976
+comms:
+- at: 2027-01-01 18:02
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-01 18:02
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 18:02
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); aihub-bridge-auth-token-activation
+    (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2027-01-01 18:02
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2027-01-01 18:02
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2027-01-01 18:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares ask, layer, paper,
+    registry, scoreboard)'
+- at: 2027-01-01 18:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-merge-proposals-cms-publish-hardening'' (backlog/queued
+    shares http, two)'
+- at: 2027-01-01 18:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/done shares stay, whole)'
+- at: 2027-01-01 18:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares thin, trade)'
+- at: 2027-01-01 18:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-cand1-breadth-tilt-card'' (backlog/idle shares ask, thin)'
+- at: 2027-01-01 18:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-app-kanban-subapp'' (review/done shares backend)'
