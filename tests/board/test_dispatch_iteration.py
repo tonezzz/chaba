@@ -1165,6 +1165,8 @@ lines:
     def test_dry_run_rotates_assess_window(self):
         # OPS-3956: >DRYRUN_MAX findings must all get assessed across
         # consecutive ticks — fixed plan order used to starve the tail.
+        # DRYRUN_MAX patched to 3 to mirror the production unit env
+        # (DISPATCH_ITERATION_DRYRUN_MAX=3); 5 findings > cap.
         drifts = [card(f"runner-auto-h{i}", column="review",
                        action={"status": "idle"}) for i in range(5)]
         fetch = FakeFetch(self._routes(*drifts))
@@ -1172,14 +1174,15 @@ lines:
         with tempfile.TemporaryDirectory() as td:
             repo = self._repo(td)
             sd = Path(td) / "state"
-            for _ in range(3):
-                rec = di.run_once("http://test", repo, fetch=fetch,
-                                  state_dir=sd, dry_run=True,
-                                  dry_runner=self._runner())
-                for p in rec["decision"]["plan"]:
-                    wa = p.get("would_apply") or {}
-                    if wa.get("playbook"):
-                        seen.add(p["id"])
+            with unittest.mock.patch.object(di, "DRYRUN_MAX", 3):
+                for _ in range(3):
+                    rec = di.run_once("http://test", repo, fetch=fetch,
+                                      state_dir=sd, dry_run=True,
+                                      dry_runner=self._runner())
+                    for p in rec["decision"]["plan"]:
+                        wa = p.get("would_apply") or {}
+                        if wa.get("playbook"):
+                            seen.add(p["id"])
         self.assertEqual(seen, {f"runner-auto-h{i}" for i in range(5)})
 
     def test_assess_clean_streak_escalates_to_would_card(self):
