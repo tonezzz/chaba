@@ -1,7 +1,7 @@
 id: lane-envelope-restage-path-undocumented-7c427c
 title: lane-envelope-restage-path-undocumented-hold-queue-only
-column: backlog
-updated: 2027-01-02 00:13
+column: doing
+updated: 2027-01-02 01:22
 brief: Re-staging a lane_envelope on an already-queued card requires do=hold then do=queue — do=retry skips _apply_classify_at_queue
   and do=queue short-circuits 'already queued'. Document it or add a do=restage verb.
 priority: low
@@ -451,15 +451,18 @@ comms:
 - at: 2027-01-02 00:13
   from: chaba
   text: 'tony-omen defers: host overloaded (5m load/core 0.80 > 0.8)'
+- at: 2027-01-02 01:22
+  from: tony-omen
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798781744
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   result: 'exit=1 evin-task-20270101-123355-found-2026-12-31-during-ops-38.service: Failed with result ''exit-code''.
     | devin-task-20270101-123355-found-2026-12-31-during-ops-38.service: Consumed 3.928s CPU time over 4.995s wall
     clock time, 191.5M memory peak.'
@@ -467,5 +470,6 @@ action:
     | devin-task-20270101-123355-found-2026-12-31-during-ops-38.service: Consumed 3.928s CPU time over 4.995s wall
     clock time, 191.5M memory peak.'
   host: tony-omen
+  runner: tony-omen
 claim:
-  since: 2027-01-01 12:32
+  since: 2027-01-02 01:22
