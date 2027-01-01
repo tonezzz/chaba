@@ -76,7 +76,11 @@ board-command bot — no LLM backend) — all idc03.
 | **Chaba App** (Android `dev.chaba.phone`) | home PersonaRow → ADA :8002 (Tony) · HOUSE :8008 (Chaba household) · KAELWTA :8007 (KK) · KRAUT :8003 (Michael, mn-ha) · GUEST :8011 · Triage/ADA_LAB :8006 — all `homeRow` since vc10x (2026-12-28) |
 | **LINE** (`LINE_NAME_BACKENDS`, idc03 line-bot.env) | `@ada`→:8002 **Ada** · `@chaba`→:8008 **Chaba** · `@kaewta`→:8007 · `kaewta-cms`/`kaewta-dev`/`chaba-dev`/`ada-dev`→omen:8009/:8005 · default persona `kaewta` · `LINE_NAME_TH`: kaewta:แก้วตา, chaba:ชบา, ada:เอด้า (ada added 2026-12-29) |
 | **LINE groups** | tony-ha group pinned `chaba` (:8008); kk-ha multihome mention-routed (unaddressed→kaewta) |
-| **Telegram** | per-lane tg-relay units (main→:8002 @TONY_HA_ChabaBot webhook :8911, kk→:8007 @kk_ha_bot poll :8913, mn→:8003 @KrautMNBot poll :8917) + devnest @TonyDvnstBot poll :8919. **:8008 TG-excluded (OPS-3757 closed 2027-01-01)** — household Chaba stays LINE/PWA/app only; `setup-tg-relay-chaba.sh` + manifest remain for reversal. Orphan found 2027-01-01: **@ChabaClawBot** (`telegram-bot.env`, persona "Chaba", webhook-mode env pointing at :8911) has NO relay/unit — messages accumulate unread; Tony wants it live → Ada :8002 **without HA control** (spec pending — no per-caller tool policy exists today, see §8) |
+| **Telegram** | per-lane tg-relay units (main→:8002 @TONY_HA_ChabaBot webhook :8911, kk→:8007 @kk_ha_bot poll :8913, mn→:8003 @KrautMNBot poll :8917) + devnest @TonyDvnstBot poll :8919. **:8008 TG-excluded (OPS-3757 closed 2027-01-01)** — household Chaba stays LINE/PWA/app only; `setup-tg-relay-chaba.sh` + manifest remain for reversal. **TG relay live 2027-01-01:** @ChabaClawBot → `ada-tg-relay-claw`
+(:8921 webhook `/webhook/tg-claw` via caddy-edge → **Ada Lab :8006** —
+HA-control-free by env). Tony's decision: reuse Ada Lab rather than build
+a new restricted lane. Chaba-phone `voice-ada` tile retarget :8002→:8006
+pending (app-side change, dev.chaba.phone on omen). |
 | **Ada Hub / PWA public** | hub fronts Ada :8002, Kraut :8003, Kaewta :8007 + Navidrome/Immich tabs |
 
 ## 4. Client apps — where the persona tiles live
@@ -268,13 +272,10 @@ is the live truth; this table is a dated snapshot.**
   ada_ha_history, ada_ha_get_device_confidence, ada_ha_set_device_confidence,
   home_search`
 
-**Open spec — "Ada without HA control" (2026-01-01):** Tony wants
-@ChabaClawBot TG lane and the Chaba-phone `voice-ada` tile (:8002) to get
-Ada's persona/tools **minus HA control**. No mechanism exists today:
-`ADA_INCLUDED/EXCLUDED_TOOLS` are process env (whole backend), and
-`channel-decls.yml` only strips voice-only decls per channel. Options:
-(a) new restricted backend instance cloning `tony-ha/backend.env` minus
-CONTROL/HA decls (clean, matches per-persona pattern, costs ~500MB on
-idc03); (b) per-caller tool policy keyed on the WS api_key caller (needs
-backend change); (c) new channel value in `ssot.tools.yml` vocab +
-regen channel-decls.yml (decl-strip only, lighter). Decision pending.
+**Resolved 2026-01-01 — decision: reuse Ada Lab :8006.** Tony wants
+@ChabaClawBot TG lane and the Chaba-phone `voice-ada` tile on an
+"Ada without HA control" surface. :8006's env already excludes every HA
+decl, so no new mechanism was needed for TG (relay `ada-tg-relay-claw`,
+:8921). The phone tile still hits :8002 — retarget is an app-side persona
+URL/key change in `tony-omen:~/chaba-phone`. (The per-caller/per-channel
+options below remain documented for future lanes.)
