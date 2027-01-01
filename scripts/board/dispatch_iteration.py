@@ -581,6 +581,14 @@ def _act(card: dict) -> dict:
     return a if isinstance(a, dict) else {}
 
 
+def _as_dict(v) -> dict:
+    return v if isinstance(v, dict) else {}
+
+
+def _as_list(v) -> list:
+    return v if isinstance(v, list) else []
+
+
 def _open_requests(card: dict) -> list:
     return [r for r in (card.get("requests") or [])
             if isinstance(r, dict) and r.get("status") != "answered"]
@@ -613,19 +621,25 @@ def catalog(payloads: dict, now: datetime) -> list[dict]:
                       "column": (card or {}).get("column") or "",
                       **kw})
 
-    cards = ((payloads.get("cards") or {}).get("cards")) or []
+    cards = _as_list(_as_dict(payloads.get("cards")).get("cards"))
     card_by_id = {c.get("id"): c for c in cards if isinstance(c, dict)}
 
-    queue = payloads.get("queue") or {}
-    for q in queue.get("queued") or []:
+    queue = _as_dict(payloads.get("queue"))
+    for q in _as_list(queue.get("queued")):
+        if not isinstance(q, dict):
+            continue
         add("queued", card_by_id.get(q.get("id")), id=q.get("id"),
-            eligible=q.get("eligible") or [],
-            blocked=sorted((q.get("blocked") or {}).keys()))
-    for w in queue.get("human_waiting") or []:
+            eligible=_as_list(q.get("eligible")),
+            blocked=sorted(_as_dict(q.get("blocked")).keys()))
+    for w in _as_list(queue.get("human_waiting")):
+        if not isinstance(w, dict):
+            continue
         add("wait", card_by_id.get(w.get("id")), id=w.get("id"),
-            wait_kind=w.get("kind"), reason=(w.get("reason") or "")[:160],
-            next_action=(w.get("next_action") or "")[:160])
-    for c in queue.get("claimed") or []:
+            wait_kind=w.get("kind"), reason=str(w.get("reason") or "")[:160],
+            next_action=str(w.get("next_action") or "")[:160])
+    for c in _as_list(queue.get("claimed")):
+        if not isinstance(c, dict):
+            continue
         add("claimed", card_by_id.get(c.get("id")), id=c.get("id"),
             host=c.get("host") or "", status=c.get("status") or "")
 
@@ -666,8 +680,10 @@ def catalog(payloads: dict, now: datetime) -> list[dict]:
             add("awaiting", c, open_requests=len(_open_requests(c)),
                 age_days=round(_age_days(c.get("updated"), now), 2))
 
-    ny = (payloads.get("needs_you") or {}).get("items") or []
+    ny = _as_list(_as_dict(payloads.get("needs_you")).get("items"))
     for it in ny:
+        if not isinstance(it, dict):
+            continue
         kind = it.get("kind") or ""
         view = it.get("card") or {}
         cid = view.get("id") if isinstance(view, dict) else None
@@ -802,7 +818,8 @@ def _line_slots(payloads: dict, card_by_id: dict) -> dict:
     capacities. fleet_vitals gates the opencode pool to healthy hosts;
     absent vitals -> full static pool (claim-time probe stays the real
     check — shadow just budgets)."""
-    vitals = ((payloads.get("fleet_vitals") or {}).get("hosts")) or {}
+    vitals = _as_dict(_as_dict(payloads.get("fleet_vitals"))
+                      .get("hosts"))
     vitals_present = bool(vitals)
     healthy = [h for h in OPENCODE_POOL_HOSTS
                if (not vitals_present) or _host_healthy(vitals.get(h))]
@@ -832,14 +849,18 @@ def _line_slots(payloads: dict, card_by_id: dict) -> dict:
 
     # claimed = running now; queued = already-promised future work.
     # Both consume headroom; queued never drives open negative.
-    queue = payloads.get("queue") or {}
-    for q in queue.get("claimed") or []:
+    queue = _as_dict(payloads.get("queue"))
+    for q in _as_list(queue.get("claimed")):
+        if not isinstance(q, dict):
+            continue
         card = card_by_id.get(q.get("id")) or {}
         ex = _act(card).get("executor") or "devin"
         line = EXECUTOR_LINE.get(ex, "agent-work/devin")
         if line in slots:
             slots[line]["claimed"] += 1
-    for q in queue.get("queued") or []:
+    for q in _as_list(queue.get("queued")):
+        if not isinstance(q, dict):
+            continue
         card = card_by_id.get(q.get("id")) or {}
         ex = _act(card).get("executor") or "devin"
         line = EXECUTOR_LINE.get(ex, "agent-work/devin")
@@ -877,10 +898,10 @@ def assess_pipeline(payloads: dict, card_by_id: dict,
     holds) or no runner is claiming. This assesses the FULL pipeline:
     queue depth -> per-card lane availability -> live claims, and
     streaks the stall so a transient gap doesn't alert."""
-    q = payloads.get("queue") or {}
-    counts = q.get("counts") or {}
-    queued_entries = q.get("queued") or []
-    claimed_entries = q.get("claimed") or []
+    q = _as_dict(payloads.get("queue"))
+    counts = _as_dict(q.get("counts"))
+    queued_entries = _as_list(q.get("queued"))
+    claimed_entries = _as_list(q.get("claimed"))
     queued_n = counts.get("queued", len(queued_entries)) or 0
     claimed_n = counts.get("claimed", len(claimed_entries)) or 0
 
@@ -1111,7 +1132,10 @@ def decide(items: list[dict], payloads: dict,
                              -p["urgency"]))
 
     # Shadow diff: what the board actually has queued vs what we would queue.
-    actual_queued = {q.get("id") for q in (payloads.get("queue") or {}).get("queued") or []}
+    actual_queued = {q.get("id") for q in
+                     _as_list(_as_dict(payloads.get("queue"))
+                              .get("queued"))
+                     if isinstance(q, dict)}
     would_queue = {p["id"] for p in plan if p["verdict"] == "would-queue"}
     backlog_ids = {p["id"] for p in plan if p["kind"] == "dispatch-candidate"}
 
@@ -1160,7 +1184,7 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
     payloads, health = collect(fetch, api, repo)
     now = datetime.now(_BANGKOK)
     items = catalog(payloads, now)
-    cards = ((payloads.get("cards") or {}).get("cards")) or []
+    cards = _as_list(_as_dict(payloads.get("cards")).get("cards"))
     card_by_id = {c.get("id"): c for c in cards if isinstance(c, dict)}
     prior = _prior_verdicts(state_dir) if write_ledger else {}
     decision = decide(items, payloads, card_by_id, prior=prior, repo=repo)
@@ -1254,10 +1278,19 @@ def _read_iterations(state_dir: Path) -> list:
     f = state_dir / "iterations.jsonl"
     if not f.exists():
         return []
+    out = []
     try:
-        return [json.loads(ln) for ln in f.read_text().splitlines() if ln.strip()]
+        lines = f.read_text().splitlines()
     except Exception:
         return []
+    for ln in lines:
+        if not ln.strip():
+            continue
+        try:
+            out.append(json.loads(ln))
+        except Exception:
+            continue  # one corrupt line must not nuke the ledger
+    return out
 
 
 def print_summary(record: dict) -> None:
