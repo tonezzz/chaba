@@ -1,6 +1,6 @@
 id: oc-feed-reports-staleness
 title: Audit reports index staleness and cross-references
-column: backlog
+column: doing
 updated: 2027-01-01 13:25
 priority: medium
 tags:
@@ -20,7 +20,7 @@ action:
   lane: free_lane
   touched_paths:
   - docs/reports
-  status: queued
+  status: running
   queued_at: 1798784694
   executor: opencode
   task_class: report
@@ -61,6 +61,9 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
+  runner: tony-dell
+  attempts: 1
+  task_id: oc-feed-reports-staleness-1798784721
 comms:
 - at: 2027-01-01 13:24
   from: chaba
@@ -108,4 +111,25 @@ comms:
 - at: 2027-01-01 13:25
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 1.12 > 0.7)'
+- at: 2027-01-01 13:25
+  from: tony-dell
+  text: claimed
+- at: 2027-01-01 13:25
+  from: chaba
+  text: 'tony-omen defers: {"error": "not claimable (status=running)"}'
+- at: 2027-01-01 13:25
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from canonical origin/master (/home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py)
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means the snapshot is genuinely
+    behind master or pinned to an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2027-01-01 13:25
+  from: chaba
+  text: 'idc02 defers: {"error": "not claimable (status=running)"}'
+- at: 2027-01-01 13:25
+  from: chaba
+  text: started devin-task-oc-feed-reports-staleness-1798784721 on tony-dell (dispatch executor=opencode profile=ssot-research
+    model=litellm/gemini-3.5-flash-lite)
 ref: KNB-3944
+claim:
+  since: 2027-01-01 13:25
+  session: oc-feed-reports-staleness-1798784721
