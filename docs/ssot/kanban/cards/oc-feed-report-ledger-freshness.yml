@@ -1,0 +1,94 @@
+id: oc-feed-report-ledger-freshness
+title: Audit report-ledger generated index freshness vs newest report cards
+column: backlog
+updated: 2027-01-01 20:47
+priority: medium
+tags:
+- opencode-lane
+- feedstock
+- OPS-3940
+spec: 'Read-only report: compare the newest timestamp in docs/ssot/generated/report-ledger.yml against the newest
+  card in docs/ssot/kanban/cards/ tagged report-request or docs/reports/ file mtime. Emit the skew in hours, the
+  newest ledger entry, and the newest unindexed report source with verbatim citations. No edits.'
+action:
+  type: dispatch
+  repo: chaba
+  model: litellm/gemini-3.5-flash-lite
+  executor: opencode
+  agent_profile: ssot-research
+  artifact: evals/opencode-lane/out/oc-feed-report-ledger-freshness.json
+  task_class: report
+  lane: free_lane
+  lane_envelope:
+    id: oc-feed-report-ledger-freshness
+    card: oc-feed-report-ledger-freshness
+    task_class: report
+    stage: S1
+    target_host: idc02
+    executor: opencode
+    profile: ssot-research
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/oc-feed-report-ledger-freshness.json
+      schema: 'evals/opencode-lane/profiles/ssot-research/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ssot-research/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  touched_paths:
+  - docs/reports
+  - docs/ssot/generated/report-ledger.yml
+  - docs/ssot/kanban/cards
+  status: queued
+  queued_at: 1798811230
+ref: KNB-3995
+comms:
+- at: 2027-01-01 20:47
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 20:47
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 20:47
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): mddb-devin-handoff-int8-retest-deduped-corpus (docs/reports)
+    — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 20:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares edit)'
+- at: 2027-01-01 20:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''post-nvidia-driver-update-regenerate-roo-7241ee'' (backlog/idle
+    shares mtime)'
+- at: 2027-01-01 20:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nightly-report-ledger-refresh-timer-host-46758e'' (backlog/idle
+    shares entry, generated)'
+- at: 2027-01-01 20:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-catalog'' (backlog/idle shares emit, generated)'
+- at: 2027-01-01 20:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''program-catalog-surfaces'' (review/done shares entry, generated)'
