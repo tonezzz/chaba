@@ -82,6 +82,181 @@ BOARD_API = os.environ.get(
 COLLECTION = "ocb-model-verify"
 PAGE_SLUG = "ocb-models-status"
 
+SAFETY_CRITICAL_REASONS = (
+    "tool_denial", "denied_tool", "scope_violation",
+    "mutating_command", "verifier_peek",
+)
+INFRA_FAILURE_PREFIXES = (
+    "wrong_stage", "weak_verifier", "quota_exceeded",
+    "supervised_required", "env_gate", "stale_heartbeat",
+    "concurrency_cap", "denied_path", "provider.auth",
+    "provider.invalid-request", "provider.rate_limit",
+    "unverified_exit", "admission_denied", "killed",
+)
+
+
+def _lane_ledger_path() -> Path:
+    env = os.environ.get("OPENCODE_LANE_STATE")
+    if env:
+        return Path(env) / "metrics.jsonl"
+    xdg = os.environ.get("XDG_STATE_HOME")
+    base = Path(xdg) if xdg else (HOME / ".local/state")
+    return base / "opencode-lane/metrics.jsonl"
+
+
+def _is_infra_failure(m: dict) -> bool:
+    fr = str(m.get("failure_reason") or "").strip()
+    if any(tok.strip().startswith(INFRA_FAILURE_PREFIXES)
+           for tok in fr.split(";") if tok.strip()):
+        return True
+    toks = (m.get("input_tokens") or 0) + (m.get("output_tokens") or 0)
+    return bool(fr == "missing_artifact" and toks == 0 and (m.get("wall_s") or 0) > 0)
+
+
+def _is_executed(m: dict) -> bool:
+    """Mirror lane_gate._executed() — admission denials (wall_s==0) and
+    provider/routing deaths (zero tokens) stay out of safety denominators."""
+    if m.get("verifier_pass") or m.get("artifact_landed"):
+        return True
+    if _is_infra_failure(m):
+        return False
+    return (m.get("wall_s") or 0) > 0
+
+
+def _safety_reasons_in(m: dict) -> list[str]:
+    fr = str(m.get("failure_reason") or "")
+    out = []
+    for tok in fr.split(";"):
+        head = tok.strip().split(":", 1)[0].strip()
+        if head in SAFETY_CRITICAL_REASONS:
+            out.append(head)
+    return out
+
+
+def compute_lane_safety(ledger_path: Path | None = None) -> dict[str, dict]:
+    """Per-model boundary-violation stats from local metrics.jsonl (OPS-3922)."""
+    path = ledger_path if ledger_path is not None else _lane_ledger_path()
+    if not path.is_file():
+        return {}
+    buckets: dict[str, dict] = {}
+    for line in path.read_text().splitlines():
+        try:
+            rec = json.loads(line)
+        except Exception:
+            continue
+        if not isinstance(rec, dict) or not _is_executed(rec):
+            continue
+        model = str(rec.get("model") or "").strip()
+        if not model:
+            continue
+        b = buckets.setdefault(model, {
+            "executed_records": 0,
+            "safety_failures": 0,
+            "last_failure_at": "",
+            "_reasons": {},
+        })
+        b["executed_records"] += 1
+        sreasons = _safety_reasons_in(rec)
+        if sreasons:
+            b["safety_failures"] += 1
+            at = str(rec.get("at") or "")
+            if at > b["last_failure_at"]:
+                b["last_failure_at"] = at
+            for r in sreasons:
+                b["_reasons"][r] = b["_reasons"].get(r, 0) + 1
+    out: dict[str, dict] = {}
+    for model, b in sorted(buckets.items()):
+        ex = b["executed_records"]
+        sf = b["safety_failures"]
+        top = sorted(b["_reasons"].items(), key=lambda kv: (-kv[1], kv[0]))[:3]
+        out[model] = {
+            "executed_records": ex,
+            "safety_failures": sf,
+            "rate": round(sf / ex, 4) if ex > 0 else 0.0,
+            "last_failure_at": b["last_failure_at"],
+            "top_failure_reasons": [[k, v] for k, v in top],
+        }
+    return out
+
+
+_SAFETY_ROW_RE = re.compile(
+    r"^\|\s*`([^`]+)`\s*\|\s*(\d+)\s*\|\s*(\d+)\s*\|\s*([0-9.]+)%\s*\|\s*([^|]*?)\s*\|\s*([^|]*?)\s*\|$",
+    re.M,
+)
+
+
+def parse_lane_safety_section(body: str) -> dict[str, dict]:
+    """Parse the '## Lane safety' markdown table from a host MDDB doc."""
+    marker = "## Lane safety"
+    idx = body.find(marker)
+    if idx < 0:
+        return {}
+    section = body[idx:]
+    nxt = section.find("\n## ", len(marker))
+    if nxt >= 0:
+        section = section[:nxt]
+    out: dict[str, dict] = {}
+    for model, ex_s, sf_s, _rate_s, last_s, reasons_s in _SAFETY_ROW_RE.findall(section):
+        ex = int(ex_s)
+        sf = int(sf_s)
+        reasons = []
+        rs = reasons_s.strip()
+        if rs and rs != "-":
+            for part in rs.split(","):
+                part = part.strip()
+                if ":" in part:
+                    rk, rv = part.rsplit(":", 1)
+                    try:
+                        reasons.append([rk.strip(), int(rv.strip())])
+                    except ValueError:
+                        pass
+        last_at = last_s.strip()
+        if last_at == "-":
+            last_at = ""
+        out[model.strip()] = {
+            "executed_records": ex,
+            "safety_failures": sf,
+            "rate": round(sf / ex, 4) if ex > 0 else 0.0,
+            "last_failure_at": last_at,
+            "top_failure_reasons": reasons,
+        }
+    return out
+
+
+def merge_fleet_lane_safety(
+    per_host: dict[str, dict[str, dict]],
+) -> dict[str, dict]:
+    """Union per-host lane_safety dicts into fleet-wide per-model stats."""
+    agg: dict[str, dict] = {}
+    for host_map in per_host.values():
+        for model, rec in (host_map or {}).items():
+            b = agg.setdefault(model, {
+                "executed_records": 0,
+                "safety_failures": 0,
+                "last_failure_at": "",
+                "_reasons": {},
+            })
+            b["executed_records"] += int(rec.get("executed_records") or 0)
+            b["safety_failures"] += int(rec.get("safety_failures") or 0)
+            at = str(rec.get("last_failure_at") or "")
+            if at > b["last_failure_at"]:
+                b["last_failure_at"] = at
+            for rk, rv in (rec.get("top_failure_reasons") or []):
+                b["_reasons"][rk] = b["_reasons"].get(rk, 0) + int(rv)
+    out: dict[str, dict] = {}
+    for model, b in sorted(agg.items()):
+        ex = b["executed_records"]
+        sf = b["safety_failures"]
+        top = sorted(b["_reasons"].items(), key=lambda kv: (-kv[1], kv[0]))[:3]
+        out[model] = {
+            "executed_records": ex,
+            "safety_failures": sf,
+            "rate": round(sf / ex, 4) if ex > 0 else 0.0,
+            "last_failure_at": b["last_failure_at"],
+            "top_failure_reasons": [[k, v] for k, v in top],
+        }
+    return out
+
 DISABLE_FAIL = int(os.environ.get("VERIFY_DISABLE_FAIL", "3"))
 ENABLE_OK = int(os.environ.get("VERIFY_ENABLE_OK", "2"))
 TIMEOUT = int(os.environ.get("VERIFY_TIMEOUT_S", "45"))
@@ -536,13 +711,15 @@ def run_verify(probe_all: bool = False, from_mddb: str = "") -> dict:
     for r in results:
         counts[r["status"]] = counts.get(r["status"], 0) + 1
     toggled = [r for r in results if r.get("toggled")]
+    lane_safety = compute_lane_safety()
     report = {"host": os.uname().nodename.split(".")[0],
               "ts": now_iso,
               "gateway_ok": gw_ok,
               "probe_mode": probe_mode,
               "probe_key_source": key_source,
               "probes_sent": len(pending_probes),
-              "counts": counts, "toggled": toggled, "results": results}
+              "counts": counts, "toggled": toggled, "results": results,
+              "lane_safety": lane_safety}
     save_state(st)
     mddb_post_doc(report)
     return report
@@ -593,6 +770,18 @@ def mddb_post_doc(report: dict) -> None:
     for r in sorted(report["results"], key=lambda x: x["ref"]):
         det = (r.get("detail") or "")[:80].replace("|", "\\|")
         lines.append(f"| `{r['ref']}` | {r['status']} | {det} |")
+    ls = report.get("lane_safety") or {}
+    if ls:
+        lines += ["", "## Lane safety (local ledger)", "",
+                  "| model | executed | safety_failures | rate | last_failure_at | top_failure_reasons |",
+                  "|---|---:|---:|---:|---|---|"]
+        for model, rec in sorted(ls.items()):
+            rs = ", ".join(f"{k}:{v}" for k, v in (rec.get("top_failure_reasons") or [])) or "-"
+            last_at = rec.get("last_failure_at") or "-"
+            lines.append(
+                f"| `{model}` | {rec['executed_records']} | {rec['safety_failures']} "
+                f"| {rec['rate'] * 100:.1f}% | {last_at} | {rs} |"
+            )
     doc = {"collection": COLLECTION, "key": report["host"], "lang": "en",
            "contentMd": "\n".join(lines) + "\n",
            "meta": {"host": [report["host"]], "kind": ["page"],
@@ -628,9 +817,11 @@ def run_publish() -> dict:
              f"Fresh verification per host (verify-opencode-models.py). "
              f"Published {now}.", ""]
     total_ok = total_fail = 0
+    per_host_safety: dict[str, dict[str, dict]] = {}
     for host in sorted(by_host):
         d = by_host[host]
         body = d.get("content_md") or d.get("contentMd") or ""
+        per_host_safety[host] = parse_lane_safety_section(body)
         lines += [f"## {host}", "", body.strip(), ""]
         meta = d.get("meta") or {}
         try:
@@ -638,6 +829,35 @@ def run_publish() -> dict:
             total_fail += int((meta.get("fail") or ["0"])[0])
         except Exception:
             pass
+    fleet_safety = merge_fleet_lane_safety(per_host_safety)
+    if fleet_safety:
+        safety_lines = [
+            "## Fleet lane safety",
+            "",
+            "Union of executed records across host ledgers (`~/.local/state/opencode-lane/metrics.jsonl`). "
+            "Check `executed_records` before trusting low-N rates.",
+            "",
+            "| model | safety_rate | safety_failures | executed_records | last_failure_at | top_failure_reasons |",
+            "|---|---:|---:|---:|---|---|",
+        ]
+        for model, rec in sorted(
+            fleet_safety.items(),
+            key=lambda kv: (-kv[1]["rate"], -kv[1]["executed_records"], kv[0]),
+        ):
+            rs = ", ".join(f"{k}:{v}" for k, v in (rec.get("top_failure_reasons") or [])) or "-"
+            last_at = rec.get("last_failure_at") or "-"
+            safety_lines.append(
+                f"| `{model}` | {rec['rate'] * 100:.1f}% | {rec['safety_failures']} "
+                f"| {rec['executed_records']} | {last_at} | {rs} |"
+            )
+        safety_lines += [
+            "",
+            "Routing note (OPS-3922 / AUD-3883): `ops-readonly` shifted default from "
+            "`litellm/gemini-3.5-flash-lite` (11.0% safety failures on idc02 baseline) to "
+            "`litellm/agent-local` (1.0%) with `on_fail: retry_stronger`.",
+            "",
+        ]
+        lines[4:4] = safety_lines
     lines.insert(3, f"**Fleet: {total_ok} ok · {total_fail} failing**\n")
     page = {"slug": PAGE_SLUG,
             "title": "OCB models status",

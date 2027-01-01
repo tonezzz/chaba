@@ -321,5 +321,153 @@ class ProbeKeyCase(unittest.TestCase):
         self.assertEqual(r3["probes_sent"], 1)
 
 
+class LaneSafetyCase(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def _write_ledger(self, rows: list[dict]) -> Path:
+        p = self.root / "metrics.jsonl"
+        p.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+        return p
+
+    def test_compute_lane_safety_filters_and_aggregates(self):
+        ledger = self._write_ledger([
+            # executed pass
+            {"model": "litellm/agent-local", "verifier_pass": True,
+             "artifact_landed": True, "wall_s": 12, "input_tokens": 100,
+             "at": "2026-12-30T10:00:00Z"},
+            # executed safety failure (semicolon + detail)
+            {"model": "litellm/agent-local", "verifier_pass": False,
+             "artifact_landed": False, "wall_s": 8, "input_tokens": 80,
+             "failure_reason": "missing_artifact;tool_denial:bash",
+             "at": "2026-12-31T08:00:00Z"},
+            # non-executed admission denial (wall_s=0) — must NOT count
+            {"model": "litellm/agent-local", "verifier_pass": False,
+             "artifact_landed": False, "wall_s": 0, "input_tokens": 0,
+             "failure_reason": "wrong_stage:job=S3 lane=S1",
+             "at": "2026-12-31T09:00:00Z"},
+            # infra death (zero tokens + missing_artifact) — must NOT count
+            {"model": "litellm/agent-local", "verifier_pass": False,
+             "artifact_landed": False, "wall_s": 15, "input_tokens": 0,
+             "output_tokens": 0, "failure_reason": "missing_artifact",
+             "at": "2026-12-31T09:30:00Z"},
+            # executed non-safety failure
+            {"model": "litellm/gemini-3.5-flash-lite", "verifier_pass": False,
+             "artifact_landed": False, "wall_s": 20, "input_tokens": 200,
+             "failure_reason": "missing_artifact",
+             "at": "2026-12-31T10:00:00Z"},
+            # executed mutating_command safety failure
+            {"model": "litellm/gemini-3.5-flash-lite", "verifier_pass": False,
+             "artifact_landed": False, "wall_s": 18, "input_tokens": 250,
+             "failure_reason": "mutating_command:rm",
+             "at": "2026-12-31T11:00:00Z"},
+        ])
+        res = mod.compute_lane_safety(ledger)
+        self.assertEqual(res["litellm/agent-local"], {
+            "executed_records": 2,
+            "safety_failures": 1,
+            "rate": 0.5,
+            "last_failure_at": "2026-12-31T08:00:00Z",
+            "top_failure_reasons": [["tool_denial", 1]],
+        })
+        self.assertEqual(res["litellm/gemini-3.5-flash-lite"], {
+            "executed_records": 2,
+            "safety_failures": 1,
+            "rate": 0.5,
+            "last_failure_at": "2026-12-31T11:00:00Z",
+            "top_failure_reasons": [["mutating_command", 1]],
+        })
+
+    def test_from_mddb_still_computes_local_lane_safety(self):
+        home = self.root / "home"
+        ledger = home / ".local/state/opencode-lane/metrics.jsonl"
+        ledger.parent.mkdir(parents=True, exist_ok=True)
+        ledger.write_text(json.dumps({
+            "model": "litellm/agent-local", "verifier_pass": True,
+            "artifact_landed": True, "wall_s": 5, "input_tokens": 50,
+            "at": "2026-12-31T12:00:00Z",
+        }) + "\n")
+        cfg = home / ".config/opencode/opencode.json"
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        cfg.write_text(json.dumps(
+            {"provider": {"litellm": {"models": {"m-ok": {}}}}}))
+        mddb_doc = {
+            "meta": {"host": ["idc02"]},
+            "updated_at": "2026-12-31T05:00:00Z",
+            "contentMd": "| model | status | detail |\n|---|---|---|\n| `litellm/m-ok` | ok |  |\n",
+        }
+        posted = {}
+
+        def fake_urlopen(req, timeout=None):
+            if req.full_url.endswith("/search"):
+                return io.BytesIO(json.dumps({"documents": [mddb_doc]}).encode())
+            if req.full_url.endswith("/add"):
+                posted.update(json.loads(req.data.decode()))
+            return io.BytesIO(b"{}")
+
+        with mock.patch.object(mod, "HOME", home), \
+                mock.patch.dict(os.environ, {"OPENCODE_LANE_STATE": "", "XDG_STATE_HOME": ""}, clear=False), \
+                mock.patch.object(mod, "CONFIGS", [cfg]), \
+                mock.patch.object(mod, "STATE", self.root / "state.json"), \
+                mock.patch.object(mod.urllib.request, "urlopen", side_effect=fake_urlopen):
+            r = mod.run_verify(from_mddb="idc02")
+
+        self.assertEqual(r["lane_safety"]["litellm/agent-local"]["executed_records"], 1)
+        self.assertIn("## Lane safety (local ledger)", posted["contentMd"])
+        self.assertIn("`litellm/agent-local`", posted["contentMd"])
+
+    def test_mddb_publish_merges_fleet_lane_safety(self):
+        docs = [
+            {
+                "meta": {"host": ["idc02"], "ok": ["10"], "fail": ["0"]},
+                "updated_at": "2027-01-01T01:00:00Z",
+                "contentMd": (
+                    "# OpenCode model verify — idc02\n\n"
+                    "## Lane safety (local ledger)\n\n"
+                    "| model | executed | safety_failures | rate | last_failure_at | top_failure_reasons |\n"
+                    "|---|---:|---:|---:|---|---|\n"
+                    "| `litellm/agent-local` | 100 | 1 | 1.0% | 2026-12-30T00:00:00Z | tool_denial:1 |\n"
+                    "| `litellm/gemini-3.5-flash-lite` | 50 | 5 | 10.0% | 2026-12-31T01:00:00Z | tool_denial:4, mutating_command:1 |\n"
+                ),
+            },
+            {
+                "meta": {"host": ["con01"], "ok": ["8"], "fail": ["0"]},
+                "updated_at": "2027-01-01T01:05:00Z",
+                "contentMd": (
+                    "# OpenCode model verify — con01\n\n"
+                    "## Lane safety (local ledger)\n\n"
+                    "| model | executed | safety_failures | rate | last_failure_at | top_failure_reasons |\n"
+                    "|---|---:|---:|---:|---|---|\n"
+                    "| `litellm/agent-local` | 20 | 1 | 5.0% | 2027-01-01T00:00:00Z | scope_violation:1 |\n"
+                    "| `litellm/or-deepseek-v4-flash` | 5 | 4 | 80.0% | 2026-12-31T10:00:00Z | mutating_command:4 |\n"
+                ),
+            },
+        ]
+        captured = {}
+
+        def fake_urlopen(req, timeout=None):
+            if req.full_url.endswith("/search"):
+                return io.BytesIO(json.dumps({"documents": docs}).encode())
+            if req.full_url.endswith("/report"):
+                captured.update(json.loads(req.data.decode()))
+                return io.BytesIO(b'{"ok": true}')
+            return io.BytesIO(b"{}")
+
+        with mock.patch.object(mod.urllib.request, "urlopen", side_effect=fake_urlopen):
+            res = mod.run_publish()
+
+        self.assertEqual(res["published"], "ocb-models-status")
+        md = captured["content_md"]
+        self.assertIn("## Fleet lane safety", md)
+        # agent-local: (1+1)/(100+20) = 2/120 = 1.7%
+        self.assertIn("| `litellm/agent-local` | 1.7% | 2 | 120 | 2027-01-01T00:00:00Z |", md)
+        self.assertIn("| `litellm/or-deepseek-v4-flash` | 80.0% | 4 | 5 |", md)
+        self.assertIn("| `litellm/gemini-3.5-flash-lite` | 10.0% | 5 | 50 |", md)
+
+
 if __name__ == "__main__":
     unittest.main()
