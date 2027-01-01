@@ -289,7 +289,10 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         — no admit probe, no defer; the start-time contract check
         fails it loudly."""
         self.mod.HOST = "idc02"
-        env = {"id": "ex-card", "stage": "S3", "target_host": "tony-dell"}
+        # 'macbook' is a fleet host outside the staged pool —
+        # tony-dell joined the pool 2026-12-29 and can no longer
+        # serve as the foreign-pin example
+        env = {"id": "ex-card", "stage": "S3", "target_host": "macbook"}
         c = _card(executor="opencode", agent_profile="ops-readonly",
                   lane_envelope=env)
         with mock.patch.object(self.mod, "oc_profiles_module") as m:
@@ -300,7 +303,9 @@ class UnstagedOpencodeHoldTest(unittest.TestCase):
         """KNB-2727: a pool-routed envelope (target_host inside the
         pool) is not claimable on a host outside the pool — the card
         waits for idc02/con01 instead of burning an attempt."""
-        self.mod.HOST = "tony-dell"
+        # HOST must be outside the staged pool — tony-dell joined it
+        # 2026-12-29; 'macbook' stays a non-member fleet host
+        self.mod.HOST = "macbook"
         env = {"id": "ex-card", "stage": "S3", "target_host": "idc02"}
         c = _card(executor="opencode", agent_profile="ops-readonly",
                   lane_envelope=env)
