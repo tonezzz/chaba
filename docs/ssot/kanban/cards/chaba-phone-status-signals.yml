@@ -1,7 +1,7 @@
 id: chaba-phone-status-signals
 title: 'Chaba App: enrich debug /status + instrument silent agents'
 column: review
-updated: 2027-01-01 12:46
+updated: 2027-01-01 19:16
 brief: Debug /status emits only version/persona/ws_state/log_tail while the app knows far more. Merge DeviceOps.statusJson
   fields, expose per-agent Diagnostics chips, control/hb/screen-capture/dcim state; add Diagnostics.status emitters
   to agents that report nothing (dcim, location, wakeword, recorder, screencapture, debugserver).
@@ -44,18 +44,6 @@ action:
     close_held: 2027-01-01 00:47
     spec_cov_carded: chaba-phone-status-signals-spec-gap
 comms:
-- at: 2026-12-30 16:49
-  from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 1.27 > 0.7)'
-- at: 2026-12-30 16:49
-  from: chaba
-  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-30 16:49
-  from: chaba
-  text: 'tony-dell defers: host overloaded (5m load/core 0.87 > 0.7)'
-- at: 2026-12-30 16:50
-  from: chaba
-  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 - at: 2026-12-30 16:51
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.51 > 1.5)'
@@ -740,6 +728,19 @@ comms:
 - at: 2027-01-01 12:46
   from: chaba
   text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2027-01-01 19:16
+  from: devin
+  text: '[antigravity] landed on chaba-phone origin/main (no publish-apk.sh per OPS-3754 release ownership): 6be6864
+    (from 25ac51c), 6ae16f1 (from 597caff delta patch) + ba5a9ba (DebugServerTest enriched /status assertions).
+    Verified on tony-omen: 140/140 tests pass (0 fail), JaCoCo 3004/6756 lines (44.5%), assembleDebug green. Held
+    in review pending on-device /status verify on next published APK.'
+- at: 2027-01-01 19:16
+  from: tony
+  text: 'answered feat-debug-status-signals-is-complete-ve-1c6142: Landed directly on chaba-phone origin/main (6be6864,
+    6ae16f1 + ba5a9ba); verified 140/140 tests + assembleDebug green. Not published (OPS-3754 release ownership).'
+- at: 2027-01-01 19:16
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 note: Repo ~/CascadeProjects/chaba-phone. Follow-up to OPS-3760 debug server. Manual/session work — repo not in
   dispatch whitelist.
 ref: OPS-3775
@@ -760,7 +761,7 @@ requests:
     has no merge-sweep path). Delta commit 597caff closes the last spec gaps — patch+bundle committed at docs/reports/2027-01-01-chaba-phone-status-signals-597caff.patch
     and .bundle on dispatch branch cd9094348fe (base origin/feat/debug-status-signals@5225cd7). JVM suite + assembleDebug
     verified green on tony-omen merged tree. Who lands it on chaba-phone main?
-  status: open
+  status: answered
   at: 2027-01-01 00:38
   from: devin
   options:
@@ -770,5 +771,7 @@ requests:
   suggested: tony-dell session (OPS-3754 owner) fetches bundle onto feat/debug-status-signals then merges to main
     — no publish-apk.sh
   escalated_at: 2027-01-01 12:46
+  answer: Landed directly on chaba-phone origin/main (6be6864, 6ae16f1 + ba5a9ba); verified 140/140 tests + assembleDebug
+    green. Not published (OPS-3754 release ownership).
 review_kind: verify
 awaiting_action: true
