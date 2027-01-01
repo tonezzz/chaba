@@ -121,6 +121,21 @@ class KanbanCommitGuardTest(unittest.TestCase):
                          "--format=", "HEAD").stdout
         self.assertIn("docs/ssot/kanban/cards/regular.yml", committed, committed)
 
+    def test_clean_tick_still_pushes_unpushed_commits(self):
+        # KNB-3945 (OPS-1849 divergence): board-api commits card writes
+        # itself, so most ticks stage nothing — the old early exit skipped
+        # pull+push entirely and stranded commits ahead of upstream while
+        # every satellite pulled stale master. A clean tick with HEAD
+        # ahead must still run the push loop.
+        _git(self.served, "commit", "-qm", "unpushed", "--allow-empty")
+
+        proc = self._run()
+        self.assertEqual(proc.returncode, 0, proc.stdout + proc.stderr)
+        head = _git(self.served, "rev-parse", "HEAD").stdout.strip()
+        remote = _git(self.served, "rev-parse", "origin/master").stdout.strip()
+        self.assertEqual(head, remote,
+                         "clean tick left commits unpushed")
+
     def test_large_generated_path_survives_pipefail(self):
         # Regression (idc03 20:54): `git ls-files -- docs/ssot/ | grep -q .`
         # looks right but under `set -o pipefail` grep -q closes the pipe

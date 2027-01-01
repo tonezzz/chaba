@@ -422,9 +422,21 @@ if [ -n "$bad_scope" ] || [ -n "$bad_prose" ]; then
     exit 1
 fi
 
-if git diff --cached --quiet -- "${COMMIT_PATHS[@]}"; then
-    reset_tick   # clean tick — also closes a lingering alert card
+# Clean-tick push drain (card KNB-3945, OPS-1849 divergence): board-api
+# commits card writes itself, so most ticks stage nothing — but HEAD can
+# still sit ahead of upstream (a previous push failure, or commits that
+# landed between ticks). Exiting here used to skip pull+push entirely and
+# strand those commits while every satellite pulled stale master. Only
+# exit early when there is genuinely nothing to do.
+staged_dirty=0
+git diff --cached --quiet -- "${COMMIT_PATHS[@]}" || staged_dirty=1
+ahead=$(git rev-list --count '@{u}..HEAD' 2>/dev/null || echo 0)
+if [ "$staged_dirty" -eq 0 ] && [ "$ahead" = "0" ]; then
+    reset_tick   # clean tick, nothing to push — also closes a lingering alert card
     exit 0
+fi
+if [ "$staged_dirty" -eq 0 ]; then
+    echo "kanban-commit: clean tick but $ahead commit(s) ahead of upstream — pushing"
 fi
 
 check=$(git diff --cached --check)
@@ -471,10 +483,12 @@ if [ -n "$yml_bad" ]; then
     exit 1
 fi
 
+if [ "$staged_dirty" -eq 1 ]; then
 git_lock_retry git -c user.name="kanban-bot" -c user.email="kanban-bot@chaba.local" \
     commit -qm "board: live card updates ($(date '+%F %H:%M'))" \
     -- "${COMMIT_PATHS[@]}" \
     || { fail_tick "commit failed"; exit 1; }
+fi
 
 attempt=0
 while [ $attempt -lt "$PUSH_RETRIES" ]; do
