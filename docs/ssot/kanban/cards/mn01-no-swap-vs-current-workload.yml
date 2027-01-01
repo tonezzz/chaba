@@ -1,0 +1,95 @@
+id: mn01-no-swap-vs-current-workload
+title: 'mn01: no-swap-by-design vs current 7.1G workload — earlyoom killing user services'
+column: backlog
+updated: 2027-01-01 10:09
+brief: 'mn01 runs 7.1G RAM / 0 swap by declared design (health_expect_zram: false), but the workload has outgrown
+  it: Home Assistant 551M + Wine Windows VM (VMS.exe) ~700M @38% CPU + bitnet-llama 380M + localsearch ~300M + netdata
+  + notebooklm-mcp. MemAvailable hovers ~880M (~12%) — right at earlyoom''s -m 10 threshold, so SIGTERMs fire on
+  every spike. 2026-12-31 02:14 it killed nest-mgr (Restart=on-failure missed the clean-looking exit; fixed fleet-wide
+  in #667) and a BitNet/vite build minutes later.'
+priority: high
+spec: 'Decide whether mn01 keeps no-swap or gains zram. Evidence: ansible/inventory/host_vars/mn01/vars.yml sets
+  health_expect_zram: false (no swap by design — fleet-health.yml); zram-swap.service unit + ansible/playbooks/zram-swap-deploy.yml
+  already exist fleet-wide; mn01 user units carry OOMScoreAdjust=+200 making them earlyoom PREFERRED victims (nest-mgr,
+  homeassistant); earlyoom args are upstream defaults (-r 3600, --avoid devin-desktop|devin only). Options: (a)
+  add zram swap (zram-swap-deploy.yml --limit mn01, flip health_expect_zram) — relieves pressure, gives earlyoom
+  SwapFree headroom, matches idc02/idc03 posture; (b) keep no-swap, instead protect critical daemons via negative
+  OOMScoreAdjust drop-ins and accept build-process kills; (c) reduce workload (VMS.exe is 700M+38% CPU constantly
+  — is the Wine Windows VM still needed?).'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: idle
+  queued_at: 1798772947
+  touched_paths:
+  - ansible/inventory/host_vars/mn01/vars.yml
+  - ansible/playbooks/zram-swap-deploy.yml
+  - host:idc02
+  - host:idc03
+  - host:mn01
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2027-01-01 10:09
+  from: chaba
+  text: classified as devin (fallback conf 0.39)
+- at: 2027-01-01 10:09
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 10:09
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 10:09
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 10:09
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 10:09
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); colab-pack-kanban-triage-scorer
+    (host:idc03); conformance-sweep-20261231 (host:idc03, host:mn01) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2027-01-01 10:09
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2027-01-01 10:09
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2027-01-01 10:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-chronic-memory-pressure-desktop-bloat'' (backlog/queued
+    shares build, cpu, daemon, desktop, memavailable, netdata)'
+- at: 2027-01-01 10:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares false, flip, user)'
+- at: 2027-01-01 10:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''home-assistant-2026-11-1-flagged-insecur-1ee8a7'' (backlog/idle
+    shares assistant, home)'
+- at: 2027-01-01 10:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-sweep-worktree-leak'' (backlog/idle shares killed, them)'
+- at: 2027-01-01 10:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''michael-ha-usb-ssd-boot-spare-sd-spec-gap'' (backlog/idle shares
+    assistant, home)'
+- at: 2027-01-01 10:09
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-key-rotation-jan21-ada-ha-tony'' (backlog/idle shares fire,
+    limit)'
+- at: 2027-01-01 10:09
+  from: devin
+  text: 'card stamped: spec_verified=2027-01-01 by devin: all identifiers verified live this session (vars.yml,
+    earlyoom args, OOMScoreAdjust=+200, workload ps)'
+- at: 2027-01-01 10:09
+  from: tony
+  text: put on hold — decision card — needs Tony swap-policy call before any deploy; queued state could let a runner
+    apply zram unsupervised
+ref: OPS-3924
+spec_verified: '2027-01-01'
