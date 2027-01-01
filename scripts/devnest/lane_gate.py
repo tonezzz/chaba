@@ -1337,9 +1337,18 @@ def fast_track(stage: str, operator: str, reason: str,
     if killed():
         return {"error": "kill switch engaged — resume before "
                          "fast-tracking"}
-    if st.get("qualification"):
-        return {"error": "active requalification must complete its "
-                         "own ladder — fast-track refused"}
+    qual = st.get("qualification")
+    if qual:
+        inc_stage = ((qual.get("incident") or {}).get("stage")
+                     if isinstance(qual, dict) else None)
+        # Requalification is active only while the host has not yet
+        # climbed past the incident stage; once promoted past it via
+        # the real ladder, `qualification` remains solely as the
+        # immutable ledger-offset boundary for qualification_ledger().
+        if not inc_stage or inc_stage not in STAGE_ORDER \
+                or STAGE_ORDER.index(cur) <= STAGE_ORDER.index(inc_stage):
+            return {"error": "active requalification must complete its "
+                             "own ladder — fast-track refused"}
     if inflight_dir().exists() and any(inflight_dir().iterdir()):
         return {"error": "fast-track refused while inflight markers "
                          "exist"}
