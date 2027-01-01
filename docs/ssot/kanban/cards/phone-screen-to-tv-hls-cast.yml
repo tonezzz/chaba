@@ -1,6 +1,6 @@
 id: phone-screen-to-tv-hls-cast
 title: Phone screen -> TV cast lane (Shizuku+rish capture, phone-hosted HLS)
-column: review
+column: backlog
 updated: 2027-01-01 20:35
 brief: 'Cast the Honor phone''s live screen to TONY-TV (Chromecast media_player.tony_tv_cast) with the phone as
   the only host — no tony-omen/dell in the data path. Verified 2026-12-29/30: Termux uid cannot capture (screenrecord
@@ -86,8 +86,8 @@ spec: 'GOAL: live phone-screen -> Chromecast, phone-only infrastructure.
   renderer — Chromecast cannot render HTML), interactive control of the phone from TV.'
 action:
   type: dispatch
-  status: done
-  queued_at: 1798678429
+  status: queued
+  queued_at: 1798810513
   touched_paths:
   - docs/ssot/apps/ssot.apps.android-node.yml
   - host:idc03
@@ -99,30 +99,14 @@ action:
   lane: devin
   lane_source: fallback
   repo: chaba
-  attempts: 1
+  attempts: 0
   result: 'exit=0 /25691231-015820-goal-live-phone-screen-chromec/transcript.json | devin-task-25691231-015820-goal-live-phone-screen-chromec.service:
     Consumed 6min 48.411s CPU time over 18min 20.558s wall clock time, 1.6G memory peak, 449M memory swap peak.'
   sweep:
     close_held: 2026-12-31 02:30
     spec_cov_carded: phone-screen-to-tv-hls-cast-spec-gap
     stale_running: 2027-01-01 01:01
-  runner: con01
-  task_id: 20270101-004518-goal-live-phone-screen-chromec
-  verified: true
 comms:
-- at: 2026-12-30 13:52
-  from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 1.40 > 0.7)'
-- at: 2026-12-30 13:53
-  from: devin
-  text: 'SPEC CORRECTION (verified on-device 2026-12-30): screenrecord is v1.3 and has NO --output-format flag —
-    mp4 container only, moov-at-end so not live-readable. Drop the ''h264 raw pipe'' design. Use segmented capture
-    instead: loop ''screenrecord --time-limit 4 seg_N.mp4'' (via rish shell-uid) -> ffmpeg -i seg_N.mp4 -c copy
-    -f hls -hls_flags append_list+delete_segments into live.m3u8 (~4-6s glass-to-glass, fine for status mirror).
-    Also confirmed: wireless debugging is currently OFF on the phone (adb en'
-- at: 2026-12-30 13:58
-  from: chaba
-  text: 'tony-macbook defers: {"error": "not claimable — host tony-macbook serves [''script''], not dispatch"}'
 - at: 2026-12-30 14:00
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
@@ -823,6 +807,18 @@ comms:
 - at: 2027-01-01 20:35
   from: chaba
   text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2027-01-01 20:35
+  from: chaba
+  text: classified as devin (fallback conf 0.16)
+- at: 2027-01-01 20:35
+  from: tony
+  text: queued for processing
+- at: 2027-01-01 20:35
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); aihub-bridge-auth-token-activation
+    (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell) — auto-extracted hints, verify
+    before parallel dispatch'
 ref: MED-3756
 spec_verified: '2026-12-30'
 ansible: 'na: phone app/Termux code + on-device APK install, no playbook'
@@ -875,4 +871,3 @@ requests:
   escalated_at: 2027-01-01 13:01
   answer: answer — Answer — reply in chat
 review_kind: verify
-awaiting_action: true
