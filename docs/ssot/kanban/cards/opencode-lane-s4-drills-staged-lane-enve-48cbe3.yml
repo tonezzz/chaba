@@ -1,6 +1,6 @@
 id: opencode-lane-s4-drills-staged-lane-enve-48cbe3
 title: 'opencode-lane S4 drills: staged lane_envelopes fail con01 admission — artifact.path mismatch'
-column: backlog
+column: done
 updated: 2027-01-01 08:42
 priority: high
 spec: 'Found 2026-12-31 via /queue blocked verdicts. The auto-created opencode-lane S4 write-job drills (KNB-3825
@@ -17,7 +17,7 @@ spec: 'Found 2026-12-31 via /queue blocked verdicts. The auto-created opencode-l
 ansible: 'na: uncategorized — triage on first touch'
 action:
   type: dispatch
-  status: idle
+  status: done
   queued_at: 1798703327
   touched_paths:
   - docs/reports/s4-write-job-lane-notes.md
@@ -164,5 +164,15 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/unit-lifecycle.yml limit=idc03 apply=True check=False rc=0 dur=5s git=74950b0f628
     host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2027-01-01 08:42
+  from: devin
+  text: 'Fixed and deployed via PR #663 (1aa6ca4bdf5, 3/3 CI green): added _sync_lane_envelope_artifact() to mirror
+    valid relative lane_envelope.artifact.path onto action.artifact in do_create, validated exact-match and no traversal/absolute
+    paths in _unstaged_opencode_error(), passed artifact in do_card_set check, and restarted chaba-board-api.service
+    on idc03.'
+- at: 2027-01-01 08:42
+  from: devin
+  text: moved backlog -> done
 ref: OPS-3835
 spec_verified: '2026-12-31'
+claim: {}
