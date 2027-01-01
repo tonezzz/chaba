@@ -1,0 +1,57 @@
+id: mn01-playwright-server-sigterm-loop
+title: mn01 playwright-server.service starts then SIGTERM ~2s later — dead
+column: backlog
+updated: 2027-01-02 03:33
+spec: Found during ansible-fleet-services-drift-fix (2026-01-02). mn01 playwright-server.service (user, enabled,
+  "Playwright remote browser server (tailnet)" npx playwright run-server --host 100.106.196.22 --port 3939) reaches
+  "Listening on ws://100.106.196.22:3939/" then exits status=143 (SIGTERM) ~2s later; restart counter 2, now inactive
+  dead, port 3939 free. Something kills it post-bind — check for conflicting unit/guard, OOM, or systemd RuntimeMaxUSec/timeout;
+  journal shows no obvious killer. Declared expected active in ssot.audit.hosts.yml so audit flags it missing until
+  fixed.
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-4009
+comms:
+- at: 2027-01-02 03:33
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ansible-fleet-services-drift-fix (host:mn01); conformance-deploy-agy-cli-scope-gate
+    (host:mn01); conformance-gated-apply-card-asserts-spec-gap (host:mn01); os-update-scheduled-cadence-20261222
+    (host:mn01) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-fleet-services-drift-fix'' (doing/running shares expected,
+    inactive)'
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''guacamole-browser-remote-desktop-pilot'' (backlog/idle shares browser,
+    remote)'
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-host-roles-missing-fleet-servers-20261230'' (backlog/idle
+    shares browser, server)'
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-nvme0n1'' (review/done shares counter)'
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-sdc'' (review/done shares counter)'
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-meshtastic-th'' (lab/idle shares listening)'
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares 100, enabled, user)'
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares bind,
+    until)'

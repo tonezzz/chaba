@@ -1,0 +1,60 @@
+id: idc02-zram-swap-crashloop
+title: idc02 zram-swap.service crash-looping — zramctl no free device, 53k restarts
+column: backlog
+updated: 2027-01-02 03:33
+spec: 'Found during ansible-fleet-services-drift-fix audit reconciliation (2026-01-02). idc02 zram-swap.service
+  (system, Type=oneshot RemainAfterExit, deployed via ansible/playbooks/zram-swap-deploy.yml OPS-1519) is stuck
+  activating/auto-restart: /usr/local/bin/zram-swap-setup.sh exits 1 with "zramctl: no free zram device found";
+  restart counter >53,000. modprobe zram num_devices=1 fails silently (2>/dev/null || true hides it). Host still
+  has /swapfile 8G prio 10 so swap exists, but the declared zram device is absent. Needs root to diagnose: check
+  lsmod|grep zram, dmesg, whether kernel module is available for running kernel; either fix module load or disable
+  unit + remove SSOT expectation. Card ansible-fleet-services-drift-fix.'
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-4008
+comms:
+- at: 2027-01-02 03:33
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ansible-fleet-services-drift-fix (host:idc02); conformance-deploy-agy-cli-scope-gate
+    (host:idc02); hermes-lane-expansion-eval-admit-bounded-e4923a (host:idc02); mddb-preupgrade-offsite-copies-no-prune-path
+    (host:idc02) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''test-suite-pollution-and-independent-review-rollback'' (backlog/idle
+    shares expectation, hide)'
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''promote-pr-green-merge-loop-to-declared-b543a8'' (review/done shares
+    bin, local)'
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc02-local-bin-census'' (backlog/done shares bin,
+    local)'
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-research-repo-create'' (backlog/idle shares exist, null)'
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares available)'
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either)'
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares expectation)'
+- at: 2027-01-02 03:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''forecast-postgres-mirror-reconcile'' (backlog/idle shares reconciliation)'
