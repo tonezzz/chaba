@@ -1,0 +1,114 @@
+id: aihub-eval-js-wedged-tab-auto-recovery-f-d762aa-spec-gap
+title: 'aihub-eval-js-wedged-tab-auto-recovery-f-d762aa: spec-gap remainder (2 item(s))'
+column: backlog
+updated: 2027-01-01 23:33
+brief: 'Auto-carded by merge-sweep: dispatch 20270101-231744-2026-12-30-10-36-10-54-ict-the covered only part of
+  aihub-eval-js-wedged-tab-auto-recovery-f-d762aa''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+ansible: 'na: repo code change - eval_js retry/reload across scripts/lib consumers; no repeatable host provisioning'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of aihub-eval-js-wedged-tab-auto-recovery-f-d762aa — spec_coverage gap declared by dispatch 20270101-231744-2026-12-30-10-36-10-54-ict-the
+  (outcome doc dispatch-outcome-20270101-231744-2026-12-30-10-36-10-54-ict-the.md).
+
+  Parent card: docs/ssot/kanban/cards/aihub-eval-js-wedged-tab-auto-recovery-f-d762aa.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=aihub-eval-js-wedged-tab-auto-recovery-f-d762aa sig=959dff7e7224adda run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - apply the same retry to scripts/ops/settrade-flow-capture.py (deployed copy at ~/.local/share/chaba-ops/ on
+  tony-dell)
+
+  - Verify: next natural wedge OR inject test by reloading tab mid-run
+
+
+  --- parent spec (context) ---
+
+  2026-12-30 ~10:36-10:54 ICT the wma1.settrade.com tab wedged: every eval_js failed ''Cannot access contents of
+  the page. Extension manifest must request permission to access the respective host.'' — a chrome.scripting failure
+  on a stuck renderer, NOT a permission loss. Production settrade-aihub-portfolio failed its 10:35 run; the banpu-m
+  monitor and recon probes failed too. Fix that worked: enqueue eval_js with reload:true (chrome.tabs.reload + waitForComplete)
+  — recovered immediately. scripts/lib/settrade_api.py now auto-retries once with reload on this error and scripts/ops/aihub-cmd.py
+  cmd gained --reload (commit on dispatch/20261230-102412-recon-landed-docs-reports-sett, pending merge). Remaining:
+  apply the same retry to consumers that do NOT use the lib — scripts/settrade_aihub_portfolio.py (its eval_js path),
+  scripts/ops/settrade-flow-capture.py (deployed copy at ~/.local/share/chaba-ops/ on tony-dell), and any ad-hoc
+  monitor JS. Cheapest fix: teach aihub-cmd.py eval/cmd to auto-retry with --reload once on the wedged-tab error
+  string so EVERY caller inherits it; alternatively port portfolio/flow-capture onto lib.settrade_api. Verify: next
+  natural wedge OR inject test by reloading tab mid-run.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/kanban/cards/aihub-eval-js-wedged-tab-auto-recovery-f-d762aa.yml
+  - host:tony-dell
+  - scripts/lib/settrade_api.py
+  - scripts/ops/aihub-cmd.py
+  - scripts/ops/settrade-flow-capture.py
+  - scripts/settrade_aihub_portfolio.py
+  status: queued
+  queued_at: 1798821169
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2027-01-01 23:33
+  from: chaba
+  text: classified as devin (fallback conf 0.28)
+- at: 2027-01-01 23:33
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-01 23:33
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 23:33
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 23:33
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    aihub-bridge-auth-token-activation (host:tony-dell); ansible-fleet-services-drift-fix (host:tony-dell); iteration-dry-run-starvation-dryrun-max-751ad3
+    (host:tony-dell) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 23:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''aihub-eval-js-wedged-tab-auto-recovery-f-d762aa'' (review/done
+    shares aihub, consumer, d762aa, lib, recovery, tab)'
+- at: 2027-01-01 23:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    already, commit, ict, parent)'
+- at: 2027-01-01 23:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-fwd21-recheck-2027-01-21'' (backlog/idle shares
+    ict, parent)'
+- at: 2027-01-01 23:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-aihub-portfolio-catalog'' (backlog/idle shares aihub,
+    extension, portfolio, them)'
+- at: 2027-01-01 23:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares capture, consumer,
+    gen)'
+- at: 2027-01-01 23:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (review/done shares error, hoc,
+    port)'
+- at: 2027-01-01 23:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares copy, deployed,
+    reload)'
+- at: 2027-01-01 23:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''banpu-tranche-exit-vi-rotation-order-sch-03525d'' (backlog/idle
+    shares banpu, portfolio)'
+- at: 2027-01-01 23:33
+  from: chaba
+  text: auto-carded from aihub-eval-js-wedged-tab-auto-recovery-f-d762aa's spec_coverage gap — dispatch 20270101-231744-2026-12-30-10-36-10-54-ict-the
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20270101-231744-2026-12-30-10-36-10-54-ict-the.md)
+    carry the context
+ref: OPS-3999
