@@ -188,8 +188,9 @@ class QueueEnvelopeStagingTest(_ApiCase):
             mod.HOST = "con01"
             self.assertEqual(mod.claimable(card), "dispatch")
             # a host outside the pool declines — it can never pass
-            # start-time admission anyway
-            mod.HOST = "tony-dell"
+            # start-time admission anyway. kk-macbook is not a staged
+            # pool member (tony-dell IS — pool added 2026-12-29).
+            mod.HOST = "kk-macbook"
             self.assertEqual(mod.claimable(card), "")
             self.assertIn("lane pool", mod.executor_defer_reason(card))
         finally:
@@ -361,10 +362,10 @@ class QueueEnvelopeEscapeTest(_ApiCase):
         applies: executor=devin honors target_host and the card runs
         there instead of sitting held."""
         card = _card(action={"type": "dispatch", "lane": "free_lane",
-                             "target_host": "tony-dell"})
+                             "target_host": "idc01"})
         self.queue(card)
         a = card["action"]
-        self.assertEqual(a["target_host"], "tony-dell")
+        self.assertEqual(a["target_host"], "idc01")
         self.assertNotIn("lane_envelope", a)
         self.assertEqual(a.get("executor"), "devin")
 
@@ -411,7 +412,7 @@ class QueueEnvelopeEscapeTest(_ApiCase):
         subject_host is not lane evidence either — devin honors it as
         card context, so the fallback applies."""
         card = _card(action={"type": "dispatch", "lane": "free_lane",
-                             "subject_host": "tony-dell"})
+                             "subject_host": "idc01"})
         self.queue(card)
         self.assertNotIn("lane_envelope", card["action"])
         self.assertEqual(card["action"].get("executor"), "devin")
@@ -788,13 +789,13 @@ class LaneEnvelopeFallbackTest(unittest.TestCase):
 
     def test_foreign_host_pin_falls_back(self):
         for pin in ("target_host", "host"):
-            card = self._free_lane(**{pin: "tony-dell"})
+            card = self._free_lane(**{pin: "idc01"})
             fb = self._fb(card)
             self.assertEqual(fb, {"executor": "devin",
                                   "reason": "foreign-host-pin"}, pin)
 
     def test_foreign_subject_host_falls_back(self):
-        card = self._free_lane(subject_host="tony-dell")
+        card = self._free_lane(subject_host="idc01")
         fb = self._fb(card)
         self.assertEqual(fb["reason"], "foreign-subject-host")
         self.assertEqual(fb["executor"], "devin")

@@ -918,7 +918,13 @@ def staged_lane_hosts() -> frozenset:
     raw = os.environ.get(STAGED_LANE_HOSTS_ENV, "")
     hosts = frozenset(canon_host(h) for h in raw.split(",")
                       if str(h).strip())
-    return hosts or STAGED_LANE_HOSTS
+    # canon the compiled defaults too — callers always probe with
+    # canon_host() (hyphen->underscore), so returning the raw
+    # hyphenated ids made tony-dell/tony-omen/tony-macbook
+    # unmatchable: every staged-envelope admission check failed them
+    # closed (found live: S5 branch-code card refused
+    # 'executor=opencode requires ... S5 branch-code envelope').
+    return hosts or frozenset(canon_host(h) for h in STAGED_LANE_HOSTS)
 
 
 def staged_lane_primary() -> str:

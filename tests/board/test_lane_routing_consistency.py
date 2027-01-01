@@ -90,9 +90,12 @@ class DrDataLocalityTest(unittest.TestCase):
             {"spec": "write a summary report of the queue"}))
 
     def test_free_lane_blocked_reasons(self):
+        # 'macbook' is a fleet host outside the staged lane pool —
+        # tony-dell joined the pool 2026-12-29 so it can no longer
+        # serve as the foreign-pin example
         self.assertEqual(self.dr.free_lane_blocked(
-            {"spec": "Runs on: tony-dell eval the panel"}),
-            "host-pin:tony-dell")
+            {"spec": "Runs on: macbook eval the panel"}),
+            "host-pin:macbook")
         self.assertEqual(self.dr.free_lane_blocked(
             {"spec": "evaluate set_pit_stocks.py on experiments/ data"}),
             "data-local")
@@ -379,8 +382,9 @@ class ClaimConsistencyTest(unittest.TestCase):
             self.assertEqual(self.runner.claimable(card), "dispatch")
             self.runner.HOST = "con01"
             self.assertEqual(self.runner.claimable(card), "dispatch")
-            # a host outside the pool declines
-            self.runner.HOST = "tony-dell"
+            # a host outside the pool declines (kk-macbook is not a
+            # staged pool member — tony-dell joined 2026-12-29)
+            self.runner.HOST = "kk-macbook"
             self.assertEqual(self.runner.claimable(card), "")
 
 
