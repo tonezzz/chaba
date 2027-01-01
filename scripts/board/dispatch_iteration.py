@@ -147,6 +147,7 @@ DRYRUN_TIMEOUT = int(os.environ.get("DISPATCH_ITERATION_DRYRUN_TIMEOUT", "300"))
 # behind (or crowd out) card-driven checks; each can still hit the
 # per-playbook timeout.
 CANARY_MAX = int(os.environ.get("DISPATCH_ITERATION_CANARY_MAX", "3"))
+AUDIT_MAX = int(os.environ.get("DISPATCH_ITERATION_AUDIT_MAX", "2"))
 
 # runner-auto-<host> cards are per-host findings — scope the check to
 # that host or a fleet playbook --check takes >10min (measured
@@ -178,6 +179,8 @@ DRIFT_DRYRUN_PLAYBOOKS = [
     ("ansible-worktree-audit", "ansible/playbooks/audit-worktrees.yml"),
 ]
 _RECAP_CHANGED = re.compile(r"changed=(\d+)")
+_RECAP_FAILED = re.compile(r"failed=(\d+)")
+_RECAP_UNREACH = re.compile(r"unreachable=(\d+)")
 
 _POLICY_CACHE: dict = {}
 
@@ -324,6 +327,49 @@ def _save_apply_state(state_dir: Path | None, state: dict) -> None:
         pass
 
 
+def run_playbook_audit(repo: Path, playbook_rel: str,
+                       timeout: int = DRYRUN_TIMEOUT,
+                       runner=None) -> dict:
+    """mode=audit (OPS-3930): run an audit-*.yml producer playbook —
+    these are read-only by contract (COLLECT producers in the
+    production-lines taxonomy). No --check: the playbook's job IS to
+    look. Parses the recap for failed/unreachable/changed; findings
+    become would-card plan items upstream."""
+    pb = repo / playbook_rel
+    if not pb.exists():
+        return {"skipped": f"playbook missing: {playbook_rel}"}
+    if runner is None:
+        wrapper = repo / "scripts" / "ansible-run.sh"
+        if wrapper.exists():
+            argv = [str(wrapper), playbook_rel.removeprefix("ansible/")]
+        else:
+            exe = shutil.which("ansible-playbook")
+            if not exe:
+                return {"skipped": "ansible-playbook not on PATH"}
+            argv = [exe, playbook_rel]
+
+        def runner():
+            return subprocess.run(argv, cwd=repo, capture_output=True,
+                                  text=True, timeout=timeout)
+    try:
+        r = runner()
+    except subprocess.TimeoutExpired:
+        return {"error": f"timeout after {timeout}s"}
+    except Exception as e:  # noqa: BLE001
+        return {"error": f"{type(e).__name__}: {e}"}
+    out = (r.stdout or "") + (r.stderr or "")
+    res = {"playbook": playbook_rel, "rc": r.returncode,
+           "changed": sum(int(m) for m in _RECAP_CHANGED.findall(out)),
+           "failed": sum(int(m) for m in _RECAP_FAILED.findall(out)),
+           "unreachable": sum(int(m)
+                              for m in _RECAP_UNREACH.findall(out))}
+    res["findings"] = res["failed"] + res["unreachable"]
+    tail = [ln for ln in out.splitlines() if ln.strip()][-5:]
+    if tail:
+        res["tail"] = tail
+    return res
+
+
 def _is_applyable(cid: str, playbook_rel: str,
                   policy: dict | None = None,
                   repo: Path | None = None) -> bool:
@@ -459,12 +505,15 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
     # a --check that reports changed>0 IS the finding, card or not.
     canary_n = 0
     for key, row in policy.items():
+        if row.get("mode") == "audit":
+            continue  # audit rows run via run_playbook_audit below
         every = row.get("every_ticks")
         try:
             every = int(every)
         except (TypeError, ValueError):
             continue
-        if every <= 0 or iteration % every != 0:
+        offset = int(row.get("tick_offset") or 0)
+        if every <= 0 or iteration % every != offset % every:
             continue
         if canary_n >= CANARY_MAX:
             results.append({"id": f"canary:{key}",
@@ -477,6 +526,34 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
         # OPS-3928: a canary --check reporting changed>0 IS drift
         # evidence — flag it so run_once can promote it to a finding.
         if res.get("rc") == 0 and res.get("changed", 0) > 0:
+            res["drift_detected"] = True
+        results.append(res)
+    # mode=audit rows (OPS-3930): audit-*.yml producers run on their own
+    # cadence — findings (failed/unreachable hosts) become would-card
+    # candidates upstream. Separate budget: audit playbooks are slower
+    # than converge checks.
+    audit_n = 0
+    for key, row in policy.items():
+        if row.get("mode") != "audit":
+            continue
+        every = row.get("every_ticks")
+        try:
+            every = int(every)
+            offset = int(row.get("tick_offset") or 0)
+        except (TypeError, ValueError):
+            continue
+        if every <= 0 or iteration % every != offset % every:
+            continue
+        if audit_n >= AUDIT_MAX:
+            results.append({"id": f"audit:{key}",
+                            "skipped": f"audit cap {AUDIT_MAX}/tick"})
+            continue
+        audit_n += 1
+        res = run_playbook_audit(repo, row["playbook"], runner=runner)
+        res["id"] = f"audit:{key}"
+        res["scheduled"] = True
+        res["mode"] = "audit"
+        if res.get("rc") == 0 and res.get("findings", 0) > 0:
             res["drift_detected"] = True
         results.append(res)
     return results
@@ -1230,23 +1307,38 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
     # that report changed>0 become would-card candidates so drift is a
     # visible plan item, not ledger-only evidence.
     for res in (actuation or []):
-        if res.get("scheduled") and res.get("drift_detected"):
-            key = str(res.get("id") or "").removeprefix("canary:")
+        if not (res.get("scheduled") and res.get("drift_detected")):
+            continue
+        rid = str(res.get("id") or "")
+        if rid.startswith("audit:"):
+            key = rid.removeprefix("audit:")
+            cid = f"audit-finding-{key}"
+            kind = "audit-finding"
+            detail = (f"audit {key} findings="
+                      f"{res.get('findings')} (failed="
+                      f"{res.get('failed')} unreachable="
+                      f"{res.get('unreachable')})")
+        elif rid.startswith("canary:"):
+            key = rid.removeprefix("canary:")
             cid = f"canary-drift-{key}"
-            if any(p.get("id") == cid for p in decision["plan"]):
-                continue
-            prior_p = prior.get(cid) or {}
-            decision["plan"].append({
-                "id": cid, "kind": "canary-drift", "ref": "",
-                "title": f"converge canary drift: {key}",
-                "executor": "ansible", "line": "infra-actuation/drift-remediation",
-                "urgency": 50, "floor": 0,
-                "carried": prior_p.get("streak", 0)
-                if prior_p.get("verdict") == "would-card" else 0,
-                "verdict": "would-card",
-                "reason": (f"canary {key} --check changed="
-                           f"{res.get('changed')} — drift finding "
-                           "candidate (OPS-3928)")})
+            kind = "canary-drift"
+            detail = (f"canary {key} --check changed="
+                      f"{res.get('changed')}")
+        else:
+            continue
+        if any(p.get("id") == cid for p in decision["plan"]):
+            continue
+        prior_p = prior.get(cid) or {}
+        decision["plan"].append({
+            "id": cid, "kind": kind, "ref": "",
+            "title": f"infra finding: {key}",
+            "executor": "ansible", "line": "infra-actuation/drift-remediation",
+            "urgency": 50, "floor": 0,
+            "carried": prior_p.get("streak", 0)
+            if prior_p.get("verdict") == "would-card" else 0,
+            "verdict": "would-card",
+            "reason": (f"{detail} — drift finding "
+                       "candidate (scheduled actuation)")})
     if actuation is not None:
         decision["plan"].sort(key=lambda p: (
             VERDICT_ORDER.get(p["verdict"], 9), -p["urgency"]))

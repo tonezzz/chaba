@@ -150,6 +150,41 @@ lines:
         playbook: ansible/playbooks/backup-heartbeat-converge.yml
         mode: check
         every_ticks: 28
+      # mode=audit rows (OPS-3930): audit-*.yml COLLECT producers run on
+      # a weekly cadence (168 hourly ticks, tick_offset staggers the
+      # day). failed/unreachable recap counts become audit-finding-*
+      # would-card plan items — the iteration loop is the single
+      # scheduler; findings carry carried-streaks like any verdict.
+      audit-vault-slots:
+        playbook: ansible/playbooks/audit-vault-slots.yml
+        mode: audit
+        every_ticks: 168
+        tick_offset: 0
+      audit-stale-checkouts:
+        playbook: ansible/playbooks/audit-stale-checkouts.yml
+        mode: audit
+        every_ticks: 168
+        tick_offset: 1
+      audit-worktrees:
+        playbook: ansible/playbooks/audit-worktrees.yml
+        mode: audit
+        every_ticks: 168
+        tick_offset: 2
+      audit-container-env:
+        playbook: ansible/playbooks/audit-container-env.yml
+        mode: audit
+        every_ticks: 168
+        tick_offset: 3
+      audit-fleet-services:
+        playbook: ansible/playbooks/audit-fleet-services.yml
+        mode: audit
+        every_ticks: 168
+        tick_offset: 4
+      audit-log-shipper:
+        playbook: ansible/playbooks/audit-log-shipper.yml
+        mode: audit
+        every_ticks: 168
+        tick_offset: 5
     resources:
       controller: "tony-dell is canonical ansible controller (system ansible-core + vaulted become + ssh); idc03 has no ansible"
       runner: "scripts/ansible-run.sh — CHECK default read-only, APPLY gated by -e apply + card_id (ansible ledger)"
