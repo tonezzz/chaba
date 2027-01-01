@@ -44,6 +44,12 @@ Standard workflow for ending a session when the user asks to finish/close.
      save/update deduped pointer notes for non-obvious discoveries; file retainable/educate-me answers as lessons (`scripts/lesson-add.py` or `/lesson`, state if write fails);
      log focus decisions/session summaries append-only to `docs/ssot/ssot.focus.decisions.yml` / `docs/ssot/ssot.focus.sessions.yml` (prefer `mcp-debug` `mcp_focus` `session_summary`/`technical_decision`; else consistent append-only edits, never rewrite history);
      attach outcomes/evidence to cards/reports (reusable deltas only). Where available, `scripts/chaba/immediate-pin.py` and `scripts/chaba/recent-event.py` may record resume/events, but they do not replace durable sinks or the handoff packet.
+   - **Tidy-up sweep (session litter — added 2026-01-01):** leave the machine as clean as you found it.
+     - Session worktrees/branches: remove merged or clean-pushed ones (`git worktree remove` + `git branch -D`); the fleet-wide pass is `scripts/ops/git-worktree-gc.sh` (daily `dispatch-wt-clean` job) — run it with `DRY_RUN=1` first if you want to preview.
+     - `git stash list` audit: check each stash for content already on master or superseded; archive patches to `~/stash-salvage-<date>/` BEFORE dropping — never drop unarchived.
+     - `.local-conflict-*` artifacts: delete git-safe-pull leftover backups (resolved content is already tracked).
+     - Session-generated strays in exec/readonly checkouts (manual bench/report outputs, temp files): delete or land them properly — exec checkouts cannot commit, so artifacts left there are local-only and die with the checkout.
+     - Verify: `git status --porcelain` shows only job-output churn, no session litter; `git worktree list` shows only live/retained trees.
 
 3. Summarize and review
    - Summarize what was done, what is pending, and any errors or surprises.
