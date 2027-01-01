@@ -1,17 +1,17 @@
 schema_version: 1
-generated_at: 2027-01-01T03:12
+generated_at: 2027-01-01T03:58
 generator: scripts/master-catalog-build.py
 card: master-catalog-unified-discovery (OPS-3808)
 note: GENERATED — do not hand-edit. Rebuilt by scanner; staleness = rerun the generator. Searchable via scripts/chaba-find.py
   and (via sync-ssot-to-mddb) the infrastructure-ssot MDDB collection.
 kind_counts:
-  job: 499
+  job: 500
   playbook: 188
-  script: 874
+  script: 875
   agent-skill: 23
   runbook: 518
   http-door: 2
-n_entries: 2104
+n_entries: 2106
 entries:
 - id: job-ada-jobs-verify
   kind: job
@@ -4763,6 +4763,16 @@ entries:
   risk: declared-automation
   source_scanner: jobs
   verified: '2027-01-01'
+- id: job-iteration-retro
+  kind: job
+  name: Dispatch-iteration Phase-4 retro — plan-vs-actual metrics (OPS-3866)
+  summary: 'Weekly Phase-4 evidence report over the shadow ledger: would-queue adoption, queued->claimed latency
+    per executor, hold-reason histogram, verdict churn, carried streaks, source-health failures'
+  location: idc03 systemd (Mon *-*-* 06:40:00)
+  howto: 'declared in docs/ssot/infrastructure/ssot.jobs.yml #iteration-retro; trigger via unit or ansible'
+  risk: declared-automation
+  source_scanner: jobs
+  verified: '2027-01-01'
 - id: playbook-ada-ocb-audit
   kind: playbook
   name: ada-ocb-audit
@@ -8867,6 +8877,15 @@ entries:
   summary: host_status — live-first answer for "what is <host> processing / is <host> up"
   location: repo (any synced checkout)
   howto: python3 scripts/board/host_status.py — see docstring for usage
+  risk: varies-read-docstring
+  source_scanner: scripts
+  verified: '2027-01-01'
+- id: script-iteration-retro
+  kind: script
+  name: scripts/board/iteration_retro.py
+  summary: iteration_retro.py — Phase-4 plan-vs-actual metrics over the dispatch-iteration ledger (OPS-3866)
+  location: repo (any synced checkout)
+  howto: python3 scripts/board/iteration_retro.py — see docstring for usage
   risk: varies-read-docstring
   source_scanner: scripts
   verified: '2027-01-01'
