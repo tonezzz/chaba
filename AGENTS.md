@@ -497,6 +497,8 @@ Also check for a duplicate instance: clicking the launcher while the first insta
 - **Diagnose:** `dd if=/dev/zero of=/tmp/.wtest bs=1M count=50` → `Disk quota exceeded`; `findmnt -no OPTIONS /tmp` shows `usrquota`; `df -h /tmp` near-full. Do NOT chase app caches first — check `/tmp` quota before deleting `~/.config/Devin` caches.
 - **Fix:** delete stale `/tmp` dirs (check `stat` ages + `/proc/*/cwd` holders first). Ubuntu's `systemd-tmpfiles-clean` only removes `/tmp` entries >10d — far too slow for ~1-6G/day accumulation; a size-triggered janitor is carded.
 - **Fleet note (2026-12-31):** tmpfs+usrquota hosts = tony-dell, tony-omen, mn01, tony-macbook. mn01's 3.6G tmpfs was at 50% — next most likely to hit the cliff.
+- **Second failure mode (2026-12-31 eve):** code-132 renderer crash loop WITHOUT EDQUOT — five clean+pushed dispatch worktrees under `/tmp` held ~4.7G tmpfs→swap; `/tmp` write test passed but MemAvailable<4GiB + swap>75%. `/tmp` git worktrees (`.git` file) are exempt from tmp-janitor by design — reclaim via `git worktree remove` after verifying clean+pushed.
+- **Automated router:** `scripts/ansible-run.sh playbooks/devin-desktop-triage.yml [-e triage_apply=true]` — classifier maps live signature → one sub-line (watchdog-restore / tmp-janitor-force / worktree-reap / manual) and routes it; runs 4×/day via `devin-desktop-triage` job (ssot.jobs.yml). Verdicts land in `reports/ansible-benchmark/devin-desktop-triage/<ts>/`.
 
 ## What was observed today
 

@@ -4854,6 +4854,40 @@ jobs:
     3.16.16 (job 2026-12-03-devin-desktop-fleet-update). Declare + render +
     install with render-jobs.py --host tony_dell --ids devin-fleet-update
     --install.'
+- id: devin-desktop-triage
+  name: Devin Desktop stress triage (detect signature -> route remediation sub-line, 4x daily)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 00,06,12,18:50:00'
+  persistent: true
+  timeout: 20m
+  cwd: '%h/CascadeProjects/chaba'
+  exec: '%h/CascadeProjects/chaba/scripts/ansible-run.sh playbooks/devin-desktop-triage.yml -e triage_apply=true'
+  note: 'Runtime counterpart to devin-desktop-health (config drift) and
+    the converge-census lane (playbook drift): triage watches LIVE failure
+    modes on devin_desktop_hosts. files/devin-triage-classify.py probes
+    procs, <24h renderer-gone codes, /tmp write-test+usage, MemAvailable/
+    swap, watchdog autorestart flag+timer, and /tmp git worktrees, then
+    prints TRIAGE_JSON{signature,subline}. The playbook routes subline to
+    exactly one remediation under -e triage_apply=true (passed here):
+    watchdog-restore (touch autorestart flag), tmp-janitor-force
+    (chaba-tmp-janitor.sh HIGH_PCT=1 TARGET=20 MIN_AGE=6h, .git protection
+    intact), worktree-reap (devin-triage-reap-worktrees.sh — only
+    clean+pushed linked worktrees, no --force, 1h min-age). APP_DEAD with
+    armed watchdog routes to none-watchdog-owns (watchdog owns relaunch);
+    mem-relief-manual/report-only never auto-act. Born 2026-12-31 from the
+    tony-dell code-132 crash loop: /tmp tmpfs+usrquota EDQUOT ->
+    font_data_service FATAL; five clean+pushed dispatch worktrees held
+    ~4.7G tmpfs+swap; dead watchdog flag left the app down 20min.
+    Detect+report is read-only; apply fires only on a real signature and
+    every sub-line is non-destructive by construction (kill switch:
+    remove -e triage_apply=true or disable the timer). Cross-playbook
+    fixes (gpu-off pin, earlyoom-avoid, desktop update) stay owned by
+    their playbooks + census digest. 4x daily catches memory-pressure
+    buildup between the 07:17 converge-check and watchdog 30min cooldown
+    windows. Declare + render + install with render-jobs.py --host
+    tony_dell --ids devin-desktop-triage --install.'
 - id: config-drift-audit
   name: Ansible host-config drift audit (report-mode playbook sweep -> board card)
   host: tony_dell

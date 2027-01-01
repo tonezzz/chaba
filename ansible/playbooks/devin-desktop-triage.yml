@@ -1,0 +1,230 @@
+---
+# devin-desktop-triage.yml — detect devin-desktop host stress and route the
+# matching remediation sub-line. The runtime counterpart to
+# devin-desktop-health.yml (which assesses config drift); triage watches the
+# LIVE failure modes seen on tony-dell:
+#
+#   2026-12-31 code-132 crash loop: /tmp tmpfs+usrquota hit EDQUOT ->
+#   Chromium font_data_service FATAL -> renderer IMMEDIATE_CRASH; five
+#   clean+pushed dispatch worktrees held ~4.7G tmpfs+swap (the pressure
+#   source); watchdog-autorestart flag was dead -> app stayed down 20min.
+#
+# Pipeline per host:
+#   1. files/devin-triage-classify.py probes procs/logs//tmp/mem/watchdog
+#      and prints TRIAGE_JSON:{signature, subline, facts, worktrees}
+#   2. this playbook routes `subline` to exactly one remediation:
+#        watchdog-restore     -> touch ~/.config/devin/watchdog-autorestart
+#        tmp-janitor-force    -> chaba-tmp-janitor.sh with lowered gates
+#                                (HIGH_PCT=1 TARGET_PCT=20 MIN_AGE=6h;
+#                                .git-protection inside the script still
+#                                applies; needs the tmp-janitor.yml deploy)
+#        worktree-reap        -> files/devin-triage-reap-worktrees.sh —
+#                                removes ONLY clean+pushed linked worktrees
+#        mem-relief-manual / report-only / none-* -> report only
+#   3. verdict + routed action land in
+#      reports/ansible-benchmark/devin-desktop-triage/<ts>/ on the controller
+#
+# Gating: assess+classify always runs (read-only). Remediation requires
+# -e triage_apply=true — the scheduled job passes it because every routed
+# sub-line is non-destructive by construction; manual runs default to
+# detect-only. Cross-playbook sub-lines (gpu-off pin, earlyoom-avoid,
+# devin-desktop-update) are deliberately NOT routed here — they stay owned
+# by their playbooks and the converge-census digest lane.
+#
+# Usage (from repo root):
+#   scripts/ansible-run.sh playbooks/devin-desktop-triage.yml --limit tony-dell
+#   scripts/ansible-run.sh playbooks/devin-desktop-triage.yml --limit tony-dell \
+#     -e triage_apply=true
+#
+# Artifacts: reports/ansible-benchmark/devin-desktop-triage/<ts>/
+#   summary.json, report.md (controller-local, written via localhost)
+
+- name: Detect devin-desktop stress and route remediation sub-line
+  hosts: devin_desktop_hosts
+  gather_facts: true
+  become: false
+  vars:
+    triage_apply: false
+    report_root: "{{ playbook_dir }}/../../reports/ansible-benchmark/devin-desktop-triage"
+    autorestart_flag: "{{ ansible_facts['user_dir'] }}/.config/devin/watchdog-autorestart"
+
+  tasks:
+    - name: Freeze the run timestamp
+      ansible.builtin.set_fact:
+        triage_ts: "{{ now().strftime('%Y%m%d-%H%M%S') }}"
+
+    # ---------- DETECT + CLASSIFY ----------
+
+    - name: Run the triage classifier on the target host
+      ansible.builtin.script:
+        cmd: "{{ playbook_dir }}/../files/devin-triage-classify.py"
+        executable: python3
+      register: triage_raw
+      changed_when: false
+      check_mode: false
+      failed_when: "'TRIAGE_JSON:' not in (triage_raw.stdout | default(''))"
+
+    - name: Parse the verdict
+      ansible.builtin.set_fact:
+        triage: >-
+          {{ (triage_raw.stdout_lines
+               | select('match', '^TRIAGE_JSON:')
+               | first | regex_replace('^TRIAGE_JSON:', ''))
+              | from_json }}
+
+    - name: Emit the machine-readable verdict line
+      ansible.builtin.debug:
+        msg: >-
+          TRIAGE host={{ triage.host }} signature={{ triage.signature }}
+          subline={{ triage.subline }} procs={{ triage.facts.procs }}
+          tmp={{ triage.facts.tmp_pct }}% mem={{ triage.facts.mem_avail_mb }}MiB
+          swap={{ triage.facts.swap_used_pct }}%
+          code132_24h={{ triage.facts.code132_24h }}
+          detail="{{ triage.detail }}"
+
+    # ---------- REMEDIATE (gated: triage_apply=true) ----------
+
+    - name: watchdog-restore — recreate the autorestart flag
+      ansible.builtin.file:
+        path: "{{ autorestart_flag }}"
+        state: touch
+        mode: "0644"
+      register: act_watchdog_flag
+      when:
+        - triage_apply | bool
+        - triage.subline == 'watchdog-restore'
+        - not (triage.facts.watchdog.autorestart_flag | bool)
+
+    - name: watchdog-restore — note if the user timer itself is dead
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: autorestart flag restored, but
+          devin-watchdog.timer is '{{ triage.facts.watchdog.timer_state }}'
+          — restart it in the user session:
+          systemctl --user restart devin-watchdog.timer
+      when:
+        - triage_apply | bool
+        - triage.subline == 'watchdog-restore'
+        - not (triage.facts.watchdog.timer_active | bool)
+
+    - name: tmp-janitor-force — run the vetted janitor with emergency gates
+      ansible.builtin.command: /usr/local/sbin/chaba-tmp-janitor.sh
+      become: true
+      environment:
+        TMP_JANITOR_HIGH_PCT: "1"
+        TMP_JANITOR_TARGET_PCT: "20"
+        TMP_JANITOR_MIN_AGE_HOURS: "6"
+      register: act_janitor
+      changed_when: "'removed ' in (act_janitor.stdout | default(''))"
+      failed_when: act_janitor.rc != 0
+      when:
+        - triage_apply | bool
+        - triage.subline == 'tmp-janitor-force'
+        - triage.facts.janitor_present | bool
+
+    - name: tmp-janitor-force — warn when the janitor was never deployed
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: tmp-janitor-force requested but
+          /usr/local/sbin/chaba-tmp-janitor.sh is absent — deploy first:
+          scripts/ansible-run.sh playbooks/tmp-janitor.yml --limit {{ inventory_hostname }}
+      when:
+        - triage_apply | bool
+        - triage.subline == 'tmp-janitor-force'
+        - not (triage.facts.janitor_present | bool)
+
+    - name: worktree-reap — remove clean+pushed /tmp worktrees
+      ansible.builtin.script:
+        cmd: "{{ playbook_dir }}/../files/devin-triage-reap-worktrees.sh"
+        executable: bash
+      register: act_reap
+      changed_when: "'REAP ' in (act_reap.stdout | default(''))"
+      when:
+        - triage_apply | bool
+        - triage.subline == 'worktree-reap'
+
+    - name: Route manual/report-only sub-lines to the operator
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: subline={{ triage.subline }} needs a
+          human — {{ triage.recommendation }}
+          {% if triage.worktrees %}
+          worktrees: {{ triage.worktrees | map(attribute='path') | join(', ') }}{% endif %}
+      when:
+        - triage.subline in ['mem-relief-manual', 'report-only']
+
+    - name: Record routed action per host
+      ansible.builtin.set_fact:
+        triage_action: >-
+          {{ {'watchdog-restore': 'flag-touch',
+              'tmp-janitor-force': 'janitor-run',
+              'worktree-reap': 'reaper-run',
+              'mem-relief-manual': 'manual',
+              'report-only': 'report',
+              'none': 'none',
+              'none-watchdog-owns': 'watchdog'}
+             .get(triage.subline, 'unknown') }}
+
+  post_tasks:
+    - name: Write triage report on the controller
+      ansible.builtin.shell: |
+        python3 - <<'PYEOF'
+        import json, os
+        from datetime import datetime
+        ROOT = "{{ report_root }}"
+        ts = datetime.now().strftime("%Y%m%d-%H%M%S")
+        OUT = os.path.join(ROOT, ts)
+        rows = json.loads(os.environ["TRIAGE_PAYLOAD"])
+        actions = json.loads(os.environ["TRIAGE_ACTIONS"])
+        os.makedirs(OUT, exist_ok=True)
+        with open(os.path.join(OUT, "summary.json"), "w") as f:
+            json.dump({"ts": ts, "apply": {{ 'True' if triage_apply | bool else 'False' }},
+                       "hosts": {r["host"]: r for r in rows},
+                       "actions": actions}, f, indent=2)
+        lines = ["# devin-desktop-triage " + ts, "",
+                 "apply={{ 'true' if triage_apply | bool else 'false' }}", ""]
+        for r in sorted(rows, key=lambda x: x["host"]):
+            h = r["host"]
+            f_ = r["facts"]
+            lines.append(f"## {h}  signature={r['signature']}  "
+                         f"subline={r['subline']}  action={actions.get(h,'?')}")
+            lines.append(f"- {r['detail']}")
+            lines.append(f"- procs={f_['procs']} tmp={f_['tmp_pct']}% "
+                         f"({f_['tmp_fstype']}) mem={f_['mem_avail_mb']}MiB "
+                         f"swap={f_['swap_used_pct']}% "
+                         f"code132={f_['code132_24h']} oom9={f_['oom9_24h']} "
+                         f"quota_fatal={f_['quota_fatal_24h']}")
+            lines.append(f"- watchdog: flag={f_['watchdog']['autorestart_flag']} "
+                         f"timer={f_['watchdog']['timer_state']} "
+                         f"gpu={f_['gpu_pin']} janitor={f_['janitor_present']}")
+            for w in r.get("worktrees", []):
+                lines.append(f"  - wt {w['path']} {w.get('size_kb',0)//1024}MiB "
+                             f"dirty={w.get('dirty')} pushed={w.get('pushed')} "
+                             f"reapable={w.get('reapable')} {w.get('skip','')}")
+            lines.append("")
+        with open(os.path.join(OUT, "report.md"), "w") as f:
+            f.write("\n".join(lines))
+        print("report:", os.path.join(OUT, "report.md"))
+        PYEOF
+      environment:
+        TRIAGE_PAYLOAD: >-
+          {{ hostvars.values()
+             | selectattr('triage', 'defined')
+             | map(attribute='triage')
+             | list | to_json }}
+        TRIAGE_ACTIONS: >-
+          {{ hostvars.values()
+             | selectattr('triage_action', 'defined')
+             | items2dict(key_name='inventory_hostname', value_name='triage_action')
+             | to_json }}
+      delegate_to: localhost
+      run_once: true
+      changed_when: false
+      check_mode: false
+
+    - name: Report routing summary
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: {{ triage.signature }} ->
+          {{ triage.subline }} -> {{ triage_action }}
+      when: inventory_hostname == ansible_play_hosts[0]
