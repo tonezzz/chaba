@@ -71,3 +71,13 @@ journalctl --user -u "trading-daily-*" --since "YYYY-MM-DD" --no-pager
   2026-01-01 01:52 +07 — Topics enable remains the only open step
   (manual app step; board request
   `topics-still-not-enabled-on-chabagold-ge-e110ae`).
+- 2027-01-01 (third fire, dispatch 20270102-005103): brief msg 150
+  photo at 08:47 ICT (`market_chart-2027-01-01.png`, 128,443 B),
+  anchor `market["2027-01-01"]={message_id:150, topic:null}`, reconcile
+  msg 157 at 17:32 (`publish: skipped — no material deviation`), tracks
+  silent (`alert_fire=false` both — holiday, no marks), all five units
+  Finished rc-clean. `getChat is_forum` still absent at 2027-01-02
+  00:53 +07 — Tony answered the topics request 2027-01-01 20:35 "I'll
+  enable Topics"; next 08:45 ICT fire (2027-01-02) self-creates + binds
+  the `market` topic via `ensure_market_topic()` if the app toggle has
+  happened by then.
