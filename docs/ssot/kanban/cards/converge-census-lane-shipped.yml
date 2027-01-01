@@ -1,7 +1,7 @@
 id: converge-census-lane-shipped
 title: 'converge-check census lane — iterative ansible coverage discovery (PR #661 merged)'
 column: review
-updated: 2026-12-31 21:16
+updated: 2027-01-01 14:28
 priority: medium
 review_kind: verify
 spec: 'User ask (2026-12-31): gradually/iterationally discover and consolidate all sub-lines into ansible iteration
@@ -78,4 +78,11 @@ comms:
     after 3 consecutive successful checks; error streaks demote, digest tier never promotes. Rotation verified:
     devin-desktop-health hits day 2, tmp-janitor day 6, chrome-memory-saver day 1 — full devin mitigation family
     inside first week. Census loop complete: discover -> digest -> promote -> apply.'
+- at: 2027-01-01 14:28
+  from: devin
+  text: 'Iteration assessment follow-through (2026-01-01): #3 census->dispatch-iteration feed shipped PR #711 —
+    collect() reads converge-check.json census state, catalog emits census-drift (would-assess-drift, exact playbook+host
+    pair through dry-run lane) + census-check-error (fail_streak>=3 -> would-card); apply impossible by construction.
+    #4 localhost pairs -> manual tier PR #712 — ''hosts: localhost'' is invocation-relative and --limit can''t scope
+    implicit localhost (rc=1); 20 pairs fixed, auto tier ho'
 spec_verified: '2026-12-31'
