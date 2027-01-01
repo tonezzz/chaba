@@ -899,25 +899,45 @@ def decide(items: list[dict], payloads: dict,
             target = CLASSIFY_LANE_TO_LINE.get(lane)
             if not target or target == p["line"]:
                 continue
+            reroute_executor = None
             # Queue-fidelity gate (OPS-3866): classify_lane's free_lane
             # is only half the contract — queue-time envelope staging
-            # refuses mutating/code-intent cards, and the devin fallback
-            # then re-pins executor=devin. Proposing a reroute the queue
-            # would refuse is a false positive; verify the envelope can
-            # actually stage before emitting would-reroute.
+            # refuses mutating/code-intent cards, and
+            # lane_envelope_fallback then picks the executor the card
+            # would ACTUALLY get on re-queue (opencode envelope, agy
+            # spillover, or devin). Simulate that fallback so the
+            # proposal names a lane the queue would really use; skip
+            # when the fallback lands back on the pinned line.
             if lane == "free_lane":
                 try:
-                    if not _dispatch_repos.lane_envelope_plan(
-                            card, lane, repo or REPO_DEFAULT):
-                        continue
+                    repo_root = repo or REPO_DEFAULT
+                    if _dispatch_repos.lane_envelope_plan(
+                            card, lane, repo_root):
+                        reroute_executor = "opencode"
+                    else:
+                        agy_open = (slots.get("agent-work/antigravity")
+                                    or {}).get("open", 0) > 0
+                        fb = _dispatch_repos.lane_envelope_fallback(
+                            card, lane, repo_root,
+                            default_executor=(
+                                "antigravity" if agy_open else "devin"))
+                        if not fb:
+                            continue
+                        reroute_executor = fb.get("executor")
+                        target = EXECUTOR_LINE.get(
+                            str(reroute_executor), target)
                 except Exception:
+                    continue
+                if not reroute_executor \
+                        or target == p["line"]:
                     continue
             s = slots.get(target)
             if not s or s["open"] <= 0:
                 continue
             s["open"] -= 1
             p["verdict"] = "would-reroute"
-            p["reroute_to"] = lane
+            p["reroute_to"] = lane if not reroute_executor \
+                else reroute_executor
             p["reason"] = (f"classifier->{lane} but pinned "
                            f"{p['executor']} lane gated; {target} has "
                            f"open slot")
