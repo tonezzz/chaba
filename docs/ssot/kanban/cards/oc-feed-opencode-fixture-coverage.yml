@@ -1,7 +1,7 @@
 id: oc-feed-opencode-fixture-coverage
 title: Audit enabled opencode profiles missing eval fixtures
-column: doing
-updated: 2027-01-01 20:17
+column: backlog
+updated: 2027-01-01 20:19
 priority: medium
 tags:
 - opencode-lane
@@ -58,11 +58,15 @@ action:
     timeout_s: 420
   touched_paths:
   - evals/opencode-lane/profiles
-  status: running
-  queued_at: 1798809435
-  runner: idc02
+  status: queued
+  queued_at: 1798809568
   attempts: 1
-  task_id: oc-feed-opencode-fixture-coverage-1798809452
+  result: 'exit=1 n process exited, code=exited, status=1/FAILURE | devin-task-oc-feed-opencode-fixture-coverage-1798809452.service:
+    Failed with result ''exit-code''. | devin-task-oc-feed-opencode-fixture-coverage-1798809452.service: Consumed
+    56.545s CPU time.'
+  last_failure: 'exit=1 n process exited, code=exited, status=1/FAILURE | devin-task-oc-feed-opencode-fixture-coverage-1798809452.service:
+    Failed with result ''exit-code''. | devin-task-oc-feed-opencode-fixture-coverage-1798809452.service: Consumed
+    56.545s CPU time.'
 ref: OPS-3991
 comms:
 - at: 2027-01-01 20:17
@@ -96,6 +100,12 @@ comms:
   from: chaba
   text: started devin-task-oc-feed-opencode-fixture-coverage-1798809452 on idc02 (dispatch executor=opencode profile=ssot-research
     model=litellm/gemini-3.5-flash-lite)
+- at: 2027-01-01 20:19
+  from: idc02
+  text: 'finished (failed): exit=1 n process exited, code=exited, status=1/FAILURE | devin-task-oc-feed-opencode-fixture-coverage-1798809452.service
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2027-01-01 20:19
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 01-01 20:49'
 claim:
   since: 2027-01-01 20:17
-  session: oc-feed-opencode-fixture-coverage-1798809452
