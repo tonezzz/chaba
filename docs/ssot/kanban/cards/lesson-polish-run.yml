@@ -1,0 +1,114 @@
+id: lesson-polish-run
+title: 'lesson-polish: Fable pass on audit-flagged lessons (auto-queued)'
+column: backlog
+updated: 2027-01-01 07:44
+brief: Auto-queued by chaba-lessons-audit when R1/R3/R4 flags > 0 — the Fable polish pass; standing card, re-armed
+  each audit run (AUD-0831 loop).
+priority: medium
+program: chaba-ci
+tags:
+- lesson
+- education
+- polish
+- scheduled
+spec: "Recurring lesson-polish pass — queued automatically by the\nchaba-lessons-audit job (ssot.jobs.yml job chaba-lessons-audit,
+  daily\n07:40 on idc03) whenever the deterministic audit finds R1/R3/R4 policy\nflags. STANDING card: each audit
+  run re-arms it; this spec never\nchanges. The flagged list for the current run is the newest\n'lesson-audit' comm
+  on this card, and the full report is\ndocs/reports/lesson-audit/latest.json in the served checkout\n(idc03 ~/CascadeProjects/chaba-tony-dell).\n\nProcedure:\n1.
+  Refresh flags yourself — POST https://idc03.taila0626a.ts.net:10000/lesson/lesson\n   {\"op\":\"list\",\"content\":1}
+  (one call returns every lesson WITH\n   body; per-slug op=get rescans the whole wiki namespace and is too\n   slow
+  for a full pass), then apply\n   scripts/lessons-audit.py:audit_one (or read the latest audit JSON).\n   Act ONLY
+  on R1/R3/R4 flags. R2 thin/junk and R5 Thai are out of\n   scope: junk deletion is human-gated, and Thai exemptions
+  live in\n   scripts/lesson-thai-exceptions.yml + meta.no_th.\n2. Polish each flagged lesson per the 7-dimension
+  policy\n   (docs/ssot/jobs/education/2026-10-24-lesson-polish.yml + AGENTS.md\n   lesson-capture/split-rule duties):\n
+  \  - R3:no-pointer — decision/verdict content needs an SSOT/KB pointer\n     inside the EN body, BEFORE the <h3>ไทย</h3>
+  section (pointers\n     tail-appended after Thai get dropped on re-file).\n   - R4:orphan — family lessons (ada-nest-*/trade-*/voice-*/ai-*)
+  need\n     a hub/sibling pointer line (\"<fam> series — hub: <link>\").\n   - R1:overdue / no-next-review / level-invalid
+  — review the lesson,\n     then re-file via POST /lesson upsert with corrected meta\n     (level in intro|working|deep;
+  fresh next_review per spaced\n     repetition — re-file preserves old dates by design, pass an\n     explicit
+  next_review override).\n3. Fable lane for prose rewrites: LiteLLM gateway\n   http://100.102.134.91:4000, model
+  consult-claude\n   (openrouter/anthropic/claude-fable-5.1) — scripts/ada/litellm_chat.py\n   resolves LITELLM_URL/LITELLM_KEY
+  from\n   ~/.config/secrets/mddb-gemini.env. Keep edits additive: never drop\n   existing pointers, Thai sections,
+  or first-learn provenance.\n4. Write ONLY through POST https://idc03.taila0626a.ts.net:10000/lesson/lesson (the
+  board-api door) — no WP\n   creds, no direct CPT writes, no deletes (human-gated).\n5. Re-run the audit when done;
+  post before/after flag counts and the\n   per-lesson action list to this card AND to card lesson-audit-scheduled."
+action:
+  type: dispatch
+  repo: chaba
+  executor: hermes
+  target_host: idc02
+  task_class: lesson_polish
+  touched_paths:
+  - docs/reports/lesson-audit/latest.json
+  - docs/ssot/jobs/education/2026-10-24-lesson-polish.yml
+  - host:idc03
+  - host:tony-dell
+  - scripts/ada/litellm_chat.py
+  - scripts/lesson-thai-exceptions.yml
+  - scripts/lessons-audit.py
+  status: queued
+  queued_at: 1798764284
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3910
+comms:
+- at: 2027-01-01 07:44
+  from: chaba
+  text: auto-queued by chaba-lessons-audit job
+- at: 2027-01-01 07:44
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 07:44
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 07:44
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); aihub-bridge-auth-token-activation
+    (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2027-01-01 07:44
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_fomc'' (verdict/NULL owned by lab-event-calendar-analysis)'
+- at: 2027-01-01 07:44
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2027-01-01 07:44
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2027-01-01 07:44
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-01 07:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares deterministic, sery)'
+- at: 2027-01-01 07:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/done shares apply, change, human,
+    list, verdict, whole)'
+- at: 2027-01-01 07:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares change, door,
+    edit, line, served)'
+- at: 2027-01-01 07:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares apply,
+    cascadeproject, config, old)'
+- at: 2027-01-01 07:44
+  from: chaba
+  text: 'lesson-audit 2027-01-01: 30 lesson(s) with R1/R3/R4 flags -> new-flags (lesson-polish-run)
+
+    flagged:
+
+    - `lesson-049482bc8bc7` Fleet MCP inventory SSOT and reports — `R1:overdue`
+
+    - `lesson-173c159f44a3` Omen storage repartition: capacity gains, rollback risk, and verification — `R1:overdue`
+
+    - `lesson-1dfbf4eb9840` Gemini API key inventory — per-lane keys, tiers and billing map — `R1:overdue`
+
+    - `lesson-1e4c0dfd3d5c` devnest-opencode-web-sample — `R1:overdue`
+
+    - `lesson-1fa6858c7a4d` AI short-document'

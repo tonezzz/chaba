@@ -1,7 +1,7 @@
 id: converge-digest-fleet
 title: Ansible converge digest — fleet drift (--check --diff)
 column: review
-updated: 2026-12-31 07:40
+updated: 2027-01-01 07:44
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675) ran the safe converge playbooks with --check
   --diff across the fleet and found pending changes. ONE card batches every host (was per-host cards — card kanban-review-heap-auto-triage);
   each comment is prefixed by host and lists the playbook, the would-change tasks, diff excerpts and the exact apply
@@ -718,6 +718,42 @@ comms:
     --limit tony-omen -e tony_omen_user_services_apply=true\n- deploy-devin-mcp-config.yml: drift — {\\\"google-home\\\":
     [\\\"oauthClientId\\\", \\\"oauthClientSecret\\\"]} new=doc-archive extras= unresolved=doc-archive.env.DOC_ARCHIVE_API_KEY
     [auto-apply skipped: verdict-on"
+- at: 2027-01-01 07:44
+  from: chaba
+  text: '[converge-check 2027-01-01 07:20] auto-apply results on con01:
+
+    - auto-applied jobs-units-converge.yml@con01 — verified clean (copy)'
+- at: 2027-01-01 07:44
+  from: chaba
+  text: "[converge-check 2027-01-01 07:20] consultant verdicts on con01 (advisory — deterministic policy unchanged;
+    totals 156 calls / 24 agree / 28 disagree / 104 errors):\n  - container-quadlet-converge.yml: consult=answer
+    (consult-flash, DISAGREES w/ policy) — The drift involves routine deployment of canonical quadlet files for
+    which the playbook is the declared source of truth."
+- at: 2027-01-01 07:44
+  from: chaba
+  text: "[converge-check 2027-01-01 07:20] con01 — 5 playbook(s) would change:\n- ollama-models.yml: drift — 1 undeclared
+    extra(s) (strict): qwen2.5-coder:7b [auto-apply skipped: verdict-only drift, no parsed changes]\n    fix: cd
+    ~/CascadeProjects/chaba && scripts/ansible-run.sh playbooks/ollama-models.yml --limit con01 -e ollama_models_apply=true\n-
+    systemd-governance.yml: error — /home/tony/.local/bin/ansible-playbook timed out (>420s)\n    fix: cd ~/CascadeProjects/chaba
+    && scripts/ansible-run.sh playboo"
+- at: 2027-01-01 07:44
+  from: chaba
+  text: '[converge-check 2027-01-01 07:20] auto-apply results on idc02:
+
+    - auto-applied deploy-mcp-scripts.yml@idc02 — verified clean (copy)'
+- at: 2027-01-01 07:44
+  from: chaba
+  text: "[converge-check 2027-01-01 07:20] consultant verdicts on idc02 (advisory — deterministic policy unchanged;
+    totals 157 calls / 25 agree / 28 disagree / 104 errors):\n  - idc02-base.yml: consult=escalate (consult-pro,
+    agrees w/ policy) — The drift involves a potential uncodified manual override in a systemd drop-in directory,
+    which explicitly requires human review to either c"
+- at: 2027-01-01 07:44
+  from: chaba
+  text: "[converge-check 2027-01-01 07:20] idc02 — 6 playbook(s) would change:\n- idc02-base.yml: drift — 0 /etc
+    target(s) missing, 2 junk file(s) [auto-apply skipped: manual-pattern [systemd drop-in dir — uncodified manual
+    override possible; codify or revert]]\n    would change: Remove leftover .bak/~ junk files [systemd drop-in
+    dir — uncodified manual override possible; codify or revert]\n      --- before\n      +++ after\n      @@ -1,4
+    +1,4 @@\n       {\n           \"path\": \"/home/tony/.local/bin/runner-agent"
 spec_verified: '2026-12-29'
 ansible: 'na: triage pass; use ansible/SSOT path if host mutation is required'
 action:
