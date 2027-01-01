@@ -1154,6 +1154,7 @@ def collect_backup():
     verdicts = bfw.evaluate(repos, beats,
                             datetime.now(timezone.utc).timestamp())
     verdicts.update(_omen_backup_verdict())
+    bfw.apply_shed_verdicts(verdicts)  # OPS-3874 shed vs stale
     failing = {k: v for k, v in verdicts.items() if v["reasons"]}
     standby = {str(r["id"]) for r in repos if r.get("standby")}
     return {"repos": verdicts, "failing": failing, "standby": standby,
@@ -1552,18 +1553,22 @@ def render(jhs, drift, mcp, nest, vitals=None, forecast=None,
         failing = backup["failing"]
         standby = backup.get("standby") or set()
         green = [v for k, v in verdicts.items()
-                 if k not in failing and k not in standby]
+                 if k not in failing and k not in standby
+                 and not v.get("shed")]
         worst = max(green, key=lambda v: v.get("age_h") or 0,
                     default=None)
         n_fail = len(failing)
-        head = (f"- backups: {len(verdicts) - n_fail}/{len(verdicts)} "
-                "fresh")
+        n_shed = sum(1 for v in verdicts.values() if v.get("shed"))
+        head = (f"- backups: {len(verdicts) - n_fail - n_shed}/"
+                f"{len(verdicts)} fresh")
         if worst is not None and worst.get("age_h") is not None:
             head += (f" — oldest last-success {worst['age_h']:.0f}h ago "
                      f"({worst['id']})")
         if n_fail:
             head += (f", {n_fail} need attention "
                      "— card backup-auto-freshness")
+        if n_shed:
+            head += f", {n_shed} shed-deferred (OPS-3874)"
         lines.append(head)
         ordered = sorted(
             failing,
