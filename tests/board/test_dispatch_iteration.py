@@ -903,6 +903,40 @@ lines:
         self.assertEqual(p["verdict"], "would-card")
         self.assertIn("changed=4", p["reason"])
 
+    def test_audit_mode_emits_finding_on_failures(self):
+        # OPS-3930: mode=audit rows run the producer playbook (no
+        # --check) on cadence; failed/unreachable recap counts become
+        # audit-finding-* would-card items.
+        fetch = FakeFetch(self._routes())
+        policy = """
+lines:
+  infra-actuation:
+    ansible_actuation:
+      audit-demo:
+        playbook: ansible/playbooks/deploy-runner-tools.yml
+        mode: audit
+        every_ticks: 1
+"""
+        import subprocess
+
+        def audit_runner():
+            return subprocess.CompletedProcess(
+                args=[], returncode=0,
+                stdout="h1 : ok=5 changed=0 failed=2 unreachable=1\n",
+                stderr="")
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo_with_policy(td, policy)
+            rec = di.run_once("http://test", repo, fetch=fetch,
+                              state_dir=Path(td) / "state",
+                              dry_run=True, dry_runner=audit_runner)
+        ids = [r["id"] for r in rec["actuation"]["results"]]
+        self.assertIn("audit:audit-demo", ids)
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        p = plan.get("audit-finding-audit-demo")
+        self.assertIsNotNone(p)
+        self.assertEqual(p["verdict"], "would-card")
+        self.assertIn("findings=3", p["reason"])
+
     def test_env_flag_enables_dry_run(self):
         drift = card("runner-auto-idc02", column="review",
                      action={"status": "idle"})
