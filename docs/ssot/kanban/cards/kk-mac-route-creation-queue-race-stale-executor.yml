@@ -1,7 +1,7 @@
 id: kk-mac-route-creation-queue-race-stale-executor
 title: 'kk_mac_route misroute race: card auto-queues at creation, later card-set leaves executor/task_class inconsistent'
 column: doing
-updated: 2027-01-01 09:28
+updated: 2027-01-01 09:29
 priority: medium
 tags:
 - board-api
@@ -109,6 +109,11 @@ comms:
 - at: 2027-01-01 09:28
   from: devin
   text: Starting investigation of kk_mac_route creation/card-set stale executor race.
+- at: 2027-01-01 09:29
+  from: devin
+  text: 'Fixed via candidate (b) in scripts/board/board-api.py (do_card_set re-validates executor/task_class pair
+    and clears inconsistent executor/executor_source when task_class or lane is edited without executor). Added
+    regression test in tests/board/test_card_set_task_class.py (8 passed). Outcome: dispatch-outcome-25700101-092800-observed-2027-01-01-on-ops-391.md.'
 ref: OPS-3916
 claim:
   since: 2027-01-01 09:27
