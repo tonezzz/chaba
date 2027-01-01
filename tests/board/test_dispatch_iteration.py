@@ -513,11 +513,15 @@ class Reroute(unittest.TestCase):
                 "/board/needs-you": {"items": []},
                 "/fleet-vitals": {"ok": True, "hosts": {}}}
 
-    def _run(self, cards, lane="free_lane"):
+    def _run(self, cards, lane="free_lane", envelope_plan=True):
         fetch = FakeFetch(self._routes(cards))
+        plan = {"envelope": {}, "action": {}} if envelope_plan else None
         patcher = unittest.mock.patch.object(
             di._dispatch_repos, "classify_lane", return_value=lane)
-        with tempfile.TemporaryDirectory() as td, patcher:
+        epatch = unittest.mock.patch.object(
+            di._dispatch_repos, "lane_envelope_plan",
+            return_value=plan)
+        with tempfile.TemporaryDirectory() as td, patcher, epatch:
             return di.run_once("http://test", Path(td), fetch=fetch,
                                state_dir=Path(td) / "state",
                                dry_run=False)
@@ -535,6 +539,16 @@ class Reroute(unittest.TestCase):
         c = card("q1", action={"status": "queued", "executor": "devin",
                                "type": "repo"})
         rec = self._run([c], lane="devin")
+        p = [x for x in rec["decision"]["plan"] if x["id"] == "q1"][0]
+        self.assertEqual(p["verdict"], "observe")
+
+    def test_no_reroute_when_envelope_unstageable(self):
+        # free_lane classify hit but queue-time envelope staging
+        # refuses (mutating-intent/code-intent) — the devin fallback
+        # re-pins, so a reroute proposal would be a false positive.
+        c = card("q1", action={"status": "queued", "executor": "devin",
+                               "type": "repo"})
+        rec = self._run([c], envelope_plan=None)
         p = [x for x in rec["decision"]["plan"] if x["id"] == "q1"][0]
         self.assertEqual(p["verdict"], "observe")
 
