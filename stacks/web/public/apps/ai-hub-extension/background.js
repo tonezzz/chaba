@@ -821,11 +821,21 @@ function aiHubPageCommand(spec) {
 // navigated off-list between queueing and polling is refused.
 async function commandTab(cmd) {
   let tab = null;
+  const settleMs = Math.max(0, Math.min(cmd.settle_ms != null ? cmd.settle_ms : 1000, 15000));
   if (cmd.tab_id) {
     try {
       tab = await chrome.tabs.get(cmd.tab_id);
     } catch (_) {
       return { error: `tab ${cmd.tab_id} not found` };
+    }
+    // cmd.reload applies here too — callers pinning tab_id (e.g. the
+    // SETtrade portfolio job) rely on it to recover a wedged renderer.
+    if (cmd.reload) {
+      try {
+        await chrome.tabs.reload(tab.id);
+      } catch (_) {}
+      await waitForComplete(tab.id).catch(() => {});
+      await sleep(settleMs);
     }
   } else {
     const p = parseCommandUrl(cmd.url);
@@ -838,7 +848,6 @@ async function commandTab(cmd) {
     if (!tab && cmd.tab_match) {
       tab = all.find((t) => t.url && t.url.includes(cmd.tab_match));
     }
-    const settleMs = Math.max(0, Math.min(cmd.settle_ms != null ? cmd.settle_ms : 1000, 15000));
     if (!tab) {
       try {
         tab = await chrome.tabs.create({ url: cmd.url, active: !!cmd.active });

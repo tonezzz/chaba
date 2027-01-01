@@ -40,6 +40,13 @@ REDACT = [
     (re.compile(r"\b[A-Za-z0-9_-]{32,}\b"), "[TOKEN-REDACTED]"),
 ]
 
+# chrome.scripting fails with this when the tab's renderer is wedged
+# (stuck navigation/crashed page) even though host permissions are
+# fine — observed 2026-12-30 ~10:36 ICT on the wma1.settrade.com tab.
+# Recovery: re-enqueue the same command with reload:true — the bridge
+# runs chrome.tabs.reload + waitForComplete before executing.
+WEDGED_TAB = "Cannot access contents of the page"
+
 
 def redact(s):
     for pat, rep in REDACT:
@@ -117,17 +124,44 @@ def cmd_capture(a):
     return 0 if res.get("ok") else 1
 
 
+def _send(cmd, timeout):
+    """Enqueue one command and wait for its ack. Returns (result, rc)."""
+    rc, out, err = enqueue(cmd)
+    if rc != 0:
+        print(err, file=sys.stderr)
+        return None, 1
+    res = wait_result(cmd["id"], timeout)
+    if not res:
+        print(f"timeout: no ack for {cmd['id']} within {timeout}s", file=sys.stderr)
+        return None, 2
+    return res, 0
+
+
+def _send_wedged_retry(cmd, timeout):
+    """Send once; on the wedged-tab error re-send once with reload:true.
+
+    The retry gets a fresh command id — wait_result matches the FIRST
+    result carrying an id, so reusing it would return the stale failure.
+    A command that already asked for reload is not retried again.
+    """
+    res, rc = _send(cmd, timeout)
+    if rc or cmd.get("reload") or not (
+            res and not res.get("ok")
+            and WEDGED_TAB in str(res.get("error") or "")):
+        return res, rc
+    retry = dict(cmd, id=f"{cmd['id']}-reload", reload=True)
+    return _send(retry, timeout)
+
+
 def cmd_eval(a):
     cid = f"aihub-eval-{int(time.time())}"
-    rc, out, err = enqueue({"id": cid, "action": "eval_js", "url": a.url,
-                           "code": a.code,
-                           **({"world": "MAIN"} if a.main_world else {}),
-                           **({"tab_match": a.tab_match} if a.tab_match else {})})
-    if rc != 0:
-        print(err, file=sys.stderr); return 1
-    res = wait_result(cid, a.timeout)
-    if not res:
-        print(f"timeout: no ack for {cid} within {a.timeout}s", file=sys.stderr); return 2
+    cmd = {"id": cid, "action": "eval_js", "url": a.url,
+           "code": a.code,
+           **({"world": "MAIN"} if a.main_world else {}),
+           **({"tab_match": a.tab_match} if a.tab_match else {})}
+    res, rc = _send_wedged_retry(cmd, a.timeout)
+    if rc:
+        return rc
     data = res.get("data")
     print(redact(json.dumps({k: res.get(k) for k in ("id", "status", "ok", "url", "error")}, indent=1)))
     if data is not None:
@@ -154,12 +188,9 @@ def cmd_command(a):
         v = getattr(a, k, None)
         if v is not None and v is not False:  # absent/False = bridge default; keep "" values
             cmd[k] = v
-    rc, out, err = enqueue(cmd)
-    if rc != 0:
-        print(err, file=sys.stderr); return 1
-    res = wait_result(cmd["id"], a.timeout)
-    if not res:
-        print(f"timeout: no ack for {cmd['id']} within {a.timeout}s", file=sys.stderr); return 2
+    res, rc = _send_wedged_retry(cmd, a.timeout)
+    if rc:
+        return rc
     print(redact(json.dumps(res, indent=1, default=str)))
     return 0 if res.get("ok") else 1
 

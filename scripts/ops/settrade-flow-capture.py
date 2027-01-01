@@ -37,6 +37,13 @@ DEFAULT_SYMBOLS = [
     "PTT", "PTTEP", "PTTGC", "KBANK",                          # sector peers / benchmarks
 ]
 
+# chrome.scripting fails with this when the tab's renderer is wedged
+# (stuck navigation/crashed page) even though host permissions are
+# fine — observed 2026-12-30 ~10:36 ICT on the wma1 tab. Recovery:
+# re-enqueue once with reload:true (bridge runs chrome.tabs.reload +
+# waitForComplete before executing).
+WEDGED_TAB = "Cannot access contents of the page"
+
 
 def bridge_token():
     try:
@@ -136,10 +143,18 @@ def main():
     outdir.mkdir(parents=True, exist_ok=True)
 
     cid = f"flowcap-{a.tag}-{int(time.time())}"
-    enqueue({"id": cid, "action": "eval_js", "url": PAGE_URL,
-             "tab_match": "wma1.settrade.com",
-             "code": EVAL % json.dumps(syms)})
+    base_cmd = {"action": "eval_js", "url": PAGE_URL,
+                "tab_match": "wma1.settrade.com",
+                "code": EVAL % json.dumps(syms)}
+    enqueue(dict(base_cmd, id=cid))
     res = wait_result(cid, timeout=a.timeout)
+    if (res and not res.get("ok")
+            and WEDGED_TAB in str(res.get("error") or "")):
+        # wedged renderer — force a tab reload and retry once. Fresh
+        # command id: wait_result matches the FIRST result with an id.
+        cid = f"{cid}-reload"
+        enqueue(dict(base_cmd, id=cid, reload=True))
+        res = wait_result(cid, timeout=a.timeout)
     if not res or not res.get("ok"):
         print(f"FAIL: {res and res.get('error') or 'timeout'}", file=sys.stderr)
         return 1
