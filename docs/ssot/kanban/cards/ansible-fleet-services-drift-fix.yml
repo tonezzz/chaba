@@ -1,7 +1,7 @@
 id: ansible-fleet-services-drift-fix
 title: 'Fleet service drift: reconcile expected/missing/failed/inactive units across all 7 hosts'
 column: doing
-updated: 2027-01-02 03:31
+updated: 2027-01-02 03:38
 priority: high
 tags:
 - ansible
@@ -434,6 +434,10 @@ comms:
     expected_services entries for jobs that moved hosts (chaba-nag/report-watch/doc-mirror/report-distill/device-telemetry
     copies); (c) undeclared legit units (immich quadlets, oauth2-proxy, ada-guest, guacamole/navidrome etc); (d)
     real host issues found: idc02 zram-swap crash-loop (53k res'
+- at: 2027-01-02 03:38
+  from: chaba
+  text: ansible-run playbook playbooks/jobs-units-converge.yml limit=tony-dell apply=True check=False rc=0 dur=77s
+    git=9d1398ef1dd host=idc02 user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
 ref: AUD-3946
 claim:
   since: 2027-01-02 03:10
