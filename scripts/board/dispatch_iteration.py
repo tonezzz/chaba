@@ -263,17 +263,24 @@ def _dryrun_playbook_for(cid: str, policy: dict | None = None) -> str | None:
 def run_playbook_check(repo: Path, playbook_rel: str,
                        timeout: int = DRYRUN_TIMEOUT,
                        limit: str | None = None,
+                       apply_var: str | None = None,
                        runner=None) -> dict:
     """ansible-playbook --check --diff. Check mode is read-only by
     contract; `runner` is injectable for tests. Prefers the canonical
     scripts/ansible-run.sh wrapper (pins ansible.cfg + vault, appends
-    to the ansible-runs ledger) when present."""
+    to the ansible-runs ledger) when present. `apply_var` names the
+    playbook's gate var — passed as -e <var>=true so gated tasks run
+    under --check exactly as the converge census lane ran them."""
     pb = repo / playbook_rel
     if not pb.exists():
         return {"skipped": f"playbook missing: {playbook_rel}"}
     if runner is None:
         wrapper = repo / "scripts" / "ansible-run.sh"
-        extra = ["--limit", limit] if limit else []
+        extra = []
+        if limit:
+            extra += ["--limit", limit]
+        if apply_var:
+            extra += ["-e", f"{apply_var}=true"]
         if wrapper.exists():
             argv = [str(wrapper), playbook_rel.removeprefix("ansible/"),
                     "--check", "--diff", *extra]
@@ -494,7 +501,9 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
             p["would_apply"] = {"skipped": f"dry-run cap {DRYRUN_MAX}/tick"}
             continue
         limit = p.get("host_limit") or _dryrun_limit(cid)
-        res = run_playbook_check(repo, rel, limit=limit, runner=runner)
+        res = run_playbook_check(repo, rel, limit=limit,
+                                 apply_var=p.get("apply_var"),
+                                 runner=runner)
         res["id"] = cid
         p["would_apply"] = res
         results.append(res)
@@ -559,7 +568,9 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
                             "skipped": f"canary cap {CANARY_MAX}/tick"})
             continue
         canary_n += 1
-        res = run_playbook_check(repo, row["playbook"], runner=runner)
+        res = run_playbook_check(repo, row["playbook"],
+                                 apply_var=row.get("apply_var"),
+                                 runner=runner)
         res["id"] = f"canary:{key}"
         res["scheduled"] = True
         # OPS-3928: a canary --check reporting changed>0 IS drift
@@ -719,7 +730,9 @@ def collect(fetch, api: str, repo: Path) -> tuple[dict, dict]:
     p["fleet_vitals"] = _get(fetch, api, "/fleet-vitals", health, "fleet_vitals")
 
     # Local state files — present only on hosts that run the producers.
-    jhs = Path.home() / ".local" / "state" / "job-health-sweep.json"
+    jhs = Path(os.environ.get(
+        "JOB_HEALTH_STATE",
+        Path.home() / ".local" / "state" / "job-health-sweep.json"))
     try:
         d = json.loads(jhs.read_text())
         jobs = d.get("jobs") or {}
@@ -963,6 +976,7 @@ def catalog(payloads: dict, now: datetime) -> list[dict]:
                 add("census-drift", None, id=pair, title=pb,
                     playbook=rel, host=host,
                     tier=st.get("tier") or "",
+                    apply_var=st.get("apply_var") or "",
                     clean_streak=st.get("clean_streak"),
                     last_check=st.get("last_check"))
             elif (st.get("last_status") in ("error", "unreachable")
@@ -970,6 +984,7 @@ def catalog(payloads: dict, now: datetime) -> list[dict]:
                 add("census-check-error", None, id=pair, title=pb,
                     playbook=rel, host=host,
                     tier=st.get("tier") or "",
+                    apply_var=st.get("apply_var") or "",
                     fail_streak=st.get("fail_streak"),
                     last_error=(st.get("last_error") or "")[:160])
 
@@ -1512,6 +1527,11 @@ def decide(items: list[dict], payloads: dict,
                      # card-id prefix mapping.
                      "playbook_rel": it.get("playbook") if census_pair else None,
                      "host_limit": it.get("host") if census_pair else None,
+                     # census records persist the gate var — the dry-run
+                     # lane must re-check with the same -e <var>=true or
+                     # gated playbooks report changed=0 (false clean).
+                     "apply_var": (it.get("apply_var") or None)
+                                  if census_pair else None,
                      "verdict": verdict, "reason": reason})
 
     # Between-iteration sub-lines (OPS-3936): DECIDE only rules on

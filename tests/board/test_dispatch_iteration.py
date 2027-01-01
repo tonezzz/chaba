@@ -40,6 +40,9 @@ _FIXTURE_CC.write_text(json.dumps({"census": {}}))
 os.environ["CONVERGE_STATE"] = str(_FIXTURE_CC)
 os.environ["OPENCODE_LANE_STATE"] = str(
     Path(_FIXTURE_TMP.name) / "no-opencode-lane")
+_FIXTURE_JH = Path(_FIXTURE_TMP.name) / "job-health-sweep.json"
+_FIXTURE_JH.write_text(json.dumps({"host": "fixture", "jobs": {}}))
+os.environ["JOB_HEALTH_STATE"] = str(_FIXTURE_JH)
 
 NOW = datetime(2026, 12, 31, 12, 0, tzinfo=di._BANGKOK)
 
@@ -1308,7 +1311,8 @@ class CensusFeed(unittest.TestCase):
     CENSUS = {
         "playbooks/tmp-janitor.yml@tony-dell":
             {"tier": "digest", "last_status": "drift",
-             "clean_streak": 2, "last_check": 1798763900.0},
+             "clean_streak": 2, "last_check": 1798763900.0,
+             "apply_var": "tmp_janitor_apply"},
         "playbooks/ada-ocb-audit.yml@localhost":
             {"tier": "digest", "last_status": "error",
              "fail_streak": 3, "last_error": "playbook rc=1"},
@@ -1332,6 +1336,7 @@ class CensusFeed(unittest.TestCase):
                          "ansible/playbooks/tmp-janitor.yml")
         self.assertEqual(drift["host"], "tony-dell")
         self.assertEqual(drift["tier"], "digest")
+        self.assertEqual(drift["apply_var"], "tmp_janitor_apply")
         err = by_id["playbooks/ada-ocb-audit.yml@localhost"]
         self.assertEqual(err["kind"], "census-check-error")
         self.assertEqual(err["fail_streak"], 3)
@@ -1351,6 +1356,7 @@ class CensusFeed(unittest.TestCase):
         self.assertEqual(d["playbook_rel"],
                          "ansible/playbooks/tmp-janitor.yml")
         self.assertEqual(d["host_limit"], "tony-dell")
+        self.assertEqual(d["apply_var"], "tmp_janitor_apply")
         e = plan["playbooks/ada-ocb-audit.yml@localhost"]
         self.assertEqual(e["verdict"], "would-card")
         # pair fields are carried for census kinds but would-card never
@@ -1403,6 +1409,42 @@ class CensusFeed(unittest.TestCase):
         self.assertEqual(
             plan["playbooks/tmp-janitor.yml@tony-dell"]["would_apply"]
             ["changed"], 2)
+
+    def test_apply_var_reaches_check_argv(self):
+        """Gated playbooks must be checked WITH -e <var>=true — the
+        census lane runs them that way; without the var every gated
+        task skips and changed=0 hides real drift."""
+        import subprocess
+        import unittest.mock
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            pb = repo / "ansible" / "playbooks" / "gated.yml"
+            pb.parent.mkdir(parents=True)
+            pb.write_text("- hosts: all\n  tasks: []\n")
+            wrap = repo / "scripts" / "ansible-run.sh"
+            wrap.parent.mkdir(parents=True)
+            wrap.write_text("#!/bin/sh\n")
+            seen = {}
+
+            def fake_run(argv, **kw):
+                seen["argv"] = argv
+                return subprocess.CompletedProcess(
+                    args=argv, returncode=0,
+                    stdout="ok=1 changed=0\n", stderr="")
+
+            with unittest.mock.patch.object(
+                    di.subprocess, "run", side_effect=fake_run):
+                di.run_playbook_check(
+                    repo, "ansible/playbooks/gated.yml",
+                    limit="tony-dell", apply_var="gated_apply")
+        argv = seen["argv"]
+        self.assertIn("--check", argv)
+        self.assertIn("--diff", argv)
+        self.assertIn("--limit", argv)
+        self.assertEqual(argv[argv.index("--limit") + 1], "tony-dell")
+        self.assertIn("-e", argv)
+        self.assertEqual(argv[argv.index("-e") + 1],
+                         "gated_apply=true")
 
 
 class LaneStage(unittest.TestCase):

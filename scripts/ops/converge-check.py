@@ -1705,6 +1705,11 @@ def main() -> int:
         v["census_tier"] = meta["tier"]
         rec = _census_record(st, f"{pb}@{host}", meta["tier"],
                              v["status"], v.get("detail", ""))
+        # Persist the gate var so downstream consumers (dispatch-iteration
+        # census feed) re-run --check with the same -e <var>=true the
+        # census lane used — without it gated playbooks report changed=0
+        # and drift is invisible.
+        rec["apply_var"] = meta.get("apply_var") or ""
         v["census_promoted"] = bool(rec.get("promoted"))
         if v["status"] == "error":
             v["status"] = "deferred"
