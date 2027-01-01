@@ -1,7 +1,7 @@
 id: saturation-shed-long-active-starves-jobs
 title: idc03 saturation-shed long-active — control/data jobs starved
 column: backlog
-updated: 2026-12-31 20:44
+updated: 2027-01-01 10:15
 brief: Catalog scan found saturation-shed active ~22h; hundreds of job skips/hour including watchdogs and data producers.
 priority: high
 tags:
@@ -71,4 +71,11 @@ comms:
   text: 'card stamped: spec_verified=2026-12-31, ansible=ansible/playbooks/jobs-units-converge.yml by devin: Live
     identifiers verified in-session on idc03: journalctl/systemctl/load/flag path; convergence should use jobs render
     + jobs-units-converge path'
+- at: 2027-01-01 10:15
+  from: devin
+  text: '2026-01-01 evidence (board-slowness investigation): idc03 load ~3.5 with board-api.py at 14% CPU constantly.
+    chaba-board-render.timer fires every 60s; guard ticks are 0-3s no-ops but real renders run ~15-60s at ~60% CPU
+    (10.9MB cards.json x5 apps + HTML) — 12 overlapping-tick skips in 2h means renders routinely exceed the 60s
+    window during card churn. Competing: mddbd 37%, jev 33%, tony-ideas-update 65%, report-watch 61%, plus transient
+    journalctl 26h scans at ~96%. board-api localhost latency s'
 spec_verified: '2026-12-31'
