@@ -1,7 +1,7 @@
 id: runner-drift-sensor-mismatch-deploy-runn-cbb798
 title: 'runner-drift sensor mismatch: deploy-runner-tools --check clean while bootstrap audit reports violations'
 column: backlog
-updated: 2027-01-01 14:11
+updated: 2027-01-01 14:14
 priority: high
 tags:
 - iteration
@@ -114,4 +114,11 @@ comms:
 - at: 2027-01-01 14:11
   from: chaba
   text: 'tony-omen defers: fleet devin daily completed cap reached (~588m until ICT reset)'
+- at: 2027-01-01 14:14
+  from: devin
+  text: 'Root cause refined during implementation: deploy-runner-tools --check is NOT blind — it correctly reports
+    the 13 pinned tools in sync. The persistent violations are classes with NO automated remediation by design:
+    (a) tool-pin CHECKOUT sha = stale chaba clone, owned by chaba-repo-sync.timer (fleet-repo-sync --check can''t
+    detect drift — its pull task is skipped in check mode); (b) local-bin drift on delivery:manual leaf tools (yt-vtt-dub.py,
+    tony-dell-mcp-health.sh, yt-live.sh) — sync-runner-tool'
 ref: OPS-3957
