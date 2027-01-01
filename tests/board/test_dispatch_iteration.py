@@ -1151,5 +1151,98 @@ class Feedback(unittest.TestCase):
         self.assertEqual(rec["note"], "policy edit")
 
 
+class SubLineScheduler(unittest.TestCase):
+    """OPS-3936: between-iteration sub-lines get cadence-gated
+    would-run-subline proposals; per-tick/string entries stay silent."""
+
+    def _repo(self, td: str, sub_lines) -> Path:
+        repo = Path(td)
+        p = (repo / "docs" / "ssot" / "infrastructure"
+             / "ssot.production-lines.yml")
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(
+            "lines:\n  intake-services:\n    sub_lines:\n"
+            + "".join(
+                f"      - {s}\n" if isinstance(s, str)
+                else "      - id: %s\n        phase: %s\n"
+                     "        cadence: %s\n" % (s["id"], s["phase"],
+                                               s["cadence"])
+                for s in sub_lines))
+        return repo
+
+    def test_cadence_seconds(self):
+        self.assertEqual(di._cadence_seconds("daily"), 86400)
+        self.assertEqual(di._cadence_seconds("weekly"), 604800)
+        self.assertEqual(di._cadence_seconds("2h"), 7200)
+        self.assertEqual(di._cadence_seconds("30m"), 1800)
+        self.assertEqual(di._cadence_seconds("7d"), 604800)
+        self.assertIsNone(di._cadence_seconds("soon"))
+        self.assertIsNone(di._cadence_seconds(None))
+
+    def test_sub_lines_filters_phase_and_cadence(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo(td, [
+                "sweeps: answer-sweep",
+                {"id": "hygiene-audit", "phase": "between-iteration",
+                 "cadence": "daily"},
+                {"id": "per-tick-thing", "phase": "per-tick",
+                 "cadence": "daily"},
+                {"id": "no-cadence", "phase": "between-iteration",
+                 "cadence": ""},
+            ])
+            subs = di._sub_lines(repo)
+        self.assertEqual([s["key"] for s in subs],
+                         ["intake-services/hygiene-audit"])
+        self.assertEqual(subs[0]["cadence_s"], 86400)
+
+    def test_due_gates_on_last_proposed(self):
+        sl = {"key": "intake-services/hygiene-audit",
+              "line": "intake-services/hygiene-audit", "id": "hygiene-audit",
+              "phase": "between-iteration", "cadence_s": 86400,
+              "cadence": "daily", "cost": "zero", "emits": []}
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo(td, [
+                {"id": "hygiene-audit", "phase": "between-iteration",
+                 "cadence": "daily"}])
+            state = Path(td) / "state"
+            state.mkdir()
+            # never proposed -> due
+            self.assertEqual(len(di._due_sublines(repo, {}, NOW)), 1)
+            # proposed 1h ago -> not due (cadence 24h)
+            recent = {"intake-services/hygiene-audit":
+                      {"last_proposed": (NOW - timedelta(hours=1))
+                       .isoformat()}}
+            self.assertEqual(di._due_sublines(repo, recent, NOW), [])
+            # proposed 25h ago -> due again
+            old = {"intake-services/hygiene-audit":
+                   {"last_proposed": (NOW - timedelta(hours=25))
+                    .isoformat()}}
+            self.assertEqual(len(di._due_sublines(repo, old, NOW)), 1)
+
+    def test_decide_emits_would_run_subline(self):
+        sl = {"key": "intake-services/hygiene-audit",
+              "line": "intake-services/hygiene-audit", "id": "hygiene-audit",
+              "phase": "between-iteration", "cadence_s": 86400,
+              "cadence": "daily", "cost": "zero",
+              "emits": ["focus-inbox"]}
+        p = payloads()
+        plan = di.decide([], p, {}, sublines_due=[sl])["plan"]
+        subs = [x for x in plan if x["kind"] == "subline"]
+        self.assertEqual(len(subs), 1)
+        self.assertEqual(subs[0]["verdict"], "would-run-subline")
+        self.assertEqual(subs[0]["line"], "intake-services/hygiene-audit")
+        # and nothing when not due
+        plan2 = di.decide([], p, {}, sublines_due=[])["plan"]
+        self.assertFalse(any(x["kind"] == "subline" for x in plan2))
+
+    def test_state_roundtrip(self):
+        with tempfile.TemporaryDirectory() as td:
+            state = Path(td)
+            di._save_sublines_state(state, {"a/b": {"last_proposed": "x"}})
+            self.assertEqual(di._load_sublines_state(state),
+                             {"a/b": {"last_proposed": "x"}})
+            self.assertEqual(di._load_sublines_state(Path(td) / "nope"), {})
+
+
 if __name__ == "__main__":
     unittest.main()
