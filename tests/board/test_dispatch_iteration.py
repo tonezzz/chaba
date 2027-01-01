@@ -937,6 +937,47 @@ lines:
         self.assertEqual(p["verdict"], "would-card")
         self.assertIn("findings=3", p["reason"])
 
+    def test_dry_run_rotates_assess_window(self):
+        # OPS-3956: >DRYRUN_MAX findings must all get assessed across
+        # consecutive ticks — fixed plan order used to starve the tail.
+        drifts = [card(f"runner-auto-h{i}", column="review",
+                       action={"status": "idle"}) for i in range(5)]
+        fetch = FakeFetch(self._routes(*drifts))
+        seen = set()
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo(td)
+            sd = Path(td) / "state"
+            for _ in range(3):
+                rec = di.run_once("http://test", repo, fetch=fetch,
+                                  state_dir=sd, dry_run=True,
+                                  dry_runner=self._runner())
+                for p in rec["decision"]["plan"]:
+                    wa = p.get("would_apply") or {}
+                    if wa.get("playbook"):
+                        seen.add(p["id"])
+        self.assertEqual(seen, {f"runner-auto-h{i}" for i in range(5)})
+
+    def test_assess_clean_streak_escalates_to_would_card(self):
+        # OPS-3957: check stays clean while the finding remains open —
+        # the drift class is outside the playbook's coverage; escalate
+        # after ASSESS_CLEAN_MAX instead of refiring forever.
+        drift = card("runner-auto-idc03", column="review",
+                     action={"status": "idle"})
+        fetch = FakeFetch(self._routes(drift))
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo(td)
+            sd = Path(td) / "state"
+            rec = None
+            for _ in range(di.ASSESS_CLEAN_MAX + 1):
+                rec = di.run_once("http://test", repo, fetch=fetch,
+                                  state_dir=sd, dry_run=True,
+                                  dry_runner=self._runner(changed=0))
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        p = plan["runner-auto-idc03"]
+        self.assertEqual(p["verdict"], "would-card")
+        self.assertIn("outside this playbook",
+                      p["reason"])
+
     def test_env_flag_enables_dry_run(self):
         drift = card("runner-auto-idc02", column="review",
                      action={"status": "idle"})

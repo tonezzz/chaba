@@ -307,6 +307,13 @@ APPLY_RUNNER_TOOLS_ENV = "DISPATCH_ITERATION_APPLY_RUNNER_TOOLS"
 # then block + surface for human triage.
 APPLY_MAX = int(os.environ.get("DISPATCH_ITERATION_APPLY_MAX", "5"))
 APPLY_FAIL_MAX = int(os.environ.get("DISPATCH_ITERATION_APPLY_FAIL_MAX", "3"))
+# OPS-3957: a finding whose --check stays clean while the card remains
+# open is drift the mapped playbook cannot see (checkout-sha staleness,
+# local-bin/manual-delivery drift, probe disagreement). After
+# ASSESS_CLEAN_MAX consecutive clean checks, escalate to would-card
+# instead of refiring would-assess-drift forever.
+ASSESS_CLEAN_MAX = int(os.environ.get(
+    "DISPATCH_ITERATION_ASSESS_CLEAN_MAX", "24"))
 
 
 def _load_apply_state(state_dir: Path | None) -> dict:
@@ -457,9 +464,15 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
     policy = _actuation_policy(repo)
     a_state = _load_apply_state(state_dir)
     results = []
-    for p in plan:
-        if p.get("verdict") != "would-assess-drift":
-            continue
+    # OPS-3956: rotate the assessment window — plan order is stable, so
+    # a fixed DRYRUN_MAX starved every finding past the cap permanently.
+    # Rotating by iteration gives each finding a turn within
+    # ceil(n/DRYRUN_MAX) ticks.
+    assess = [p for p in plan if p.get("verdict") == "would-assess-drift"]
+    if len(assess) > DRYRUN_MAX and iteration:
+        start = iteration % len(assess)
+        assess = assess[start:] + assess[:start]
+    for p in assess:
         cid = p.get("id") or ""
         hit = _policy_for_card(cid, policy)
         rel = hit[1]["playbook"] if hit else _dryrun_playbook_for(cid)
@@ -474,6 +487,20 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
         res["id"] = cid
         p["would_apply"] = res
         results.append(res)
+        # OPS-3957: consecutive clean checks on a still-open finding
+        # mean the mapped playbook can't see the drift class — escalate
+        # after ASSESS_CLEAN_MAX instead of refiring forever.
+        st = a_state.get(cid) or {"applies": 0, "fails": 0, "clean": 0}
+        st["clean"] = st.get("clean", 0) + 1 \
+            if res.get("rc") == 0 and res.get("changed", 0) == 0 else 0
+        a_state[cid] = st
+        if st["clean"] >= ASSESS_CLEAN_MAX:
+            p["would_apply"]["apply_blocked"] = (
+                f"check clean {st['clean']} consecutive ticks but "
+                "finding still open — drift class outside this "
+                "playbook's coverage (checkout-sha/local-bin/manual "
+                "delivery) — needs repo-sync or manual triage")
+            p["apply_blocked"] = True
         # Stage-2 gate: policy mode=apply + apply_env armed + check
         # proved bounded drift -> real apply, same host scope. Apply
         # escalation (OPS-3927): streak caps stop infinite refire on
