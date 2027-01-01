@@ -783,7 +783,8 @@ def _prior_verdicts(state_dir: Path, limit: int = 200) -> dict:
 
 
 def decide(items: list[dict], payloads: dict,
-           card_by_id: dict, prior: dict | None = None) -> dict:
+           card_by_id: dict, prior: dict | None = None,
+           repo: Path | None = None) -> dict:
     """Score items and emit the shadow activation plan.
 
     Phase 3: urgency (priority + accelerating age + failure/blocked
@@ -894,9 +895,23 @@ def decide(items: list[dict], payloads: dict,
             except Exception:
                 continue
             lane = lane if isinstance(lane, str) else (lane or [""])[0]
-            target = CLASSIFY_LANE_TO_LINE.get(str(lane).strip())
+            lane = str(lane).strip()
+            target = CLASSIFY_LANE_TO_LINE.get(lane)
             if not target or target == p["line"]:
                 continue
+            # Queue-fidelity gate (OPS-3866): classify_lane's free_lane
+            # is only half the contract — queue-time envelope staging
+            # refuses mutating/code-intent cards, and the devin fallback
+            # then re-pins executor=devin. Proposing a reroute the queue
+            # would refuse is a false positive; verify the envelope can
+            # actually stage before emitting would-reroute.
+            if lane == "free_lane":
+                try:
+                    if not _dispatch_repos.lane_envelope_plan(
+                            card, lane, repo or REPO_DEFAULT):
+                        continue
+                except Exception:
+                    continue
             s = slots.get(target)
             if not s or s["open"] <= 0:
                 continue
@@ -963,7 +978,7 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
     cards = ((payloads.get("cards") or {}).get("cards")) or []
     card_by_id = {c.get("id"): c for c in cards if isinstance(c, dict)}
     prior = _prior_verdicts(state_dir) if write_ledger else {}
-    decision = decide(items, payloads, card_by_id, prior=prior)
+    decision = decide(items, payloads, card_by_id, prior=prior, repo=repo)
 
     # Board-pipeline assessment (OPS-3866): queued>0 with zero claims
     # is a stall, not a quiet board — streak it and surface it.
