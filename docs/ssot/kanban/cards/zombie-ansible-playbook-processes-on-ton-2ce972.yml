@@ -1,7 +1,7 @@
 id: zombie-ansible-playbook-processes-on-ton-2ce972
 title: Zombie ansible-playbook processes on tony-dell (9h/23h elapsed) — likely source of runner-auto drift
 column: doing
-updated: 2027-01-01 22:28
+updated: 2027-01-01 22:29
 priority: high
 tags:
 - ansible
@@ -378,6 +378,13 @@ comms:
   from: chaba
   text: 'stagnation gate: replan (noul p=0.3823560542044125 choice=replan backends={''noul'': ''jevos'', ''choice'':
     ''jevos''}) — job still running, watching'
+- at: 2027-01-01 22:29
+  from: devin
+  text: 'DONE — root cause: subprocess.run(timeout=N) kills only the direct child; ansible forked workers orphan
+    to PPID=1 and block forever on result pipes (anon_pipe_write). Card PIDs were already gone post-reboot; found+SIGTERMd
+    4 live converge-check orphans (systemd-governance --check x4 hosts, ~7h). Fix commit 4470cd6b364: timeout -k
+    30 group-kill wrapper at all 6 bounded ansible spawn sites (converge-check, config-drift-audit, dispatch_iteration
+    x3, net-wedge-watchdog, ansible-doctor, disk-trend-wa'
 ref: OPS-3913
 spec_verified: '2026-12-31'
 claim:
