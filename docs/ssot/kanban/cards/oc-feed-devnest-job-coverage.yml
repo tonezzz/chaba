@@ -1,0 +1,99 @@
+id: oc-feed-devnest-job-coverage
+title: Audit scripts/devnest producers not declared in ssot.jobs.yml
+column: backlog
+updated: 2027-01-01 20:17
+priority: medium
+tags:
+- opencode-lane
+- feedstock
+- OPS-3940
+spec: 'Read-only report: list scripts/devnest/*.py files and check whether each filename is referenced by any exec:,
+  condition_path:, or note: field under docs/ssot/infrastructure/ssot.jobs.yml. Emit the undeclared-script list
+  with sizes and last git-log dates, plus verbatim citations for declared ones sampled. No edits.'
+action:
+  type: dispatch
+  repo: chaba
+  model: litellm/gemini-3.5-flash-lite
+  executor: opencode
+  agent_profile: ssot-research
+  artifact: evals/opencode-lane/out/oc-feed-devnest-job-coverage.json
+  task_class: report
+  lane: free_lane
+  lane_envelope:
+    id: oc-feed-devnest-job-coverage
+    card: oc-feed-devnest-job-coverage
+    task_class: report
+    stage: S1
+    target_host: con01
+    executor: opencode
+    profile: ssot-research
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/oc-feed-devnest-job-coverage.json
+      schema: 'evals/opencode-lane/profiles/ssot-research/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ssot-research/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  touched_paths:
+  - docs/ssot/infrastructure/ssot.jobs.yml
+  - scripts/devnest
+  status: queued
+  queued_at: 1798809435
+ref: OPS-3990
+comms:
+- at: 2027-01-01 20:17
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 20:17
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 20:17
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): os-update-scheduled-cadence-20261222 (docs/ssot/infrastructure/ssot.jobs.yml)
+    — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 20:17
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-01 20:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-status-signals'' (review/done shares emit, field)'
+- at: 2027-01-01 20:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares edit,
+    git)'
+- at: 2027-01-01 20:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''job-run-index'' (backlog/idle shares date)'
+- at: 2027-01-01 20:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-set-fcf-scorer-consumer'' (backlog/queued shares field)'
+- at: 2027-01-01 20:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares devnest,
+    git)'
+- at: 2027-01-01 20:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-research-repo-create'' (backlog/idle shares exec, infrastructure)'
