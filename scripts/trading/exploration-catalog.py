@@ -373,6 +373,7 @@ def _merge_entry(entries: dict[str, dict[str, Any]], cid: str, payload: dict[str
             "trl_stage": payload.get("trl_stage"),
             "trl_artifact_verified": bool(payload.get("trl_artifact_verified", False)),
             "status": payload.get("status") or "",
+            "data_ready_after": payload.get("data_ready_after"),
             "evidence_summary": payload.get("evidence_summary") or "",
             "next_action": payload.get("next_action") or "",
             "revisit_after": payload.get("revisit_after"),
@@ -712,17 +713,28 @@ def build_catalog(
             next_action = "Forward paper/holdout active — wait for OOS maturation and file TRL stage-6/7 artifacts."
         elif st == "candidate":
             active_reg_ids.add(sid)
-            has_eval = bool(s.get("evaluation") or s.get("decision") or s.get("status_reason"))
-            if has_eval:
-                step = 4
-                if trl_stage_n is None:
-                    trl_stage_n = 2
-                next_action = "Complete PIT/cost/stress validation or promote sub-signal to forward paper."
-            else:
-                step = 3
+            dra = s.get("data_ready_after")
+            if dra and str(dra) > date.today().isoformat():
+                # OPS-3819 item 2: data-gated candidates self-report —
+                # not yet scoring-eligible, accumulating feed history.
+                step = 2
                 if trl_stage_n is None:
                     trl_stage_n = 1
-                next_action = "Run cheapest honest screen under flat-15bps-side + clustered inference."
+                next_action = (f"Data gate until {dra} — accumulating "
+                               "feed history; score when eligible "
+                               "(god-wave.py --eligible).")
+            else:
+                has_eval = bool(s.get("evaluation") or s.get("decision") or s.get("status_reason"))
+                if has_eval:
+                    step = 4
+                    if trl_stage_n is None:
+                        trl_stage_n = 2
+                    next_action = "Complete PIT/cost/stress validation or promote sub-signal to forward paper."
+                else:
+                    step = 3
+                    if trl_stage_n is None:
+                        trl_stage_n = 1
+                    next_action = "Run cheapest honest screen under flat-15bps-side + clustered inference."
         else:
             step = 2
             next_action = "Clarify status and pre-register exact rules."
@@ -739,6 +751,7 @@ def build_catalog(
                 "trl_stage": trl_stage_n,
                 "trl_artifact_verified": trl_verified,
                 "status": f"registry:{st}",
+                "data_ready_after": s.get("data_ready_after"),
                 "evidence_summary": _one_line(ev),
                 "next_action": next_action,
                 "jobs": jobs_by_canon.get(cid, []),

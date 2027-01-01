@@ -85,6 +85,13 @@ def _build_fixture_repo(root: Path) -> None:
                     "status": "candidate",
                     "asset_class": "thai-equities",
                 },
+                {
+                    "id": "gated-cand",
+                    "name": "Data-Gated Candidate",
+                    "status": "candidate",
+                    "asset_class": "thai-equities",
+                    "data_ready_after": "2999-01-01",
+                },
             ],
         },
     )
@@ -281,6 +288,12 @@ class TestExplorationCatalogFixture(unittest.TestCase):
         self.assertNotIn("buyback", by_id)
         self.assertEqual(by_id["screen-item"]["scientific_step"], 4)
         self.assertEqual(by_id["unscored-cand"]["scientific_step"], 3)
+        # OPS-3819: data_ready_after in the future gates the candidate
+        # back to speculation until its accumulation window closes.
+        self.assertEqual(by_id["gated-cand"]["scientific_step"], 2)
+        self.assertIn("Data gate", by_id["gated-cand"]["next_action"])
+        self.assertEqual(by_id["gated-cand"]["data_ready_after"],
+                         "2999-01-01")
         self.assertEqual(by_id["dividend_declaration"]["scientific_step"], 2)
         self.assertEqual(by_id["trading-meta-policy-chess-layer"]["scientific_step"], 2)
         self.assertEqual(by_id["nb10-raw"]["scientific_step"], 1)
@@ -300,7 +313,9 @@ class TestExplorationCatalogFixture(unittest.TestCase):
         self.assertNotIn("set-sector-paper", drift["uncataloged_paper_jobs"])
         self.assertNotIn("set-factor-paper", drift["uncataloged_paper_jobs"])
         self.assertNotIn("buyback-watch", drift["uncataloged_paper_jobs"])
-        self.assertEqual(drift["registry_missing_trl"], ["set-buyback-announcement", "unscored-cand"])
+        self.assertEqual(drift["registry_missing_trl"],
+                         ["gated-cand", "set-buyback-announcement",
+                          "unscored-cand"])
         self.assertEqual(drift["event_promote_not_in_trl"], ["ma_announcement"])
         self.assertEqual([x["id"] for x in drift["parked_past_due"]], ["old-parked"])
         self.assertEqual([x["id"] for x in drift["uncataloged_active_cards"]], ["trading-new-untracked-card"])
