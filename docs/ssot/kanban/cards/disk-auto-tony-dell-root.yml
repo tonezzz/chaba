@@ -9,13 +9,13 @@ tags:
 generated: disk-trend-watch
 area: monitoring
 priority: high
-note: '84% used, growing 5.4 GiB/day -> full in ~6.3d top grower 24h: /home/tony/.cache +0.4 GiB, /home/tony/.cache/restic/
+note: '83% used, growing 5.4 GiB/day -> full in ~6.6d top grower 24h: /home/tony/.cache +0.4 GiB, /home/tony/.cache/restic/
   +0.3 GiB'
 help: 'Free space or slow the growth — check the top growers in reports/disk-trend/disk-trend.yml. Responder loop
   (OPS-2013): 1) ansible/playbooks/disk-dig.yml --limit <host> for the whale-hunt report, 2) disk-remediate.yml
   --check then -e disk_remediate_apply=true for rebuildable caches (uv/pip/journal/Chrome-SW/devin sessions.db),
   3) archive-offload.yml for archival candidates (rclone copy -> check -> delete, approval-gated).'
-updated: '2027-01-01'
+updated: 2027-01-01 20:27
 ansible: ansible/playbooks/disk-remediate.yml
 comms:
 - at: 2026-12-30 13:43
@@ -26,3 +26,10 @@ comms:
   from: chaba
   text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
     and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 20:27
+  from: devin
+  text: 'DIAGNOSIS 2027-01-01 (devin): / is 84% (175G/220G, 35G free), card measured +5.4GiB/day. Breakdown: ~/CascadeProjects=58G
+    of which ~36 dispatch/chaba worktrees @ ~810M each = ~29G; ~/.local/share/devin=12G (cli/backups 3.1G, session-recall
+    1.7G, _versions 1.1G, summaries ~1G); ~/.cache=3.3G; journal only 245M; docker ~2.7G. ROOT CAUSE: dispatch worktree
+    churn — each wt is a full repo checkout (docs/=384M), ~10-25 created/day (~8-20G/day). git-worktree-gc.sh runs
+    daily 04:30 (verified ran 10:12 t'
