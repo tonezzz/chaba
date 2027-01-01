@@ -13148,6 +13148,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     DISPATCH_ITERATION_DRYRUN_MAX: '3'
     DISPATCH_ITERATION_DRYRUN_TIMEOUT: '600'
     DISPATCH_ITERATION_APPLY_RUNNER_TOOLS: '1'
+    DISPATCH_ITERATION_APPLY_LOCAL_BIN_CONVERGE: '1'
   note: >-
     Stage-1 ansible actuation of the production-line complex (card
     iteration-stage-1-ansible-dry-run-actuat-9c7e39 OPS-3876; parent
@@ -13171,6 +13172,18 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     halves detect->apply latency; worst-case 3x10min checks still
     fits the 30m timeout and systemd skips overlap. Lanes unaffected
     — actuation proposes/applies infra drift only, never dispatches.
+    OPS-3866 sensor-mismatch fix (card
+    runner-drift-sensor-mismatch-deploy-runn-cbb798, 2027-01-02):
+    runner-auto-* findings now check EVERY matching policy row —
+    deploy-runner-tools (pinned tools, canonical origin/master basis),
+    local-bin-repo-converge (manifest deploys[] local-bin drift,
+    apply armed via DISPATCH_ITERATION_APPLY_LOCAL_BIN_CONVERGE —
+    copy-only converge, same blast-radius class as runner-tools),
+    and fleet-repo-sync (checkout-sha/staleness detectors —
+    check-only until DISPATCH_ITERATION_APPLY_FLEET_REPO_SYNC is
+    deliberately armed; its apply runs git-safe-pull on exec
+    checkouts). A finding is clean only when all mapped checks show
+    changed=0.
 - id: iteration-retro
   name: Dispatch-iteration Phase-4 retro — plan-vs-actual metrics (OPS-3866)
   host: idc03

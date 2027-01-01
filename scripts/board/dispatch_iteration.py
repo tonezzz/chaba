@@ -308,16 +308,31 @@ def _actuation_policy(repo: Path) -> dict:
     return policy
 
 
-def _policy_for_card(cid: str, policy: dict) -> tuple[str, dict] | None:
-    """First policy row whose card_classes regex matches the card id."""
+def _policy_rows_for_card(cid: str, policy: dict) -> list:
+    """ALL policy rows whose card_classes regex matches the card id, in
+    table order (first = primary/owner). A drift finding can span
+    several remediation surfaces — e.g. runner-auto-<host> bootstrap
+    violations split across deploy-runner-tools (installed tools),
+    local-bin-repo-converge (deploys-registry drift) and fleet-repo-sync
+    (checkout sha / clone staleness) — so actuation checks every mapped
+    playbook instead of only the first match (OPS-3866 sensor-mismatch
+    card runner-drift-sensor-mismatch-deploy-runn-cbb798)."""
+    out = []
     for key, row in policy.items():
         for pat in row.get("card_classes") or []:
             try:
                 if re.search(str(pat), cid or ""):
-                    return key, row
+                    out.append((key, row))
+                    break
             except re.error:
                 continue
-    return None
+    return out
+
+
+def _policy_for_card(cid: str, policy: dict) -> tuple[str, dict] | None:
+    """First (primary) policy row whose card_classes match the card id."""
+    rows = _policy_rows_for_card(cid, policy)
+    return rows[0] if rows else None
 
 
 def _dryrun_playbook_for(cid: str, policy: dict | None = None) -> str | None:
@@ -528,18 +543,10 @@ def run_playbook_audit(repo: Path, playbook_rel: str,
     return res
 
 
-def _is_applyable(cid: str, playbook_rel: str,
-                  policy: dict | None = None,
-                  repo: Path | None = None) -> bool:
-    """Stage-2 apply gate, generalized (OPS-3925): the card's policy
-    row must be mode=apply, its apply_env flag set, and the check's
-    changed count within max_changes. deploy-runner-tools stays the
-    only armed row."""
-    hit = _policy_for_card(cid, policy or {})
-    if not hit:
-        return False
-    _key, row = hit
-    if row.get("mode") != "apply":
+def _row_applyable(row: dict | None, playbook_rel: str) -> bool:
+    """Stage-2 apply gate for ONE policy row: mode=apply + apply_env
+    flag set + the row's playbook is the one that was checked."""
+    if not isinstance(row, dict) or row.get("mode") != "apply":
         return False
     env = str(row.get("apply_env") or "")
     if env and os.environ.get(env) != "1":
@@ -547,14 +554,29 @@ def _is_applyable(cid: str, playbook_rel: str,
     return str(row.get("playbook") or "") == playbook_rel
 
 
+def _is_applyable(cid: str, playbook_rel: str,
+                  policy: dict | None = None,
+                  repo: Path | None = None) -> bool:
+    """Stage-2 apply gate, generalized (OPS-3925): the card's primary
+    policy row must be mode=apply, its apply_env flag set, and the
+    check's changed count within max_changes. deploy-runner-tools stays
+    the only armed row."""
+    hit = _policy_for_card(cid, policy or {})
+    if not hit:
+        return False
+    return _row_applyable(hit[1], playbook_rel)
+
+
+def _row_max_changes(row: dict | None) -> int:
+    try:
+        return int((row or {}).get("max_changes") or 0)
+    except (TypeError, ValueError):
+        return 0
+
+
 def _apply_max_changes(cid: str, policy: dict) -> int:
     hit = _policy_for_card(cid, policy)
-    if hit:
-        try:
-            return int(hit[1].get("max_changes") or 0)
-        except (TypeError, ValueError):
-            return 0
-    return 0
+    return _row_max_changes(hit[1]) if hit else 0
 
 
 def run_playbook_apply(repo: Path, playbook_rel: str,
@@ -635,30 +657,71 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
     if len(assess) > DRYRUN_MAX and iteration:
         start = iteration % len(assess)
         assess = assess[start:] + assess[:start]
+    checks_run = 0
     for p in assess:
         cid = p.get("id") or ""
-        hit = _policy_for_card(cid, policy)
-        rel = p.get("playbook_rel") \
-            or (hit[1]["playbook"] if hit else _dryrun_playbook_for(cid))
-        if rel is None:
+        explicit_rel = p.get("playbook_rel")
+        # (skey, row, rel, apply_var) per mapped check. Explicit
+        # playbook_rel items (census pairs, audit-remediate) stay
+        # single-playbook — their apply gate still resolves by card id.
+        # Drift findings check EVERY matching policy row so a finding
+        # whose violations span several remediation surfaces gets
+        # evidence from each (sensor-mismatch fix).
+        pairs = []
+        if explicit_rel:
+            pairs.append((None, None, explicit_rel, p.get("apply_var")))
+        else:
+            seen_pb = set()
+            for key, row in _policy_rows_for_card(cid, policy):
+                rel = row.get("playbook")
+                if not rel or rel in seen_pb:
+                    continue
+                seen_pb.add(rel)
+                pairs.append((key, row, rel,
+                              row.get("apply_var") or p.get("apply_var")))
+            if not pairs:
+                fb = _dryrun_playbook_for(cid)
+                if fb:
+                    pairs.append((None, None, fb, p.get("apply_var")))
+        if not pairs or not pairs[0][2]:
             p["would_apply"] = {"skipped": "no check-mode playbook mapped"}
             continue
-        if len(results) >= DRYRUN_MAX:
-            p["would_apply"] = {"skipped": f"dry-run cap {DRYRUN_MAX}/tick"}
-            continue
         limit = p.get("host_limit") or _dryrun_limit(cid)
-        res = run_playbook_check(repo, rel, limit=limit,
-                                 apply_var=p.get("apply_var"),
-                                 runner=runner)
-        res["id"] = cid
-        p["would_apply"] = res
-        results.append(res)
+        item_results = []
+        for skey, _row, rel, avar in pairs:
+            if checks_run >= DRYRUN_MAX:
+                res = {"playbook": rel,
+                       "skipped": f"dry-run cap {DRYRUN_MAX}/tick"}
+            else:
+                res = run_playbook_check(repo, rel, limit=limit,
+                                         apply_var=avar, runner=runner)
+                res["id"] = cid
+                if skey:
+                    res["policy"] = skey
+                # Only real ansible invocations consume the per-tick
+                # budget — a missing-playbook skip is a repo error, not
+                # a fleet probe.
+                if res.get("playbook"):
+                    checks_run += 1
+                results.append(res)
+            item_results.append((skey, _row, res))
+        p["would_apply"] = item_results[0][2]
+        if len(item_results) > 1:
+            p["would_apply_extra"] = [r for _s, _r, r in item_results[1:]]
         # OPS-3957: consecutive clean checks on a still-open finding
-        # mean the mapped playbook can't see the drift class — escalate
-        # after ASSESS_CLEAN_MAX instead of refiring forever.
+        # mean every mapped playbook can't see the drift class —
+        # escalate after ASSESS_CLEAN_MAX instead of refiring forever.
+        # The streak only advances when ALL mapped checks produced a
+        # verdict this tick; a capped/skipped check pauses it (partial
+        # coverage is not evidence of clean).
         st = a_state.get(cid) or {"applies": 0, "fails": 0, "clean": 0}
-        st["clean"] = st.get("clean", 0) + 1 \
-            if res.get("rc") == 0 and res.get("changed", 0) == 0 else 0
+        plays = st.setdefault("plays", {})
+        complete = all(r.get("rc") is not None or "error" in r
+                       for _s, _r, r in item_results)
+        if complete:
+            st["clean"] = st.get("clean", 0) + 1 \
+                if all(r.get("rc") == 0 and r.get("changed", 0) == 0
+                       for _s, _r, r in item_results) else 0
         a_state[cid] = st
         # audit-remediate items verify via the AUDIT cadence (up to
         # 168 ticks), not the check — post-apply clean checks are the
@@ -670,38 +733,57 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
         if clean_escalate:
             p["would_apply"]["apply_blocked"] = (
                 f"check clean {st['clean']} consecutive ticks but "
-                "finding still open — drift class outside this "
-                "playbook's coverage (checkout-sha/local-bin/manual "
-                "delivery) — needs repo-sync or manual triage")
+                "finding still open — drift class outside every "
+                "mapped playbook's coverage (checkout-sha/local-bin/"
+                "manual delivery) — needs repo-sync or manual triage")
             p["apply_blocked"] = True
-        # Stage-2 gate: policy mode=apply + apply_env armed + check
-        # proved bounded drift -> real apply, same host scope. Apply
-        # escalation (OPS-3927): streak caps stop infinite refire on
-        # persistent drift or repeated failure.
-        max_chg = _apply_max_changes(cid, policy)
-        if apply and _is_applyable(cid, rel, policy=policy, repo=repo) \
-                and res.get("rc") == 0 and max_chg > 0 \
-                and 0 < res.get("changed", 0) <= max_chg:
-            st = a_state.get(cid) or {"applies": 0, "fails": 0}
-            if st.get("applies", 0) >= APPLY_MAX \
-                    or st.get("fails", 0) >= APPLY_FAIL_MAX:
-                p["would_apply"]["apply_blocked"] = (
-                    f"apply streak cap (applies={st.get('applies')} "
-                    f"fails={st.get('fails')}) — needs human triage")
-                p["apply_blocked"] = True
+        # Stage-2 gate per mapped playbook: policy mode=apply +
+        # apply_env armed + check proved bounded drift -> real apply,
+        # same host scope. Apply escalation (OPS-3927): streak caps
+        # stop infinite refire on persistent drift or repeated
+        # failure. The primary (first) check keeps the legacy
+        # top-level applies/fails counters; secondary playbooks get
+        # per-row slots under plays.<policy-key>.
+        for idx, (skey, row, res) in enumerate(item_results):
+            rel = res.get("playbook") or pairs[idx][2]
+            if explicit_rel:
+                applyable = apply and _is_applyable(
+                    cid, rel, policy=policy, repo=repo)
+                max_chg = _apply_max_changes(cid, policy)
             else:
-                ares = run_playbook_apply(repo, rel, card_id=cid,
-                                          limit=limit,
-                                          runner=apply_runner,
-                                          apply_var=p.get("apply_var"))
-                res["applied"] = ares
+                applyable = apply and _row_applyable(row, rel)
+                max_chg = _row_max_changes(row)
+            if not (applyable and res.get("rc") == 0 and max_chg > 0
+                    and 0 < res.get("changed", 0) <= max_chg):
+                continue
+            pst = st if idx == 0 else plays.setdefault(
+                skey or rel, {"applies": 0, "fails": 0})
+            if pst.get("applies", 0) >= APPLY_MAX \
+                    or pst.get("fails", 0) >= APPLY_FAIL_MAX:
+                res["apply_blocked"] = (
+                    f"apply streak cap (applies={pst.get('applies')} "
+                    f"fails={pst.get('fails')}) — needs human triage")
+                p["apply_blocked"] = True
+                p["would_apply"].setdefault(
+                    "apply_blocked",
+                    f"{rel}: {res['apply_blocked']}"
+                    if idx else res["apply_blocked"])
+                continue
+            ares = run_playbook_apply(repo, rel, card_id=cid,
+                                      limit=limit,
+                                      runner=apply_runner,
+                                      apply_var=pairs[idx][3])
+            res["applied"] = ares
+            if idx == 0:
                 p["applied"] = ares
-                if ares.get("rc") == 0:
-                    st["applies"] = st.get("applies", 0) + 1
-                    st["fails"] = 0
-                else:
-                    st["fails"] = st.get("fails", 0) + 1
-                a_state[cid] = st
+            else:
+                p.setdefault("applied_extra", []).append(
+                    {"playbook": rel, "result": ares})
+            if ares.get("rc") == 0:
+                pst["applies"] = pst.get("applies", 0) + 1
+                pst["fails"] = 0
+            else:
+                pst["fails"] = pst.get("fails", 0) + 1
     _save_apply_state(state_dir, a_state)
     # Scheduled canaries: converge playbooks double as drift detectors —
     # a --check that reports changed>0 IS the finding, card or not.

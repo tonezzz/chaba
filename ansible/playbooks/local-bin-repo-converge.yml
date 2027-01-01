@@ -10,10 +10,17 @@
 # the runner bootstrap local-bin sha check flagged it (runner-auto-*
 # review cards, 2026-12-31/2027-01-01).
 #
-# Data-driven: the deploy list is computed per host from the manifest
-# on the controller — no per-host hardcoded lists, so new manifest
-# entries converge automatically once their `deploy` mentions manual.
-# Entries already ansible-covered (deploy: ansible:*) are skipped.
+# Data-driven: the deploy list is computed per host from the manifest —
+# no per-host hardcoded lists, so new manifest entries converge
+# automatically once their `deploy` mentions manual. Entries already
+# ansible-covered (deploy: ansible:*-base.yml etc.) are skipped.
+#
+# Canonical basis (card runner-drift-sensor-mismatch-deploy-runn-cbb798):
+# the manifest AND sources are staged at origin/master by
+# scripts/devin/stage-canonical-tooling.py — the same reference
+# runner-fleet-health.py's local-bin check judges against (want = sha256
+# of the source blob at origin/master). Copying worktree bytes made
+# --check blind whenever the controller checkout lagged master.
 #
 # macOS is excluded (deploy-runner-tools convention): tony-macbook
 # entries keep their existing delivery (LaunchAgent/base playbook or
@@ -35,10 +42,31 @@
   become: false  # user-owned ~/.local/bin — same scope as deploy-runner-tools
 
   vars:
-    _lbr_manifest: "{{ lookup('file', playbook_dir ~ '/../../scripts/devin/runner-tooling.manifest.json') | from_json }}"
-    _lbr_repo_root: "{{ playbook_dir }}/../.."
+    _lbr_canonical: >-
+      {{ lookup('pipe', 'python3 ' ~ playbook_dir ~ '/../..'
+         ~ '/scripts/devin/stage-canonical-tooling.py --repo '
+         ~ playbook_dir ~ '/../..' ~ ' --kind deploys') | from_json }}
+    _lbr_manifest: "{{ _lbr_canonical.manifest | default({}) }}"
+    _lbr_repo_root: "{{ _lbr_canonical.source_root | default(playbook_dir ~ '/../..') }}"
 
   tasks:
+    - name: Require readable canonical tooling manifest
+      ansible.builtin.assert:
+        that: _lbr_canonical.ok | default(false) | bool
+        fail_msg: >-
+          stage-canonical-tooling failed: {{ _lbr_canonical.error | default(_lbr_canonical) }}
+          — cannot determine deploys-registry sources
+
+    - name: Report staging basis
+      ansible.builtin.debug:
+        msg: >-
+          deploys sources =
+          {{ 'origin/master canonical' if (_lbr_canonical.canonical | default(false) | bool) else 'WORKTREE FALLBACK (origin/master unavailable)' }}
+          — staged={{ _lbr_canonical.staged | default(0) }}
+          missing={{ (_lbr_canonical.missing | default([])) | length }}
+      run_once: true
+      changed_when: false
+
     - name: Build repo-canonical deploy list for this host
       ansible.builtin.set_fact:
         lbr_deploys: >-

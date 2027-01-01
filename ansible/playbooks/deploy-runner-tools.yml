@@ -1,9 +1,19 @@
 ---
 # deploy-runner-tools.yml — canonical convergence for every pinned runner tool.
 #
-# Source of truth: scripts/devin/runner-tooling.manifest.json (tools map).
-# ansible.builtin.copy is checksum-gated, so a host already in sync is a no-op.
-# The pinned sha256 is verified after the copy (skipped in --check mode).
+# Source of truth: scripts/devin/runner-tooling.manifest.json (tools map),
+# resolved at origin/master by scripts/devin/stage-canonical-tooling.py —
+# the SAME reference the bootstrap audit (runner-fleet-health.py judge,
+# tooling_catalog._blob_sha256) pins against. The controller's working
+# tree is only a fallback for paths absent at origin/master; before this
+# the playbook copied worktree bytes, so a stale/diverged controller
+# checkout made --check measure the wrong reference (installed==stale
+# read changed=0 while the audit kept flagging installed!=pin —
+# card runner-drift-sensor-mismatch-deploy-runn-cbb798).
+#
+# ansible.builtin.copy is checksum-gated, so a host already in sync is a
+# no-op. The pinned sha256 is verified after the copy (skipped in --check
+# mode).
 #
 # Usage (from ansible/):
 #   ansible-playbook playbooks/deploy-runner-tools.yml --check --diff
@@ -21,9 +31,34 @@
 
   vars:
     repo_root: "{{ playbook_dir }}/../.."
-    manifest: "{{ lookup('file', repo_root + '/scripts/devin/runner-tooling.manifest.json') | from_json }}"
+    # lookup('pipe') runs on the controller once per host-vars evaluation;
+    # the stage script's manifest-sha marker makes repeats ~free.
+    _canonical: >-
+      {{ lookup('pipe', 'python3 ' ~ repo_root
+         ~ '/scripts/devin/stage-canonical-tooling.py --repo ' ~ repo_root
+         ~ ' --kind tools') | from_json }}
+    manifest: "{{ _canonical.manifest | default({}) }}"
+    tool_src_root: "{{ _canonical.source_root | default(repo_root) }}"
 
   tasks:
+    - name: Require readable canonical tooling manifest
+      ansible.builtin.assert:
+        that: _canonical.ok | default(false) | bool
+        fail_msg: >-
+          stage-canonical-tooling failed: {{ _canonical.error | default(_canonical) }}
+          — cannot determine pinned tool sources
+
+    - name: Report staging basis
+      ansible.builtin.debug:
+        msg: >-
+          tooling sources =
+          {{ 'origin/master canonical' if (_canonical.canonical | default(false) | bool) else 'WORKTREE FALLBACK (origin/master unavailable)' }}
+          — staged={{ _canonical.staged | default(0) }}
+          fallback={{ (_canonical.fallback | default([])) | length }}
+          missing={{ (_canonical.missing | default([])) | length }}
+      run_once: true
+      changed_when: false
+
     - name: Ensure ~/.local/bin exists
       ansible.builtin.file:
         path: "{{ ansible_facts.user_dir }}/.local/bin"
@@ -33,7 +68,7 @@
 
     - name: Deploy pinned tool only if it drifted
       ansible.builtin.copy:
-        src: "{{ repo_root }}/{{ item.value.source }}"
+        src: "{{ tool_src_root }}/{{ item.value.source }}"
         dest: "{{ ansible_facts.user_dir }}/.local/bin/{{ item.value.dest }}"
         mode: "0755"
       loop: "{{ manifest.tools | dict2items }}"

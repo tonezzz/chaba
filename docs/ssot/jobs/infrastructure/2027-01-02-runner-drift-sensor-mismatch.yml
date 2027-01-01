@@ -1,0 +1,122 @@
+title: runner drift sensor-mismatch fix — canonical origin/master staging + multi-row actuation checks
+date: 2027-01-02
+dispatch: 20270102-062701-bug-found-2026-01-01-iteration
+card: runner-drift-sensor-mismatch-deploy-runn-cbb798
+ref: OPS-3866
+scope: |
+  Bug (found 2026-01-01): the iteration actuation loop ran
+  deploy-runner-tools.yml --check per runner-auto-<host> finding and
+  got changed=0 on idc03/kk-mac/tony-dell while review-sweep kept
+  reporting 'still failing — bootstrap violations' (tool-pin sha
+  mismatches; mn01 runner-agent drifted from canonical origin/master).
+  Root cause: the playbook copied manifest tool sources from the
+  CONTROLLER WORKING TREE while runner-fleet-health.py's bootstrap
+  audit judges installed-vs-origin/master — a stale/diverged
+  controller checkout made --check measure the wrong bytes, so
+  Stage-2 apply could never fire on the drift actually reported.
+  Additionally the manifest deploys[] registry (~36 repo-canonical
+  local-bin entries) had no covering playbook in the actuation table,
+  and fleet-repo-sync's --check only printed a preview (always
+  changed=0).
+
+root_cause: |
+  ansible/playbooks/deploy-runner-tools.yml read
+  scripts/devin/runner-tooling.manifest.json + sources via
+  playbook_dir/../.. = the controller checkout. The audit
+  (scripts/board/runner-fleet-health.py judge()) reads pins AND
+  expected content from `git show origin/master:...`. Diverged
+  checkouts -> installed==stale-worktree reads changed=0 while the
+  audit flags installed!=pin forever.
+
+what_changed: |
+  - scripts/devin/stage-canonical-tooling.py (NEW): stages the
+    runner-tooling manifest + every referenced source from
+    `git show origin/master:<path>` into a content-keyed cache dir
+    (~/.cache/chaba-canonical-tooling/<kind>/), per-file worktree
+    fallback only when a path is absent at origin/master, atomic
+    dir swap, JSON out {ok, canonical, source_root, manifest, staged,
+    fallback, missing, origin_master}. Kinds: tools|deploys|pins.
+  - ansible/playbooks/deploy-runner-tools.yml: manifest + copy
+    sources now come from the canonical stage (assert fails loudly
+    if staging fails; debug reports the basis). Same DRIFT-AUDIT
+    verdict tasks.
+  - ansible/playbooks/local-bin-repo-converge.yml: same canonical
+    treatment for --kind deploys (manifest deploys[] entries with
+    deploy~local-bin-repo-converge|manual and source~scripts/|stacks/).
+  - ansible/playbooks/fleet-repo-sync.yml: real --check drift
+    sensors replacing the preview-only check — (a) checkout pin
+    drift via stat(checksum_algorithm=sha256) per manifest tools
+    source vs pin (runner-fleet-health's checkout-sha class),
+    (b) clone staleness via slurp of the host's
+    .git/refs/remotes/origin/master (+packed-refs fallback) and a
+    controller-side `git rev-list --count <ref>..origin/master`
+    vs RUNNER_FLEET_MAX_BEHIND=200. command/shell CANNOT be used:
+    ansible-core >=2.19 skips them in check mode (verified live on
+    core 2.21.6).
+  - scripts/board/dispatch_iteration.py: _policy_rows_for_card()
+    returns ALL matching policy rows (was first-match only); the
+    assess loop now runs --check per mapped playbook per finding
+    (would_apply = primary row, would_apply_extra = rest, each
+    result tagged with its policy key). Clean-streak requires ALL
+    mapped checks clean AND complete coverage (capped/skipped
+    checks pause the streak). Apply gate is per-row:
+    _row_applyable(mode=apply + row apply_env + playbook match) +
+    _row_max_changes; primary row keeps legacy top-level
+    applies/fails counters, secondary rows get plays.<key> slots;
+    applied extras land in applied_extra[]. Explicit playbook_rel
+    items (census pairs, audit-remediate) unchanged.
+  - docs/ssot/infrastructure/ssot.production-lines.yml:
+    ansible_actuation gains local-bin-repo-converge (mode:apply,
+    apply_env=DISPATCH_ITERATION_APPLY_LOCAL_BIN_CONVERGE,
+    max_changes=50) and fleet-repo-sync (mode:apply declared,
+    apply_env=DISPATCH_ITERATION_APPLY_FLEET_REPO_SYNC — stays
+    check-only until deliberately armed; its apply runs
+    git-safe-pull on exec checkouts). Both card_classes cover
+    ^runner-auto-/^runner-tool-drift/^ansible-runner-tools-drift
+    (fleet-repo-sync: runner-auto only).
+  - docs/ssot/infrastructure/ssot.jobs.yml + regenerated
+    systemd/generated/tony_dell/dispatch-iteration-dryrun.service:
+    DISPATCH_ITERATION_APPLY_LOCAL_BIN_CONVERGE=1 armed (copy-only
+    converge, same blast-radius class as the already-armed
+    deploy-runner-tools). fleet-repo-sync apply NOT armed.
+
+verification: |
+  - tests/devin/test_stage_canonical_tooling.py (5 tests): stages
+    origin/master bytes over dirty worktree, deploys filter,
+    worktree fallback, missing-source report, cached re-emit.
+  - tests/board/test_dispatch_iteration.py: +4 multi-row tests
+    (every-mapped-check, per-row apply gating, both-armed,
+    all-clean streak) — 113 pass.
+  - Live --check runs from this worktree (ansible-run.sh):
+    local-bin-repo-converge idc02 changed=0 (canonical basis,
+    staged=36); deploy-runner-tools idc02/mn01 changed=0 in-sync;
+    fleet-repo-sync idc02/idc03 detectors ran (pin drift=none,
+    behind=0 fresh).
+  - Done-when proof: seeded a fake manifest tool via
+    -e @fakevars.json (extra-vars override play vars) ->
+    deploy-runner-tools --check --limit idc02 reported
+    changed: (item=zz-drift-seed), recap changed=2, DRIFT-AUDIT
+    drift=yes. Read-only; no host mutation.
+  - staleness expression unit-verified via throwaway playbook:
+    valid old ref -> behind=1 (real rev-list), bad ref -> -1.
+
+notes_for_next: |
+  - DISPATCH_ITERATION_DRYRUN_MAX=3/tick: one runner-auto finding
+    now costs up to 3 checks (one per mapped playbook); item
+    rotation preserves fairness but full fleet coverage takes
+    ~3x longer per sweep. Checks are ~25s each so timeout is fine.
+  - fleet-repo-sync apply stays disarmed on purpose — arming =
+    add DISPATCH_ITERATION_APPLY_FLEET_REPO_SYNC=1 to the job env
+    in ssot.jobs.yml + re-render. Its check already feeds
+    would_apply evidence.
+  - The pin-drift detector compares full sha256 (stat
+    checksum_algorithm=sha256) vs manifest sha256 — same reference
+    as the audit's checkout-sha class.
+  - stage-canonical-tooling falls back to worktree bytes per file
+    absent at origin/master (branch-local additions); a manifest
+    referencing a source missing from BOTH is reported in `missing`
+    and the playbook copy fails loudly — that IS drift.
+  - ansible-core check-mode gotcha: command/shell/raw/script all
+    skip under --check on 2.21 — any future drift detector must use
+    check-mode-safe modules (stat/slurp/copy) or it silently
+    reports changed=0, the exact bug class this card fixed.
