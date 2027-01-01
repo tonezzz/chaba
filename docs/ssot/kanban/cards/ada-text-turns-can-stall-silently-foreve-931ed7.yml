@@ -1,0 +1,40 @@
+id: ada-text-turns-can-stall-silently-foreve-931ed7
+title: ada text turns can stall silently forever — add per-turn timeout + stall telemetry
+column: backlog
+updated: 2027-01-01 19:39
+priority: high
+tags:
+- ada
+- reliability
+- telegram
+- pwa
+note: 'Observed 3x on 2027-01-01: turn starts, tools run, model never emits -> session idle-closes at 10min, user
+  sees NOTHING (no error, no reply, no alert). Cases: ada-ha-ada:8006 missing ADA_TEXT_MODEL (literal model=chat),
+  ada-ai-kraut:8003 gemini fail->openrouter silent stall (ADA-3975), ada-ha-tony:8002 telegram turn ~10min hang.
+  FIX: (a) per-turn deadline in tg_relay ChatSession.send_turn and/or pwa_server text path (~120s) -> on expiry
+  send honest reply (still thinking / failed, try again) i...'
+ref: ADA-3982
+comms:
+- at: 2027-01-01 19:39
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 19:39
+  from: chaba
+  text: 'note truncated at 500 chars (247 dropped) — long spec/done-conditions text belongs in spec:'
+- at: 2027-01-01 19:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ai-kraut-8003-text-turns-hang-gemini-8ed72f'' (backlog/idle
+    shares telegram, text, turn)'
+- at: 2027-01-01 19:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares pwa, silently)'
+- at: 2027-01-01 19:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares stall)'
+- at: 2027-01-01 19:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (review/done shares turn)'
+- at: 2027-01-01 19:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares stall)'
