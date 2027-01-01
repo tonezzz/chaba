@@ -1,6 +1,6 @@
 id: oc-feed-stage-machine
 title: Summarize opencode lane stage machine and evidence gates
-column: backlog
+column: doing
 updated: 2027-01-01 13:51
 priority: medium
 tags:
@@ -21,7 +21,7 @@ action:
   touched_paths:
   - docs/kb/opencode-lane-program.md
   - scripts/board/dispatch_repos.py
-  status: queued
+  status: running
   queued_at: 1798786229
   executor: opencode
   task_class: report
@@ -62,13 +62,14 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  attempts: 1
+  attempts: 2
   result: 'exit=1 , status=1/FAILURE | devin-task-oc-feed-stage-machine-1798786034.service: Failed with result ''exit-code''.
     | devin-task-oc-feed-stage-machine-1798786034.service: Consumed 46.988s CPU time over 3min 3.816s wall clock
     time, 506.7M memory peak.'
   last_failure: 'exit=1 , status=1/FAILURE | devin-task-oc-feed-stage-machine-1798786034.service: Failed with result
     ''exit-code''. | devin-task-oc-feed-stage-machine-1798786034.service: Consumed 46.988s CPU time over 3min 3.816s
     wall clock time, 506.7M memory peak.'
+  runner: tony-macbook
 comms:
 - at: 2027-01-01 13:46
   from: chaba
@@ -154,6 +155,9 @@ comms:
   text: 'idc02 defers: installed runner-agent drifted from canonical origin/master (/home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py)
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means the snapshot is genuinely
     behind master or pinned to an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2027-01-01 13:51
+  from: tony-macbook
+  text: claimed
 ref: OPS-3952
 claim:
-  since: 2027-01-01 13:47
+  since: 2027-01-01 13:51
