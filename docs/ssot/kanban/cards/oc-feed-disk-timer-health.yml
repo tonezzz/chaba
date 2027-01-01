@@ -1,7 +1,7 @@
 id: oc-feed-disk-timer-health
 title: 'Bounded report: host disk and timer health snapshot'
-column: doing
-updated: 2027-01-01 13:47
+column: review
+updated: 2027-01-01 13:48
 priority: medium
 tags:
 - opencode-lane
@@ -21,7 +21,7 @@ action:
   lane: free_lane
   touched_paths:
   - scripts/devnest/host_snapshot.py
-  status: running
+  status: done
   queued_at: 1798785984
   executor: opencode
   task_class: report
@@ -68,6 +68,10 @@ action:
   runner: mn01
   attempts: 1
   task_id: oc-feed-disk-timer-health-1798786031
+  result: 'exit=0 M_MODULE='''' XMODIFIERS=''@im=ibus'' |   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP=''ubuntu:GNOME''
+    | devin-task-oc-feed-disk-timer-health-1798786031.service: Consumed 10.443s CPU time over 29.814s wall clock
+    time, 583.2M memory peak.'
+  verified: false
 comms:
 - at: 2027-01-01 13:46
   from: chaba
@@ -120,7 +124,14 @@ comms:
   from: chaba
   text: started devin-task-oc-feed-disk-timer-health-1798786031 on mn01 (dispatch executor=opencode profile=ops-bounded-report
     model=litellm/gemini-3.5-flash-lite)
+- at: 2027-01-01 13:48
+  from: mn01
+  text: 'finished (ok): exit=0 M_MODULE='''' XMODIFIERS=''@im=ibus'' |   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP=''ubuntu:GNOME''
+    | devin'
+- at: 2027-01-01 13:48
+  from: chaba
+  text: 'staged profile closeout held: held-out verifier changed since dispatch'
 ref: OPS-3953
 claim:
   since: 2027-01-01 13:47
-  session: oc-feed-disk-timer-health-1798786031
+review_kind: verify
