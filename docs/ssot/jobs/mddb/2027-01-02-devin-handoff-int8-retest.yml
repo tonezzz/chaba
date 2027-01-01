@@ -1,0 +1,66 @@
+---
+title: "mddb devin-handoff int8+diskOnlyVectors retest on deduped corpus — KEEP"
+subtitle: >
+  2027-01-02 dispatch mddb-devin-handoff-int8-retest-deduped-corpus re-ran
+  the 2026-12-30 int8 A/B on ada-ha-bank-devin-handoff after dedup-merge
+  stamped ~86k near-dup docs superseded. Consumer-path (filterMeta
+  status=active) top-10 Jaccard vs flat = 1.0000 on all 13 queries with
+  bit-identical scores; golden recall@10 = 1.0. Kept int8+diskOnlyVectors
+  + retrieval.oversample=10 on this collection only. RSS 3.54GB -> 3.09GB;
+  quantized .ann checkpoint 110MB persisted.
+icon: database-check
+card: mddb-devin-handoff-int8-retest-deduped-corpus
+ref: MEM-3012, MEM-3645
+status: applied-verified
+owner: devin
+
+summary: |
+  Verdict: KEEP int8 + diskOnlyVectors + retrieval.oversample=10 on
+  ada-ha-bank-devin-handoff (mddb leader idc03 :11023). No other
+  collection touched; ada-ha-bank-devin-tony remains float32.
+
+  Why the 2026-12-30 failure did not reproduce:
+    The prior run measured UNFILTERED top-10 Jaccard (0.0-0.33) because
+    ~137k near-duplicate job/* vectors broke int8 global calibration.
+    dedup-merge stamped the dup corpus superseded but did NOT remove the
+    vectors from the index — the confound is gone only under
+    filterMeta status=active, which is the path every recall-sensitive
+    consumer uses (dedup-merge gate, ada-voice memory_ops recall filter,
+    recall-canary, session_recall, memory-standard).
+
+  Measured (scripts/mddb/eval_int8_retest.py, queryVector embeds cached,
+  /v1/vector-search topK=10; artifacts docs/reports/mddb-eval-2027-01-02/):
+
+    flat baseline (pre-flip):
+      golden recall@10 = 1.0 on BOTH filter arms (was 0.0 pre-dedup)
+    post-flip (int8+diskOnly+oversample=10, after governed restart +
+    ~20.6s async index rebuild):
+      flat-active  Jaccard vs flat baseline = 1.0000 (13/13 queries)
+                   score pairs bit-identical (130/130, max|Δ|=0.0)
+      flat-all     Jaccard = 0.2659 mean (min 0.0) — same signature as
+                   2026-12-30; superseded vectors still in index
+      golden recall@10 = 1.0 on all four arms (flat/quantized × active/all)
+
+  Resources:
+    MemoryCurrent 3,542,409,216 -> 3,088,752,640 (-0.45GB, -13%)
+    checkpoint mddb.db.ann/ada-ha-bank-devin-handoff.ann = 115,813,335 B
+      indexes:["quantized"] written 2026-01-01T23:07:06Z
+    vector-stats: quantization=int8, diskOnlyVectors=true,
+      retrieval.oversample=10, 101,665 chunks
+    latency (queryVector path): flat-active 8-19ms -> 38-72ms,
+      flat-all 48-106ms -> 175-244ms (diskOnly float32 rescore cost —
+      same trade the cms fleet accepted)
+
+  Ops notes:
+    - Restart went through ansible playbooks/unit-lifecycle.yml
+      (--limit idc03, unit_state=restarted, card-gated apply).
+    - Searches return EMPTY results (not errors) during the async
+      quantized-index rebuild window (~20s for 101k chunks) — eval
+      scripts must poll for non-empty results post-restart.
+    - Stale-.ann bug (mddb-fork-stale-quantized-ann-checkpoint-db70e3) did
+      not recur: checkpoint records indexes:["quantized"] and reloads
+      correctly; no manual .ann deletion needed.
+
+followups:
+  - "Unfiltered /v1/vector-search on ada-ha-bank-devin-handoff still ranks over superseded dup vectors (Jaccard 0.27 post-int8). Options: exclude status=superseded docs from the vector index at write/reindex time, default filterMeta status=active, or accept (all known consumers filter). Filed as follow-up card."
+  - "Latency on the queryVector path roughly doubled (diskOnly rescore). If handoff-bank search latency matters, per-request oversample or a fork-side candidate-floor change are the levers (oversample already at the 10.0 ValidateOversample cap)."
