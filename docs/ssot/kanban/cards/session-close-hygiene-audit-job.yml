@@ -1,0 +1,100 @@
+id: session-close-hygiene-audit-job
+title: Periodic session-hygiene audit job — catch litter from sessions that never run finish-and-close
+column: backlog
+updated: 2027-01-01 13:02
+priority: medium
+tags:
+- hygiene
+- session-close
+- worktree
+- ops
+spec: 'GOAL: finish-and-close tidy-up (PRs #683/#691/#695) only runs when a session closes properly — crashed/context-limited/abandoned
+  sessions leave worktrees, stashes, .local-conflict-* artifacts, exec-checkout strays, and stale canonical docs
+  invisible. Build a periodic audit that sweeps for exactly that litter and cards anomalies.
+
+
+  SCOPE (from 2027-01-01 weak-point audit):
+
+  1. Per-host sweep (tony_dell, idc03, tony_omen, mn01, kk_macbook): git stash list count + age, .local-conflict-*
+  file count, untracked non-job files in exec checkouts, worktree count vs live-session guard.
+
+  2. worktree-gc coverage holes: repos NOT in WT_GC_REPOS static list and worktrees outside ~/CascadeProjects/ escape
+  GC — extend discovery or audit-report the gap. WT_GC_LIVE_HOURS=24 means sessions idle >24h lose cwd protection.
+
+  3. Canonical-doc drift: spot-check that benchnest/SSOT ref docs match latest merged PRs (the consolidation doc
+  drifted a day before manual patch).
+
+  4. Remote-side leftovers: SSH-spawned processes/tunnels/tmux/systemd-run units started by sessions.
+
+
+  DONE WHEN: a declared ssot.jobs.yml job (daily or weekly, zero-cost deterministic) runs the audit on all session-capable
+  hosts, emits focus-inbox/card only on anomalies (noise policy — silence when clean), and a card exists for each
+  recurring finding class. Reuse git-worktree-gc.sh --report-mode, worktree-prune-audit.timer pattern, and board-api
+  /inbox for signals.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798783354
+  touched_paths:
+  - host:idc03
+  - host:mn01
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2027-01-01 13:02
+  from: chaba
+  text: classified as devin (fallback conf 0.10)
+- at: 2027-01-01 13:02
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 13:02
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); colab-pack-kanban-triage-scorer
+    (host:idc03); conformance-sweep-20261231 (host:idc03, host:mn01) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    git, pattern, side)'
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''checkout-untracked-artifact-hygiene'' (backlog/idle shares artifact,
+    litter, prs, untracked)'
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares outside, scope)'
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-app-output-keyword-selfmatch'' (backlog/idle shares
+    match, noise)'
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''master-catalog-unified-discovery'' (backlog/idle shares discovery,
+    point)'
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares coverage, extend,
+    spot, ssh)'
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mail-tidy-ai-triage-junk'' (backlog/idle shares inbox, local, tidy,
+    weekly)'
+ref: OPS-3935
