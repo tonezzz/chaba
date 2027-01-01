@@ -1,0 +1,87 @@
+id: mddb-preupgrade-offsite-copies-no-prune-path
+title: mddb *-pre-* upgrade snapshots offloaded to idc02 have no prune path
+column: backlog
+updated: 2027-01-01 14:11
+brief: 'Found during idc02 disk cleanup 2027-01-01: ~/mddb-backups-idc03 on idc02 held ~4G of *-pre-2.19.14* snapshots
+  (Dec 6) that nothing would ever delete. mddb-backup-remote-retention.sh explicitly EXCLUDES *-pre-* files (''they
+  die via mddb-pre-upgrade-prune.py soak lifecycle'') — but that job runs on idc03 and scans only idc03''s local
+  ~/mddb-backups. Offloaded copies on idc02 match neither prune glob. Every future mddb upgrade will leak ~4-7G
+  onto idc02 permanently.'
+priority: medium
+ansible: 'na: script-level retention logic in existing declared jobs'
+spec: 'Give offsite *-pre-* copies a prune path. Options: (a) extend mddb-backup-remote-retention.sh to apply the
+  same soak/card-close gates as pre-upgrade-backup-prune.py (import or mirror the policy from ssot.mddb-retention.yml)
+  for *-pre-* names in MDDB_REMOTE_BACKUP_DIR; (b) have mddb-pre-upgrade-prune.py also scan idc02:~/mddb-backups-idc03
+  via ssh; (c) simplest: remote-retention deletes *-pre-* files older than N days (e.g. 30d) unconditionally — they
+  are upgrade snapshots, the upgrade either worked or was rolled back within days. Preferred: (a) or (c) — keeps
+  policy in one place. Done when: next mddb upgrade''s pre-snapshots on idc02 are pruned by a declared job; verify
+  with a dry-run report.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798787478
+  touched_paths:
+  - host:idc02
+  - host:idc03
+  target_host: idc03
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2027-01-01 14:11
+  from: chaba
+  text: spec host pin — target_host=idc03
+- at: 2027-01-01 14:11
+  from: chaba
+  text: classified as devin (fallback conf 0.30)
+- at: 2027-01-01 14:11
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 14:11
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 14:11
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 14:11
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 14:11
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); ansible-fleet-services-drift-fix
+    (host:idc02, host:idc03); colab-pack-kanban-triage-scorer (host:idc03) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2027-01-01 14:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-sweep-worktree-leak'' (backlog/idle shares dir, leak, prune,
+    they)'
+- at: 2027-01-01 14:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-shared-purged-wf-harness'' (backlog/idle shares explicitly,
+    future, name)'
+- at: 2027-01-01 14:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    pruned, soak)'
+- at: 2027-01-01 14:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares copy, dec,
+    nothing)'
+- at: 2027-01-01 14:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either, onto)'
+- at: 2027-01-01 14:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares dir, prune)'
+- at: 2027-01-01 14:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-tony-dell-dell-restic-offsite-prune'' (backlog/done
+    shares offsite, prune)'
+- at: 2027-01-01 14:11
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares lifecycle, nothing)'
+ref: MEM-3958
