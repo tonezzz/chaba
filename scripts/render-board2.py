@@ -568,7 +568,8 @@ function claimAge(c) {
   if (!s) return '';
   const t = new Date(s.replace(' ', 'T') + ':00+07:00').getTime();
   if (isNaN(t)) return '';
-  const m = Math.max(0, Math.round((Date.now() - t) / 60000));
+  // 5-min steps — minute-granular ages ticked the board sig every poll
+  const m = Math.max(0, Math.round((Date.now() - t) / 300000) * 5);
   return m < 60 ? m + 'm' : Math.floor(m / 60) + 'h' + String(m % 60).padStart(2, '0') + 'm';
 }
 const EX_GLYPH = {devin: ['⚡', 'ex-devin'], opencode: ['🔧', 'ex-opencode'],
@@ -1234,7 +1235,9 @@ function renderLanes() {
       brakes.push({fam, until: b.until, sig: b.sig || '', by: b.by || ''});
   }
   for (const b of brakes) {
-    const mins = Math.max(0, Math.round((b.until - nowS) / 60));
+    // 5m-quantized — a per-minute countdown ticked the lanes sig every
+    // pollLanes (board5 flash fix, same class as the age ticks)
+    const mins = Math.max(5, Math.round((b.until - nowS) / 300) * 5);
     html += `<div class="border border-red-700/50 rounded p-2 mb-1.5 bg-red-950/30 text-xs text-red-200">` +
       `⛔ <b>${esc(b.fam)}</b> brake ${esc(b.sig)} — ${mins}m left${b.by ? ' · by ' + esc(b.by) : ''}</div>`;
   }
@@ -1308,7 +1311,7 @@ function renderLanes() {
       let gate = '', gcls = 'text-slate-500';
       const fb = brakeByFam[p];
       if (fb && fb.until > nowS) {
-        const m = Math.max(0, Math.round((fb.until - nowS) / 60));
+        const m = Math.max(5, Math.round((fb.until - nowS) / 300) * 5);
         gate = `brake ${fb.sig || ''} ${m}m`; gcls = 'text-red-300';
       }
       if (p === 'devin' && dl && dl.would_deny) {
@@ -2453,6 +2456,23 @@ function agoS(s) {
   s = Math.max(0, Math.round(s || 0));
   return s < 90 ? s + 's' : Math.floor(s / 60) + 'm' + String(s % 60).padStart(2, '0');
 }
+// 5-min-quantized age for sig-guarded docks (fleet/lanes/board5 flash
+// fix 2027-01-01): load() re-renders every 4s and pollLanes every 30s —
+// raw second-precision ages (hb.age_s, fv.age_s, claimed .at) ticked the
+// markup signature on EVERY call, forcing a full innerHTML rebuild +
+// dock blink each poll. Quantizing to 5m keeps displays honest
+// ("<5m"/"12m"/"3h25m") while the signature only moves on bucket
+// crossings (~1-2/min fleet-wide vs every 4s before).
+function agoQ(s) {
+  s = Math.max(0, Math.round(s || 0));
+  if (s <= 0) return '0s';
+  if (s < 300) return '<5m';
+  const m = Math.floor(s / 300) * 5;
+  if (m < 60) return m + 'm';
+  const h = Math.floor(m / 60);
+  if (h < 24) return h + 'h' + String(m % 60).padStart(2, '0') + 'm';
+  return Math.floor(h / 24) + 'd' + (h % 24) + 'h';
+}
 function fmtUp(s) {
   s = Math.max(0, Math.round(s || 0));
   const d = Math.floor(s / 86400), h = Math.floor(s % 86400 / 3600),
@@ -2565,7 +2585,7 @@ function renderFleet() {
     if (v.reboot) bits.push('reboot required');
     if (num(v.upgradable)) bits.push(`${v.upgradable} upgradable pkgs`);
     const tip = `vitals snapshot ${fv && fv.at ? fv.at : '?'} ` +
-      `(${fvAge == null ? '?' : agoS(fvAge)} ago)` +
+      `(${fvAge == null ? '?' : agoQ(fvAge)} ago)` +
       (fvStale ? ' — STALE' : '') + '\n' + bits.join(' · ');
     return `<td class="pr-2 py-px whitespace-nowrap${fvStale ? ' opacity-60' : ''}" title="${esc(tip)}">` +
       `<span class="text-slate-400">${ld == null ? '·' : ld.toFixed(2)}</span> ` +
@@ -2588,7 +2608,7 @@ function renderFleet() {
       };
       const sortVal = {
         host: h => hostShort(h).toLowerCase(),
-        hb: h => (hosts[h] || {}).stale ? 1e15 : (((hosts[h] || {}).age_s) ?? 1e15),
+        hb: h => (hosts[h] || {}).stale ? 1e15 : Math.floor((((hosts[h] || {}).age_s) ?? 1e15) / 300),
         vit: fvLoad,
         act: h => ((hosts[h] || {}).active || []).length,
         elig: h => canClaim[h] || 0,
@@ -2673,7 +2693,7 @@ function renderFleet() {
         : 'text-emerald-300';
       const elig = (eligCards[h] || []).slice(0, 6);
       const tip = [
-        `${h}: ${unavail ? unavail.toUpperCase() + (hb.avail_reason ? ' — ' + hb.avail_reason : '') : stale ? 'heartbeat STALE' : 'hb ' + agoS(hb.age_s)}`,
+        `${h}: ${unavail ? unavail.toUpperCase() + (hb.avail_reason ? ' — ' + hb.avail_reason : '') : stale ? 'heartbeat STALE' : 'hb ' + agoQ(hb.age_s)}`,
         act ? `${act}${cap ? '/' + cap : ''} active: ` + hb.active.map(a => (a.ex ? '[' + a.ex + '] ' : '') + (a.id || a.unit || '?')).join(', ') : (unavail ? 'policy-blocked' : gated(h) ? 'self-gated (overload/disk/cap)' : 'idle'),
         `${canClaim[h] || 0} queued eligible` + (elig.length ? ': ' + elig.join(', ') + ((eligCards[h] || []).length > 6 ? ', …' : '') : ''),
         `${blk[h] || 0} blocked verdicts`,
@@ -2681,7 +2701,7 @@ function renderFleet() {
       ].filter(Boolean).join('\n');
       body += `<tr class="border-t border-slate-800/60" title="${esc(tip)}">` +
         `<td class="pr-2 py-px whitespace-nowrap"><span class="${dotc}">●</span> <b class="${unavail ? 'text-slate-500 line-through' : 'text-slate-200'} font-normal">${esc(hostShort(h))}</b>${unavail ? ' <span class="text-orange-300" title="' + esc(unavail + (hb.avail_reason ? ' — ' + hb.avail_reason : '')) + '">⊘</span>' : ''}</td>` +
-        `<td class="pr-2 py-px ${stale ? 'text-red-400' : 'text-slate-600'}">${stale ? 'STALE' : agoS(hb.age_s)}</td>` +
+        `<td class="pr-2 py-px ${stale ? 'text-red-400' : 'text-slate-600'}">${stale ? 'STALE' : agoQ(hb.age_s)}</td>` +
         laneCell(h) +
         vitCell(h) +
         `<td class="pr-2 py-px text-right ${slotCls}">${esc(slotTxt)}</td>` +
@@ -2702,7 +2722,7 @@ function renderFleet() {
       // age bucketed to 30s — an exact Date.now() age changed the sig on
       // every renderFleet call (every board swap), forcing a full dock
       // rebuild + animation restart each poll (board5 flash fix)
-      const age = c.at ? agoS(Math.floor((Date.now() / 1000 - c.at) / 30) * 30) : '';
+      const age = c.at ? agoQ(Date.now() / 1000 - c.at) : '';
       const bg = exBadge(c.action || {});
       return `<div class="text-[11px] text-sky-200 truncate" title="${esc(c.id)} ${esc(c.unit || '')}${age ? ' · running ' + age : ''}">${bg ? bg + ' ' : ''}${esc(hostShort(c.host))} · ${esc(c.ref || c.id)} ${esc(t)}${age ? ` <span class="text-slate-500">${age}</span>` : ''}</div>`;
     }).join('') +
@@ -2724,7 +2744,7 @@ function renderFleet() {
   // api vitals — /health + /lock-stats, warn-tinted only when bad
   const vit = [];
   if (hlth && hlth.ok !== false) {
-    vit.push('api up ' + fmtUp(hlth.uptime_s));
+    vit.push('api up ' + fmtUp(Math.floor((hlth.uptime_s || 0) / 300) * 300));
     const ob = (hlth.commit_outbox_pending || 0) + (hlth.pub_outbox_pending || 0);
     if (ob) vit.push(`<span class="text-amber-300">outbox ${ob}</span>`);
     if (hlth.wp_write_fail_streak)
@@ -2733,7 +2753,7 @@ function renderFleet() {
   const held = (locks && locks.held_now) ? Object.keys(locks.held_now).length : 0;
   if (held) vit.push(`<span class="text-amber-300">${held} lock${held > 1 ? 's' : ''} held</span>`);
   if (fvAge != null)
-    vit.push(`<span class="${fvStale ? 'text-amber-300' : ''}">vitals snap ${agoS(fvAge)} ago${fvStale ? ' (stale)' : ''}</span>`);
+    vit.push(`<span class="${fvStale ? 'text-amber-300' : ''}">vitals snap ${agoQ(fvAge)} ago${fvStale ? ' (stale)' : ''}</span>`);
   if (vit.length)
     body += `<div class="text-[10px] text-slate-500 mt-1.5">${vit.join(' · ')}</div>`;
 
