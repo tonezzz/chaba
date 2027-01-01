@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>OR Spend Panel</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--text:#e2e8f0;--muted:#94a3b8;--ok:#4ade80;--warn:#fbbf24;--bad:#f87171;--acc:#60a5fa}
+body{font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);margin:0;padding:1.5rem}
+h1{margin:0 0 .25rem}h2{font-size:1rem;color:var(--muted);margin:1.5rem 0 .5rem}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.75rem}
+.card{background:var(--card);border-radius:.75rem;padding:1rem}
+.big{font-size:1.6rem;font-weight:700}.muted{color:var(--muted);font-size:.8rem}
+table{width:100%;border-collapse:collapse;font-size:.85rem}
+th{text-align:left;color:var(--muted);padding:.3rem .5rem;border-bottom:1px solid #334155}
+td{padding:.3rem .5rem;border-bottom:1px solid #22304a}
+.ok{color:var(--ok)}.warn{color:var(--warn)}.bad{color:var(--bad)}
+.pill{display:inline-block;padding:.1rem .5rem;border-radius:999px;background:#334155;font-size:.75rem}
+code{background:#0b1220;padding:.1rem .3rem;border-radius:.3rem}
+</style>
+</head>
+<body>
+<h1>OR Spend Panel <span class="pill" id="src">liteLLM gateway + OR credits</span></h1>
+<div class="muted" id="gen">loading…</div>
+<div class="grid">
+  <div class="card"><div class="muted">24h spend (all providers)</div><div class="big" id="t24">–</div><div class="muted" id="t24c">–</div></div>
+  <div class="card"><div class="muted">1h spend / calls</div><div class="big" id="t1">–</div><div class="muted" id="t1c">–</div></div>
+  <div class="card"><div class="muted">Gateway OR spend 24h</div><div class="big" id="or24">–</div></div>
+  <div class="card"><div class="muted">OR credits</div><div class="big" id="cred">–</div><div class="muted" id="cred2">–</div></div>
+  <div class="card"><div class="muted">Unexplained OR usage 24h</div><div class="big" id="unex">–</div><div class="muted">bypasses gateway — the leak</div></div>
+</div>
+<h2>By consumer key × model — 24h</h2>
+<table id="t24t"><tr><th>key</th><th>model</th><th>calls</th><th>tokens</th><th>spend</th></tr></table>
+<h2>By consumer key × model — 1h</h2>
+<table id="t1t"><tr><th>key</th><th>model</th><th>calls</th><th>tokens</th><th>spend</th></tr></table>
+<h2>OR credits history (hourly)</h2>
+<table id="credT"><tr><th>at (UTC)</th><th>usage</th><th>daily</th><th>remaining</th></tr></table>
+<h2>Recent gateway events (webhook)</h2>
+<table id="ev"><tr><th>time</th><th>model</th><th>key</th><th>tokens</th><th>ms</th><th>status</th></tr></table>
+<p class="muted">Data: <code>api/or-panel.json</code> (same-origin) · refreshes every 60s · spend-hook on idc03</p>
+<script>
+const URLS=["api/or-panel.json","https://idc03.taila0626a.ts.net:18443/or-panel.json"];
+const $=id=>document.getElementById(id);
+const usd=x=>x==null?"–":"$"+Number(x).toFixed(4);
+const ago=t=>new Date(t*1000).toISOString().slice(11,19);
+function rows(tbl,rs){rs.forEach(r=>{const tr=document.createElement("tr");
+ tr.innerHTML=`<td>${r.key}</td><td>${r.model}</td><td>${r.calls}</td><td>${r.tokens}</td><td>${usd(r.spend_usd)}</td>`;tbl.appendChild(tr);});}
+async function load(){try{let d;for(const u of URLS){try{d=await(await fetch(u,{cache:"no-store"})).json();break}catch(e){}}
+ if(!d)throw "all endpoints failed";
+ $("gen").textContent="generated "+d.generated_at+(d.db_error?" · DB ERROR: "+d.db_error:"");
+ $("t24").textContent=usd(d.totals_24h.spend_usd);$("t24c").textContent=d.totals_24h.calls+" calls · "+d.totals_24h.tokens.toLocaleString()+" tok";
+ $("t1").textContent=usd(d.totals_1h.spend_usd);$("t1c").textContent=d.totals_1h.calls+" calls";
+ $("or24").textContent=usd(d.gateway_or_spend_24h);
+ const c=d.or_credits;$("cred").textContent=c?(usd(c.usage)+" used"):"no data";
+ $("cred2").textContent=c?("limit "+usd(c.limit)+" · left "+usd(c.limit_remaining)):"";
+ const u=d.or_unexplained_24h;$("unex").textContent=u==null?"–":usd(u);
+ $("unex").className="big "+(u==null?"":u>0.05?"bad":u>0.005?"warn":"ok");
+ rows($("t24t"),d.by_key_model_24h);rows($("t1t"),d.by_key_model_1h);
+ (d.or_credits_history||[]).slice(-24).reverse().forEach(h=>{const tr=document.createElement("tr");
+  tr.innerHTML=`<td>${h.at}</td><td>${usd(h.usage)}</td><td>${usd(h.usage_daily)}</td><td>${usd(h.limit_remaining)}</td>`;$("credT").appendChild(tr);});
+ (d.recent_events||[]).slice(-25).reverse().forEach(e=>{const tr=document.createElement("tr");
+  tr.innerHTML=`<td>${ago(e.recv_at)}</td><td>${e.model||""}</td><td>${(e.metadata||{}).user_api_key_alias||"master"}</td><td>${e.total_tokens||""}</td><td>${e.response_time?Math.round(e.response_time*1000):""}</td><td>${e.status||""}</td>`;$("ev").appendChild(tr);});
+}catch(e){$("gen").textContent="fetch failed: "+e;}}
+load();setInterval(()=>{["t24t","t1t","credT","ev"].forEach(id=>{while($(id).rows.length>1)$(id).deleteRow(1)});load()},60000);
+</script>
+</body></html>
