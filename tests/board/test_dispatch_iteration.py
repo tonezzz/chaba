@@ -1608,6 +1608,31 @@ class CiFindings(unittest.TestCase):
                 di.decide(items, payloads(), {}, [])["plan"]}
         self.assertEqual(plan["ci:111"]["verdict"], "observe")
 
+    def test_collect_ssh_alias_remote_resolves_via_gh_repo_view(self):
+        # idc03 remotes use the gh-chaba ssh alias — the github.com regex
+        # misses, gh repo view resolves the slug instead.
+        import unittest.mock
+        calls = []
+
+        def fake(argv, **kw):
+            calls.append(argv)
+            if "remote" in argv:
+                return _Proc(stdout="gh-chaba:tonezzz/chaba.git\n")
+            if "repo" in argv and "view" in argv:
+                return _Proc(stdout=json.dumps(
+                    {"nameWithOwner": "tonezzz/chaba"}))
+            if "run" in argv and "list" in argv:
+                return _Proc(stdout="[]")
+            raise AssertionError(f"unexpected argv {argv}")
+
+        with unittest.mock.patch.dict(
+                os.environ, {"ITERATION_CI_REPO": ""}):
+            out = di._collect_ci_failures(Path("/x"), run=fake)
+        self.assertTrue(out["ok"])
+        self.assertEqual(out["repo"], "tonezzz/chaba")
+        self.assertTrue(any("repo" in a and "view" in a for a in calls))
+        self.assertTrue(any("run" in a and "list" in a for a in calls))
+
     def test_collect_ci_failures_failure_is_degraded_not_fatal(self):
         fetch = FakeFetch({"/queue": {"ok": True},
                            "/cards": {"cards": []}})

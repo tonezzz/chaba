@@ -665,6 +665,20 @@ def _collect_ci_failures(repo: Path, run=subprocess.run) -> dict:
                           url)
             slug = m.group(1) if m else ""
         if not slug:
+            # SSH-config host aliases (e.g. gh-chaba:tonezzz/chaba.git on
+            # idc03) don't match the github.com regex — let gh resolve
+            # the remote itself. gh missing/failing just falls through
+            # to the recorded skip.
+            proc = run(["gh", "repo", "view", "--json", "nameWithOwner"],
+                       capture_output=True, text=True,
+                       timeout=CI_GH_TIMEOUT, cwd=str(repo))
+            if proc.returncode == 0:
+                try:
+                    slug = (json.loads(proc.stdout or "{}")
+                            .get("nameWithOwner") or "")
+                except Exception:
+                    slug = ""
+        if not slug:
             return {"ok": True, "skipped": "no github origin remote",
                     "runs": []}
         proc = run(
