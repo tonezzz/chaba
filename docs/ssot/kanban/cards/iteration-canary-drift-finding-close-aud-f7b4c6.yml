@@ -1,7 +1,7 @@
 id: iteration-canary-drift-finding-close-aud-f7b4c6
 title: iteration canary drift -> finding — close audit-to-finding loop (OPS-3866)
-column: doing
-updated: 2027-01-01 23:09
+column: review
+updated: 2027-01-01 23:15
 priority: high
 tags:
 - ops-3866
@@ -12,7 +12,7 @@ spec: every_ticks converge canaries record changed>0 in would_apply but nothing 
   + changed count so drift becomes a visible finding candidate instead of ledger-only evidence. Parent OPS-3866.
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798774833
   lane: codemod
   lane_source: kw
@@ -20,6 +20,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20270101-230700-every-ticks-converge-canaries-
+  result: 'exit=0 are/devin-dispatch/tasks/20270101-230700-every-ticks-converge-canaries-/transcript.json | devin-task-20270101-230700-every-ticks-converge-canaries-.service:
+    Consumed 1min 22.251s CPU time over 2min 17.014s wall clock time, 1.3G memory peak.'
+  verified: true
 comms:
 - at: 2027-01-01 10:40
   from: chaba
@@ -393,7 +396,31 @@ comms:
     would-card plan item. Closed the remaining spec gap: plan item now names the playbook (reason playbook=<path>
     + playbook_rel field) alongside changed count; audit-finding items get playbook_rel too. Tests extended, 99/99
     pass. Commits 5a97abafe50 + outcome doc 3d2deb40361 on dispatch branch; outcome: dispatch-outcome-20270101-230700-every-ticks-converge-canaries-.md'
+- at: 2027-01-01 23:15
+  from: tony-omen
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/20270101-230700-every-ticks-converge-canaries-/transcript.json
+    | devin-task-20270101-230'
+- at: 2027-01-01 23:15
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2027-01-01 23:15
+  from: chaba
+  text: pushed dispatch/20270101-230700-every-ticks-converge-canaries- to origin
+- at: 2027-01-01 23:15
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2027-01-01 23:15
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2027-01-01 23:15
+  from: chaba
+  text: auto-merged e6d1871d (dispatch/20270101-230700-every-ticks-converge-canaries-) → origin/master
+- at: 2027-01-01 23:15
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20270101-230700-every-ticks-converge-canaries-,
+    branch dispatch/20270101-230700-every-ticks-converge-canaries-'
 ref: OPS-3928
 claim:
   since: 2027-01-01 23:05
-  session: 20270101-230700-every-ticks-converge-canaries-
+review_kind: verify
