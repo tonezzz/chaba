@@ -75,6 +75,56 @@ lines:
                             #   LiteLLM, ollama/colab packs; emits
                             #   focus-inbox anomalies via --emit-inbox,
                             #   promotion stays a human gate
+      - id: trading-research
+        label: >-
+          Gods/strategy-eval research line — TRL 9-stage gate pipeline
+          (IDEA->SCREEN->PIT->COST->BOOK->STRESS->VERDICT->PAPER->LIVE).
+          Work-kind sub-line (OPS-3954): cards route through normal
+          agent-work lanes; this sub-line owns ATTRIBUTION + gates,
+          not executor selection. Structural entry — no phase/cadence,
+          so _sub_lines never schedules it; dispatch_iteration tags
+          matching cards and records gate_evidence per tick (shadow).
+        registry:
+          - experiments/trading-strategy-eval/strategy-registry.json
+          - docs/ssot/trading-lifecycle.yml
+          - docs/ssot/trading-exploration-catalog.yml
+        stage_artifact_contract: >-
+          docs/reports/trading-lifecycle/<card-id>/stage-<n>.json
+          (schema trl-stage-artifact/v1; backfilled:true allowed for
+          retrofit artifacts — KNB-3840)
+        resources:
+          exec_checkout: "~/CascadeProjects/chaba on tony-dell + idc03 (job tree — never edit live)"
+          data_tier: "experiments/gold-thb-usd-causality/data (~1.9G, gitignored — copy into worktrees)"
+          lab_venv: "experiments/gold-thb-usd-causality/.venv"
+          collectors: "set-* timers on tony-dell (intraday/flow/depth/factsheets/paper books)"
+        cost: >-
+          mixed — deterministic screens/collectors/sweeps are $0;
+          LLM eval dispatches draw a sub-line metered-light budget
+          (Tony 2027-01-01, OPS-3954 decision 3) rather than the full
+          devin/paid_frontier caps
+        gates:
+          - "IDEA entry: graveyard search (weaviate trading-verdicts or registry dead/reject scan)"
+          - "frozen rules before scoring — no HARKing"
+          - "cost model 0.15%/side + ADV participation opt-in"
+          - "multiple-testing counter increments per scored variant"
+          - "registry single-writer: one card owns strategy-registry.json edits (OPS-3818 pattern)"
+          - "verdicts: reject/incubate/paper only — no promotion on in-sample evidence"
+        routing:
+          tag_match: [trading, strategy-eval, trl, trading-lifecycle]
+          program_match: [trading-lifecycle, trading-strategy-evaluation-program]
+          id_prefix: [trading-, trl-, god-, pead-, set-]
+          note: "iteration attributes matching cards to agent-work/trading-research (shadow); enforcement gated on OPS-3954 eval metrics"
+      - id: trading-research-producers
+        phase: between-iteration   # own timers; iteration decides eligibility only
+        cadence: weekly
+        cost: zero
+        emits: [stage-map, exploration-catalog, digest]
+        label: >-
+          scheduled research machinery heartbeat (OPS-3954 decision 2 —
+          iteration owns cadence): TRL lifecycle sweep (Sun 08:00),
+          trading-exploration-catalog, god-benchmark-wiki-refresh,
+          daily_loop timers. Weekly proposal cadence = the slowest
+          producer; per-producer schedules stay in ssot.jobs.yml.
       - manual               # Tony's hands — never auto-claimed
     resources:
       host_capacity: docs/ssot/infrastructure/ssot.host-capacity.yml + live probes (load/mem/gpu/failed-units)
@@ -84,6 +134,7 @@ lines:
     cost_classes:
       zero: [deterministic, codemod, free-opencode, kk_mac_local, nlm_batch]
       metered: [paid_frontier, devin, claude, antigravity, nestbot-eval]
+      metered_light: [trading-research]   # sub-line budget (OPS-3954 d3)
       # nestbot-eval is mixed-cost: l0/deterministic legs are $0, LLM
       # lanes (flash-lite LiteLLM, ollama, colab) are metered-light —
       # classed metered so DECIDE budgets it with spend, not free pool

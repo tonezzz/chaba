@@ -89,6 +89,49 @@ CLASSIFY_LANE_TO_LINE = {
     "manual": "manual/operator",
 }
 
+# Work-kind sub-line attribution (OPS-3954): trading-research is a
+# sub-line of agent-work that owns ATTRIBUTION + TRL gates, not
+# executor selection — `line` stays the executor lane for capacity,
+# `sub_line` records which research pipeline owns the card. Shadow
+# only: nothing routes or gates on it until the eval metrics promote.
+TRADING_RESEARCH_TAGS = {"trading", "strategy-eval", "trl",
+                         "trading-lifecycle"}
+TRADING_RESEARCH_PROGRAMS = {"trading-lifecycle",
+                             "trading-strategy-evaluation-program",
+                             "trading"}
+TRADING_RESEARCH_ID_PREFIXES = ("trading-", "trl-", "god-", "pead-",
+                                "set-")
+# TRL gate evidence markers scanned in spec/brief (graveyard search is
+# the IDEA-stage entry gate; scorecard/holdout mark later stages).
+TRL_GATE_RE = re.compile(
+    r"graveyard|scorecard|holdout|stage-\d|registry|oracle|"
+    r"walk-?forward|cost model|multiple.test", re.I)
+
+
+def _sub_line_for_card(card: dict) -> str | None:
+    """Work-kind sub-line a card belongs to, or None. v1 covers
+    trading-research only; extend the rule table as sub-lines declare
+    routing blocks in ssot.production-lines.yml."""
+    if not isinstance(card, dict):
+        return None
+    tags = {str(t).lower() for t in _as_list(card.get("tags"))}
+    if tags & TRADING_RESEARCH_TAGS:
+        return "trading-research"
+    if str(card.get("program") or "").lower() in \
+            TRADING_RESEARCH_PROGRAMS:
+        return "trading-research"
+    cid = str(card.get("id") or "").lower()
+    if cid.startswith(TRADING_RESEARCH_ID_PREFIXES):
+        return "trading-research"
+    return None
+
+
+def _trl_gate_evidence(card: dict) -> bool:
+    """True when the card's spec/brief already carries TRL gate
+    evidence (graveyard search, scorecard, holdout, stage artifact...)."""
+    text = f"{card.get('spec') or ''}\n{card.get('brief') or ''}"
+    return bool(TRL_GATE_RE.search(text))
+
 PRIORITY_SCORE = {"high": 30, "medium": 20, "low": 10}
 AGE_CAP_SCORE = 30          # backlog age contributes up to +30
 
@@ -736,7 +779,7 @@ def collect(fetch, api: str, repo: Path) -> tuple[dict, dict]:
         fetch, api,
         "/cards?fields=id,ref,title,column,priority,updated,action_status,"
         "awaiting_action,spec,brief,action,requests,claim,review_kind,tags,"
-        "ansible",
+        "ansible,program",
         health, "cards")
     p["devin_lane"] = _get(fetch, api, "/devin-lane", health, "devin_lane")
     p["brake"] = _get(fetch, api, "/brake", health, "brake")
@@ -1460,6 +1503,12 @@ def decide(items: list[dict], payloads: dict,
         urgency = _urgency(it, card)
         floor = QUEUE_FLOOR + (METERED_FLOOR_BONUS
                                if executor in METERED_EXECUTORS else 0)
+        # OPS-3954: work-kind sub-line attribution (shadow). `line`
+        # stays the executor lane so capacity accounting is unchanged;
+        # `sub_line` records research-pipeline ownership and
+        # `gate_evidence` whether TRL gate markers exist in the spec.
+        sub_line = _sub_line_for_card(card) if card else None
+        gate_ev = _trl_gate_evidence(card) if sub_line else None
 
         verdict, reason = "observe", "informational — already in flight or waiting"
         if kind == "dispatch-candidate":
@@ -1541,6 +1590,10 @@ def decide(items: list[dict], payloads: dict,
                      # card-id prefix mapping.
                      "playbook_rel": it.get("playbook") if census_pair else None,
                      "host_limit": it.get("host") if census_pair else None,
+                     # OPS-3954 shadow attribution — work-kind sub-line +
+                     # TRL gate-evidence marker; never affects verdicts.
+                     "sub_line": sub_line,
+                     "gate_evidence": gate_ev,
                      # census records persist the gate var — the dry-run
                      # lane must re-check with the same -e <var>=true or
                      # gated playbooks report changed=0 (false clean).

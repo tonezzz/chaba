@@ -394,6 +394,54 @@ class Decide(unittest.TestCase):
         # medium 20 + age(2d)=4 + FAILED 15 + attempts 3*5=15 -> 54
         self.assertGreaterEqual(plan["f"]["urgency"], 50)
 
+    # OPS-3954: trading-research work-kind sub-line attribution (shadow).
+
+    def test_trading_tags_attribute_sub_line(self):
+        c = card("set-foo-god", tags=["trading", "strategy-eval"])
+        p = payloads(cards={"cards": [c]})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertEqual(plan["set-foo-god"]["sub_line"],
+                         "trading-research")
+        # executor lane unchanged — capacity accounting untouched
+        self.assertEqual(plan["set-foo-god"]["line"], "agent-work/devin")
+
+    def test_trading_id_prefix_attributes_without_tags(self):
+        c = card("trl-sector-mom12-s4-d19648")
+        p = payloads(cards={"cards": [c]})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertEqual(plan["trl-sector-mom12-s4-d19648"]["sub_line"],
+                         "trading-research")
+
+    def test_non_trading_card_has_no_sub_line(self):
+        c = card("ada-voice-thing", tags=["voice"])
+        p = payloads(cards={"cards": [c]})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertIsNone(plan["ada-voice-thing"]["sub_line"])
+        self.assertIsNone(plan["ada-voice-thing"]["gate_evidence"])
+
+    def test_gate_evidence_marker(self):
+        with_gate = card("trading-x", tags=["trading"],
+                         spec="run graveyard search then scorecard")
+        without = card("trading-y", tags=["trading"],
+                       spec="do the thing")
+        p = payloads(cards={"cards": [with_gate, without]})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertTrue(plan["trading-x"]["gate_evidence"])
+        self.assertFalse(plan["trading-y"]["gate_evidence"])
+
+    def test_sub_line_never_changes_verdict(self):
+        c = card("set-z", tags=["trading"], priority="low")
+        c["updated"] = NOW.isoformat()
+        p = payloads(cards={"cards": [c]})
+        items = di.catalog(p, NOW)
+        plan = {x["id"]: x for x in self._plan(items, p)}
+        self.assertEqual(plan["set-z"]["sub_line"], "trading-research")
+        self.assertEqual(plan["set-z"]["verdict"], "observe")
+
 
 class RunOnce(unittest.TestCase):
     def _routes(self):
