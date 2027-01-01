@@ -49,6 +49,7 @@ Standard workflow for ending a session when the user asks to finish/close.
      - `git stash list` audit: check each stash for content already on master or superseded; archive patches to `~/stash-salvage-<date>/` BEFORE dropping — never drop unarchived.
      - `.local-conflict-*` artifacts: delete git-safe-pull leftover backups (resolved content is already tracked).
      - Session-generated strays in exec/readonly checkouts (manual bench/report outputs, temp files): delete or land them properly — exec checkouts cannot commit, so artifacts left there are local-only and die with the checkout.
+     - Capability catalog: if this session added or changed scripts/skills/playbooks/jobs, regenerate `docs/ssot/generated/master-catalog.yml` (`scripts/master-catalog-build.py` then `scripts/catalog/master-catalog-commit.sh`) so `chaba-find` sees it now rather than next weekly scan.
      - Verify: `git status --porcelain` shows only job-output churn, no session litter; `git worktree list` shows only live/retained trees.
 
 3. Summarize and review
