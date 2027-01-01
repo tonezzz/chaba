@@ -1,0 +1,101 @@
+id: oc-feed-kanban-stale-cards
+title: Audit kanban cards stuck in doing/review past their freshness window
+column: backlog
+updated: 2027-01-01 19:47
+priority: medium
+tags:
+- opencode-lane
+- feedstock
+- OPS-3940
+spec: 'Read-only report: scan docs/ssot/kanban/cards/*.yml for cards in column doing or review whose freshness timestamp
+  shows an age older than 14 days, and cards missing required fields (id, title, spec, column, action). Emit counts,
+  flagged card ids with their column and age, and verbatim YAML citations. No edits.'
+action:
+  type: dispatch
+  repo: chaba
+  model: litellm/gemini-3.5-flash-lite
+  executor: opencode
+  agent_profile: ssot-research
+  artifact: evals/opencode-lane/out/oc-feed-kanban-stale-cards.json
+  task_class: report
+  lane: free_lane
+  lane_envelope:
+    id: oc-feed-kanban-stale-cards
+    card: oc-feed-kanban-stale-cards
+    task_class: report
+    stage: S1
+    target_host: idc02
+    executor: opencode
+    profile: ssot-research
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/oc-feed-kanban-stale-cards.json
+      schema: 'evals/opencode-lane/profiles/ssot-research/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ssot-research/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  touched_paths:
+  - docs/ssot/kanban/cards
+  status: queued
+  queued_at: 1798807629
+ref: KNB-3986
+comms:
+- at: 2027-01-01 19:47
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 19:47
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares age,
+    freshness, past)'
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-status-signals'' (review/done shares emit, field)'
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares edit,
+    yaml)'
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-gated-claim-human-check'' (backlog/idle shares
+    required)'
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lane-env-lint-required-var-schema-reacha-1f2efe'' (backlog/idle
+    shares required)'
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-set-fcf-scorer-consumer'' (backlog/queued shares field)'
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-wave-backlog-gpu-llm-cards'' (backlog/idle shares scan,
+    window)'
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    count, window)'

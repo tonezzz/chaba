@@ -1,0 +1,90 @@
+id: oc-feed-docs-kb-orphans
+title: Audit docs/kb runbooks not referenced by any index or AGENTS.md
+column: backlog
+updated: 2027-01-01 19:47
+priority: medium
+tags:
+- opencode-lane
+- feedstock
+- OPS-3940
+spec: 'Read-only report: list docs/kb/*.md files and check whether each filename is referenced anywhere under docs/ssot/
+  or AGENTS.md. Emit the count of orphaned runbooks, their paths, and one-line summaries from each file''s first
+  heading. No edits.'
+action:
+  type: dispatch
+  repo: chaba
+  model: litellm/gemini-3.5-flash-lite
+  executor: opencode
+  agent_profile: ssot-research
+  artifact: evals/opencode-lane/out/oc-feed-docs-kb-orphans.json
+  task_class: report
+  lane: free_lane
+  lane_envelope:
+    id: oc-feed-docs-kb-orphans
+    card: oc-feed-docs-kb-orphans
+    task_class: report
+    stage: S1
+    target_host: mn01
+    executor: opencode
+    profile: ssot-research
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/oc-feed-docs-kb-orphans.json
+      schema: 'evals/opencode-lane/profiles/ssot-research/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ssot-research/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  touched_paths:
+  - docs/kb
+  - docs/ssot
+  status: queued
+  queued_at: 1798807632
+ref: OPS-3988
+comms:
+- at: 2027-01-01 19:47
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 19:47
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): conformance-sweep-20261231 (docs/ssot) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares edit,
+    runbook)'
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''disk-orphan-data-audit-20261222'' (backlog/idle shares orphan)'
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''michael-ha-usb-ssd-boot-spare-sd-spec-gap'' (backlog/idle shares
+    runbook)'
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares orphan)'

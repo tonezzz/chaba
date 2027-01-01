@@ -1,0 +1,100 @@
+id: oc-feed-focus-inbox-stale
+title: Audit focus-inbox entries older than 14 days without resolution
+column: backlog
+updated: 2027-01-01 19:47
+priority: medium
+tags:
+- opencode-lane
+- feedstock
+- OPS-3940
+spec: 'Read-only report: scan docs/ssot/focus-inbox/*.yml for entries whose timestamp field is older than 14 days
+  and that carry no resolved/closed/done marker field. Emit counts by age bucket, the stale entry ids, and verbatim
+  YAML citations. No edits.'
+action:
+  type: dispatch
+  repo: chaba
+  model: litellm/gemini-3.5-flash-lite
+  executor: opencode
+  agent_profile: ssot-research
+  artifact: evals/opencode-lane/out/oc-feed-focus-inbox-stale.json
+  task_class: report
+  lane: free_lane
+  lane_envelope:
+    id: oc-feed-focus-inbox-stale
+    card: oc-feed-focus-inbox-stale
+    task_class: report
+    stage: S1
+    target_host: con01
+    executor: opencode
+    profile: ssot-research
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/oc-feed-focus-inbox-stale.json
+      schema: 'evals/opencode-lane/profiles/ssot-research/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ssot-research/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  touched_paths:
+  - docs/ssot/focus-inbox
+  status: queued
+  queued_at: 1798807631
+ref: OPS-3987
+comms:
+- at: 2027-01-01 19:47
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 19:47
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares age,
+    carry, marker)'
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-status-signals'' (review/done shares emit, field)'
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares edit,
+    yaml)'
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc03-focus-dispatcher-overnight'' (backlog/done shares
+    focu)'
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-ask-hitting-the-bucket-with-a-snake-2e1d83'' (backlog/idle
+    shares bucket)'
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
+    shares resolved)'
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-set-fcf-scorer-consumer'' (backlog/queued shares field)'
+- at: 2027-01-01 19:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares carry, entry)'
