@@ -140,7 +140,7 @@ def main() -> int:
     ap.add_argument("--hermes-bin", default=str(Path.home() / ".local/bin/hermes"))
     ap.add_argument("--model", default=os.environ.get("HERMES_MODEL", "gemini-3.5-flash-lite"))
     ap.add_argument("--toolsets", default="mcp-lesson-polish-shadow")
-    ap.add_argument("--max-lessons", type=int, default=10)
+    ap.add_argument("--max-lessons", type=int, default=30)
     ap.add_argument("--seed-file", default="")
     ap.add_argument("--timeout", type=int, default=120)
     ap.add_argument("--live-upsert", action="store_true",

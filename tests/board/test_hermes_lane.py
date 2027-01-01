@@ -447,6 +447,12 @@ class HermesBoardApiAndRunnerSafetyTest(unittest.TestCase):
             "target_host": "idc02",
         })
 
+    def test_runner_default_max_lessons_is_30(self):
+        runner_src = (
+            REPO / "scripts" / "hermes" / "hermes_lesson_polish_runner.py"
+        ).read_text(encoding="utf-8")
+        self.assertIn('ap.add_argument("--max-lessons", type=int, default=30)', runner_src)
+
 
 if __name__ == "__main__":
     unittest.main()
