@@ -1,6 +1,6 @@
 id: oc-feed-stage-machine
 title: Summarize opencode lane stage machine and evidence gates
-column: doing
+column: backlog
 updated: 2027-01-01 17:02
 priority: medium
 tags:
@@ -21,8 +21,8 @@ action:
   touched_paths:
   - docs/kb/opencode-lane-program.md
   - scripts/board/dispatch_repos.py
-  status: running
-  queued_at: 1798797549
+  status: queued
+  queued_at: 1798797750
   executor: opencode
   task_class: report
   lane_envelope:
@@ -63,13 +63,14 @@ action:
       stale_s: 300
     timeout_s: 420
   attempts: 1
-  last_failure: 'exit=1 tus=1/FAILURE | devin-task-oc-feed-stage-machine-1798786284.service: Failed with result
-    ''exit-code''. | devin-task-oc-feed-stage-machine-1798786284.service: Consumed 1min 5.185s CPU time over 3min
-    29.130s wall clock time, 378.5M memory peak.'
-  runner: tony-omen
-  task_id: oc-feed-stage-machine-1798797575
+  last_failure: 'exit=1  status=1/FAILURE | devin-task-oc-feed-stage-machine-1798797575.service: Failed with result
+    ''exit-code''. | devin-task-oc-feed-stage-machine-1798797575.service: Consumed 59.408s CPU time over 1min 55.712s
+    wall clock time, 418.4M memory peak.'
   sweep:
     stale_running: 2027-01-01 17:02
+  result: 'exit=1  status=1/FAILURE | devin-task-oc-feed-stage-machine-1798797575.service: Failed with result ''exit-code''.
+    | devin-task-oc-feed-stage-machine-1798797575.service: Consumed 59.408s CPU time over 1min 55.712s wall clock
+    time, 418.4M memory peak.'
 comms:
 - at: 2027-01-01 13:46
   from: chaba
@@ -200,7 +201,10 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-oc-feed-stage-machine-1798797575 no longer active on tony-omen but card still says
     running — sweeping its branch'
+- at: 2027-01-01 17:02
+  from: tony-omen
+  text: 'finished (failed): exit=1  status=1/FAILURE | devin-task-oc-feed-stage-machine-1798797575.service: Failed
+    with result ''exit-code''. | devin- — auto-retry queued (attempt 2/2) (column -> backlog)'
 ref: OPS-3952
 claim:
   since: 2027-01-01 16:59
-  session: oc-feed-stage-machine-1798797575
