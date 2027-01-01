@@ -1,0 +1,88 @@
+id: opencode-lane-content-verifier-truth-gap
+title: opencode lane verifier checks schema, not whether findings answer the spec
+column: backlog
+updated: 2027-01-01 09:25
+priority: high
+tags:
+- opencode-lane
+- verifier
+- false-done
+spec: 'Observed live 2026-12-31/2027-01-01 on OPS-3914 (oc-canary-litellm-spend-20270101). The ops-bounded-report
+  run on mn01 produced a schema-valid artifact (card/host/findings/evidence/recommendation all present, S3 verifier
+  pass, exit=0) but the content was a generic host snapshot — zero spend numbers despite the spec asking for per-alias
+  counts/USD/top-5. held_out contract_check validates required_fields only; a plausible empty report passes. This
+  is the second observed instance of the class (first: ops-readonly fixture hollow-report auto-close on the weaviate
+  card). Impact: degraded-mode opencode runs can false-done silently — the exact failure the lane was meant to avoid.
+  Candidate fixes (pick at implementation): (a) spec-keyword coverage check — require artifact findings to reference
+  N spec-declared entities/metrics; (b) LLM-judge pass on artifact-vs-spec before auto_done_when fires; (c) minimum-evidence
+  heuristics per task_class (report_triage must cite >=1 queried data source). Note: OPS-3866 freeze may cover lane
+  surface — check before implementing.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798770308
+  touched_paths:
+  - host:mn01
+  target_host: mn01
+  lane: devin
+  lane_source: jevos
+comms:
+- at: 2027-01-01 09:25
+  from: chaba
+  text: spec host pin — target_host=mn01
+- at: 2027-01-01 09:25
+  from: chaba
+  text: classified as devin (jevos conf 0.79)
+- at: 2027-01-01 09:25
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 09:25
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 09:25
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 09:25
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 09:25
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): conformance-sweep-20261231 (host:mn01); os-update-scheduled-cadence-20261222
+    (host:mn01); zombie-ansible-playbook-processes-on-ton-2ce972 (host:mn01) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2027-01-01 09:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares empty, entity)'
+- at: 2027-01-01 09:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''oc-degraded-mode-canary-litellm-spend-20261231'' (backlog/queued
+    shares alia, canary, degraded, mode, spend)'
+- at: 2027-01-01 09:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/queued shares candidate,
+    finding, impact)'
+- at: 2027-01-01 09:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nestcode-p0-followup-reps-ref-tests'' (review/done shares artifact,
+    reference, spend)'
+- at: 2027-01-01 09:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-set-fcf-scorer-consumer'' (backlog/queued shares field, pick,
+    zero)'
+- at: 2027-01-01 09:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-fwd21-recheck-2027-01-21'' (backlog/idle shares
+    2027, fire)'
+- at: 2027-01-01 09:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/done shares exact, task)'
+- at: 2027-01-01 09:25
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares degraded,
+    mode)'
+ref: OPS-3917
