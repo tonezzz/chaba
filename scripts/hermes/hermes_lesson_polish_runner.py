@@ -193,9 +193,10 @@ def _load_expect(path: str) -> dict:
 
 def run_bounded(args, pilot_mod, out_dir: Path) -> int:
     """summary/structured_extract: one zero-toolset hermes -z call,
-    verified by the shared kk_mac verifier. Shadow-only by construction —
+    verified by the shared kk_mac verifier. Live-admitted bounded lane —
     there is no mutation surface; the durable outputs are
-    hermes_bounded_result.json + verdict.json (+ artifact mirror)."""
+    hermes_bounded_result.json + verdict.json (+ artifact mirror), and
+    runner-agent's finish posts the response to card comms."""
     tc = args.task_class
     prompt = _read_prompt_arg(args).strip()
     if not prompt:
@@ -281,7 +282,7 @@ def run_bounded(args, pilot_mod, out_dir: Path) -> int:
         "executor": "hermes",
         "card": args.card_id,
         "task_class": tc,
-        "mode": "bounded-shadow",
+        "mode": "bounded-live",
         "model": model,
         "key_alias": key_alias,
         "latency_s": lat,
@@ -311,7 +312,7 @@ def run_bounded(args, pilot_mod, out_dir: Path) -> int:
         "date": date.today().isoformat(),
         "card_id": args.card_id,
         "task_class": tc,
-        "mode": "bounded-shadow",
+        "mode": "bounded-live",
         "model": model,
         "key_alias": key_alias,
         "total": 1,
