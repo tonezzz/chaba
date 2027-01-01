@@ -1,0 +1,87 @@
+id: zombie-ansible-playbook-processes-on-ton-2ce972
+title: Zombie ansible-playbook processes on tony-dell (9h/23h elapsed) — likely source of runner-auto drift
+column: backlog
+updated: 2027-01-01 08:45
+priority: high
+tags:
+- ansible
+- tony-dell
+- drift
+spec: 'Found during OPS-3876 Stage-1 dry-run verification (2026-12-31 ~20:10): two ansible-playbook --check processes
+  on tony-dell never exited — deploy-runner-tools.yml (elapsed 9h28m, pid 1471933) and secrets-converge.yml --check
+  --limit idc02,idc03,tony-dell,con01,tony-omen,mn01 -e secrets_apply=true (elapsed 23h48m, pids 3055197/3055200/3055223).
+  --check mode should be read-only and bounded; these are stuck (likely ssh hang to an unreachable host — kk-mac
+  is down). Suspect they hold flock/ansible-runs ledger or runner-agent state, and may be why runner-auto-* drift
+  cards keep refiling. Action: inspect stack (py-spy/strace or /proc wchan), identify the hung host connection,
+  kill if safe, and add a timeout wrapper (ansible-run.sh has no --timeout; consider ServerAliveInterval or timeout(1)).
+  Verify runner-auto cards stop refiling after cleanup.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798767905
+  touched_paths:
+  - host:con01
+  - host:idc02
+  - host:idc03
+  - host:kk-mac
+  - host:mn01
+  - host:tony-dell
+  - host:tony-omen
+  lane: codemod
+  lane_source: kw
+comms:
+- at: 2027-01-01 08:45
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2027-01-01 08:45
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 08:45
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 08:45
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 08:45
+  from: chaba
+  text: 'spec-refs: 7 refs — 7 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 08:45
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); aihub-bridge-auth-token-activation
+    (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2027-01-01 08:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares hold, stack, unreachable)'
+- at: 2027-01-01 08:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''iteration-stage-1-ansible-dry-run-actuat-9c7e39'' (review/idle
+    shares apply, dry, stage)'
+- at: 2027-01-01 08:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''crd-session-restart-wrapper'' (backlog/idle shares verification,
+    wrapper)'
+- at: 2027-01-01 08:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares stuck)'
+- at: 2027-01-01 08:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cf-access-origin-enforcement'' (backlog/idle shares connection)'
+- at: 2027-01-01 08:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''deploy-phoneapp-py-live-vitals-status-js-092889'' (backlog/idle
+    shares proc)'
+- at: 2027-01-01 08:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-sweep-worktree-leak'' (backlog/idle shares they)'
+- at: 2027-01-01 08:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares unreachable)'
+ref: OPS-3913
