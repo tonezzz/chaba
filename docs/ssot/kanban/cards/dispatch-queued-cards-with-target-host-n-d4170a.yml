@@ -1,0 +1,84 @@
+id: dispatch-queued-cards-with-target-host-n-d4170a
+title: 'dispatch: queued cards with target_host=None are invisible to host-scoped runners'
+column: backlog
+updated: 2027-01-01 13:02
+priority: high
+tags:
+- dispatch
+- routing
+- board
+- OPS-3866
+spec: 'Found 2027-01-01 during OPS-3866 stall investigation: queued dispatch cards with action.executor=antigravity/claude
+  and no target_host are skipped by every runner-agent — con01 logs waiting-cards warn no explicit action.target_host/host
+  repeatedly. Live examples: test-agy-lane-gate-token-high-water-and-3f1cae (antigravity), oc-canary-litellm-spend-v3-20270101
+  (antigravity), gpu-eligible-card-dispatch-lane + colab-pack-kanban-triage-scorer + lane-envelope-restage-path-undocumented-7c427c
+  (claude). Effect: non-devin spillover capacity sits idle while cards wait unclaimed — compounds the devin daily_cap
+  stall. DECISION: (a) queue-time stamping assigns target_host from lane->host pool, (b) runners claim unhosted
+  cards for their lane with deterministic host-pick, or (c) target_host becomes required and producers that omit
+  it get fixed. Verify which producers file dispatch cards without target_host first.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798783330
+  touched_paths:
+  - host:con01
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2027-01-01 13:02
+  from: chaba
+  text: classified as devin (kw:compare conf 1.00)
+- at: 2027-01-01 13:02
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 13:02
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): job-mddb-follower-con01-bind-addr-spec-gap (host:con01);
+    opencode-models-verify-lane-safety-column (host:con01); zombie-ansible-playbook-processes-on-ton-2ce972 (host:con01)
+    — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lane-envelope-restage-path-undocumented-7c427c'' (backlog/queued
+    shares 7c427c, envelope, queued, restage, undocumented)'
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''test-agy-lane-gate-token-high-water-and-3f1cae'' (backlog/queued
+    shares 3f1cae, agy, high, token, water)'
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gpu-eligible-card-dispatch-lane'' (backlog/queued shares colab,
+    eligible, gpu)'
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''pr-review-autoapprove-low-risk-paths'' (review/idle shares queued,
+    sit, waiting)'
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-gated-claim-human-check'' (backlog/idle shares
+    required, routing)'
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares deterministic, non)'
+- at: 2027-01-01 13:02
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''iteration-ad-hoc-trigger-stamping-propos-8a464f'' (doing/idle shares
+    3866, stamping)'
+ref: OPS-3934
