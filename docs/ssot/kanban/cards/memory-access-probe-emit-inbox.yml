@@ -1,7 +1,7 @@
 id: memory-access-probe-emit-inbox
 title: 'memory-access-probe: emit inbox signals on regression (iteration-loop bridge)'
 column: doing
-updated: 2026-12-31 21:23
+updated: 2027-01-01 09:51
 brief: Probe detects regressions but only writes local reports — nobody sees them until a human reads. Add --emit-inbox
   (bench-kanban-triage precedent, OPS-3866) so hit->miss/canary/structural anomalies POST to board-api /inbox and
   enter the dispatch-iteration COLLECT phase as work items.
@@ -47,3 +47,10 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares flag, signal, them,
     until)'
+- at: 2027-01-01 09:51
+  from: devin
+  text: 'Landed master 886f3b7c885 (rebased over 1567-commit upstream churn — merge-jobs-yaml driver left a conflict,
+    resolved by re-applying the jobs.yml hunk). Probe now has emit_inbox_signals() + --emit-inbox/--board-api (bench-kanban-triage
+    OPS-3866 precedent): regressions -> high memory-probe-regression, structural (context over/stale, report errors,
+    timer/service down) -> medium memory-probe-structural, ablation/canary errors -> medium memory-probe-error.
+    Silent when healthy; never raises. Unit re-'
