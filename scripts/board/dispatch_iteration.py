@@ -462,14 +462,15 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
             continue
         cid = p.get("id") or ""
         hit = _policy_for_card(cid, policy)
-        rel = hit[1]["playbook"] if hit else _dryrun_playbook_for(cid)
+        rel = p.get("playbook_rel") \
+            or (hit[1]["playbook"] if hit else _dryrun_playbook_for(cid))
         if rel is None:
             p["would_apply"] = {"skipped": "no check-mode playbook mapped"}
             continue
         if len(results) >= DRYRUN_MAX:
             p["would_apply"] = {"skipped": f"dry-run cap {DRYRUN_MAX}/tick"}
             continue
-        limit = _dryrun_limit(cid)
+        limit = p.get("host_limit") or _dryrun_limit(cid)
         res = run_playbook_check(repo, rel, limit=limit, runner=runner)
         res["id"] = cid
         p["would_apply"] = res
@@ -633,6 +634,33 @@ def collect(fetch, api: str, repo: Path) -> tuple[dict, dict]:
         p["job_health"] = None
         health["job_health"] = {"ok": False, "error": str(e)[:200]}
 
+    # converge-check census state — per-pair verdicts from the rotating
+    # digest lane (OPS-3886). The state file lives on the converge-check
+    # host (tony-dell); absent elsewhere -> recorded degradation, never
+    # fatal. Only actionable statuses are carried forward.
+    cc_state = Path(os.environ.get(
+        "CONVERGE_STATE",
+        Path.home() / ".local" / "state" / "converge-check.json"))
+    try:
+        d = json.loads(cc_state.read_text())
+        cen = d.get("census") or {}
+        actionable = {k: v for k, v in cen.items()
+                      if isinstance(v, dict) and v.get("last_status")
+                      in ("drift", "error", "unreachable")}
+        p["converge_census"] = {"path": str(cc_state),
+                                "pairs": actionable}
+        health["converge_census"] = {"ok": True,
+                                     "actionable": len(actionable),
+                                     "total": len(cen)}
+    except FileNotFoundError:
+        p["converge_census"] = None
+        health["converge_census"] = {"ok": False,
+                                     "error": "no local file"}
+    except Exception as e:
+        p["converge_census"] = None
+        health["converge_census"] = {"ok": False,
+                                     "error": str(e)[:200]}
+
     # Focus-inbox — newest entries only; full dir scan is the sweeps' job.
     inbox = repo / "docs" / "ssot" / "focus-inbox"
     try:
@@ -785,6 +813,28 @@ def catalog(payloads: dict, now: datetime) -> list[dict]:
                 title=name, host=jh.get("host"),
                 state=j.get("state"), consec=j.get("consec"),
                 last_error=(j.get("last_error") or "")[:160])
+
+    # converge-census pairs (OPS-3886 feed): pair keys are
+    # "playbooks/<pb>.yml@<host>" relative to ansible/ — normalized to
+    # repo-relative "ansible/playbooks/<pb>.yml" for the dry-run lane.
+    cc = payloads.get("converge_census")
+    if cc:
+        for pair, st in (cc.get("pairs") or {}).items():
+            pb, _, host = str(pair).partition("@")
+            rel = pb if pb.startswith("ansible/") else f"ansible/{pb}"
+            if st.get("last_status") == "drift":
+                add("census-drift", None, id=pair, title=pb,
+                    playbook=rel, host=host,
+                    tier=st.get("tier") or "",
+                    clean_streak=st.get("clean_streak"),
+                    last_check=st.get("last_check"))
+            elif (st.get("last_status") in ("error", "unreachable")
+                    and (st.get("fail_streak") or 0) >= 3):
+                add("census-check-error", None, id=pair, title=pb,
+                    playbook=rel, host=host,
+                    tier=st.get("tier") or "",
+                    fail_streak=st.get("fail_streak"),
+                    last_error=(st.get("last_error") or "")[:160])
 
     return items
 
@@ -1178,6 +1228,8 @@ def decide(items: list[dict], payloads: dict,
         line = EXECUTOR_LINE.get(executor, "agent-work/devin")
         if kind == "drift-finding":
             executor, line = "ansible", "infra-actuation/drift-remediation"
+        elif kind in ("census-drift", "census-check-error"):
+            executor, line = "ansible", "infra-actuation/drift-remediation"
         urgency = _urgency(it, card)
         floor = QUEUE_FLOOR + (METERED_FLOOR_BONUS
                                if executor in METERED_EXECUTORS else 0)
@@ -1219,6 +1271,16 @@ def decide(items: list[dict], payloads: dict,
             verdict, reason = "would-assess-drift", \
                 f"open infra drift — assess via audit transcript, " \
                 f"converge via {_drift_converge_hint(it.get('id') or '')}"
+        elif kind == "census-drift":
+            verdict, reason = "would-assess-drift", \
+                (f"converge-census {it.get('tier') or '?'}-tier drift on "
+                 f"{it.get('host') or '?'} — exact pair re-check via "
+                 "dry-run lane")
+        elif kind == "census-check-error":
+            verdict, reason = "would-card", \
+                (f"census check error/unreachable "
+                 f"x{it.get('fail_streak')} on {it.get('host') or '?'} — "
+                 "pair needs repair or re-tier")
         elif kind == "alert-triage":
             verdict, reason = "would-triage", \
                 "machine alert — needs spec/triage before dispatch"
@@ -1228,10 +1290,16 @@ def decide(items: list[dict], payloads: dict,
         pv = prior.get(it.get("id")) or {}
         carried = pv.get("streak", 0) \
             if pv.get("verdict") == verdict else 0
+        census_pair = kind.startswith("census-")
         plan.append({"id": it.get("id"), "kind": kind, "ref": it.get("ref"),
                      "title": it.get("title"), "executor": executor,
                      "line": line, "urgency": urgency, "floor": floor,
                      "carried": carried,
+                     # census items carry the exact playbook+host pair —
+                     # the dry-run lane uses these verbatim instead of
+                     # card-id prefix mapping.
+                     "playbook_rel": it.get("playbook") if census_pair else None,
+                     "host_limit": it.get("host") if census_pair else None,
                      "verdict": verdict, "reason": reason})
 
     # Between-iteration sub-lines (OPS-3936): DECIDE only rules on

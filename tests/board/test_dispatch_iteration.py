@@ -1244,5 +1244,111 @@ class SubLineScheduler(unittest.TestCase):
             self.assertEqual(di._load_sublines_state(Path(td) / "nope"), {})
 
 
+class CensusFeed(unittest.TestCase):
+    """converge-census -> iteration feed: per-pair verdicts from
+    converge-check.json become census-drift / census-check-error work
+    items; census-drift rides the dry-run lane with the exact
+    playbook+host pair (no card-id prefix guessing)."""
+
+    CENSUS = {
+        "playbooks/tmp-janitor.yml@tony-dell":
+            {"tier": "digest", "last_status": "drift",
+             "clean_streak": 2, "last_check": 1798763900.0},
+        "playbooks/ada-ocb-audit.yml@localhost":
+            {"tier": "digest", "last_status": "error",
+             "fail_streak": 3, "last_error": "playbook rc=1"},
+        "playbooks/foo.yml@mn01":
+            {"tier": "digest", "last_status": "error",
+             "fail_streak": 2, "last_error": "rc=2"},
+        "playbooks/bar.yml@idc02":
+            {"tier": "digest", "last_status": "clean",
+             "clean_streak": 5},
+    }
+
+    def _payload(self):
+        return payloads(converge_census={"pairs": dict(self.CENSUS)})
+
+    def test_catalog_emits_drift_and_persistent_error_only(self):
+        items = di.catalog(self._payload(), NOW)
+        by_id = {i["id"]: i for i in items}
+        drift = by_id["playbooks/tmp-janitor.yml@tony-dell"]
+        self.assertEqual(drift["kind"], "census-drift")
+        self.assertEqual(drift["playbook"],
+                         "ansible/playbooks/tmp-janitor.yml")
+        self.assertEqual(drift["host"], "tony-dell")
+        self.assertEqual(drift["tier"], "digest")
+        err = by_id["playbooks/ada-ocb-audit.yml@localhost"]
+        self.assertEqual(err["kind"], "census-check-error")
+        self.assertEqual(err["fail_streak"], 3)
+        # fail_streak 2 stays in converge-check's own backoff; clean
+        # pairs never surface.
+        self.assertNotIn("playbooks/foo.yml@mn01", by_id)
+        self.assertNotIn("playbooks/bar.yml@idc02", by_id)
+
+    def test_decide_census_verdicts_and_pair_passthrough(self):
+        items = di.catalog(self._payload(), NOW)
+        plan = {p["id"]: p for p in
+                di.decide(items, self._payload(), {}, [])["plan"]}
+        d = plan["playbooks/tmp-janitor.yml@tony-dell"]
+        self.assertEqual(d["verdict"], "would-assess-drift")
+        self.assertEqual(d["executor"], "ansible")
+        self.assertEqual(d["line"], "infra-actuation/drift-remediation")
+        self.assertEqual(d["playbook_rel"],
+                         "ansible/playbooks/tmp-janitor.yml")
+        self.assertEqual(d["host_limit"], "tony-dell")
+        e = plan["playbooks/ada-ocb-audit.yml@localhost"]
+        self.assertEqual(e["verdict"], "would-card")
+        # pair fields are carried for census kinds but would-card never
+        # reaches the dry-run lane (only would-assess-drift does).
+        self.assertEqual(e["playbook_rel"],
+                         "ansible/playbooks/ada-ocb-audit.yml")
+
+    def test_dryrun_checks_exact_census_pair(self):
+        import os
+        import subprocess
+        import unittest.mock
+        with tempfile.TemporaryDirectory() as td:
+            repo = Path(td) / "repo"
+            pb = repo / "ansible" / "playbooks" / "tmp-janitor.yml"
+            pb.parent.mkdir(parents=True)
+            pb.write_text("- hosts: all\n  tasks: []\n")
+            cc = Path(td) / "converge-check.json"
+            cc.write_text(json.dumps({"census": dict(self.CENSUS)}))
+            fetch = FakeFetch({
+                "/queue": {"ok": True, "queued": [], "human_waiting": [],
+                           "claimed": [], "counts": {}, "hosts": {}},
+                "/cards": {"cards": []},
+                "/devin-lane": {"ok": True, "would_deny": None,
+                                "inflight": 0, "cap": 8,
+                                "effective_cap": 8},
+                "/brake": {"ok": True, "families": {}},
+                "/board/needs-you": {"items": []},
+                "/fleet-vitals": {"ok": True}})
+
+            def runner():
+                return subprocess.CompletedProcess(
+                    args=[], returncode=0,
+                    stdout="tony-dell : ok=4 changed=2 unreachable=0 "
+                           "failed=0\nPLAY RECAP\n", stderr="")
+
+            with unittest.mock.patch.dict(
+                    os.environ, {"CONVERGE_STATE": str(cc)}):
+                rec = di.run_once("http://test", repo, fetch=fetch,
+                                  state_dir=Path(td) / "state",
+                                  dry_run=True, dry_runner=runner)
+        results = rec.get("actuation", {}).get("results") or []
+        hit = [r for r in results
+               if r.get("id") == "playbooks/tmp-janitor.yml@tony-dell"]
+        self.assertEqual(len(hit), 1)
+        self.assertEqual(hit[0]["playbook"],
+                         "ansible/playbooks/tmp-janitor.yml")
+        self.assertEqual(hit[0]["limit"], "tony-dell")
+        self.assertEqual(hit[0]["changed"], 2)
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        self.assertEqual(
+            plan["playbooks/tmp-janitor.yml@tony-dell"]["would_apply"]
+            ["changed"], 2)
+
+
 if __name__ == "__main__":
     unittest.main()
