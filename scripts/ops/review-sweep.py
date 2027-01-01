@@ -328,6 +328,7 @@ def probe_backup():
         verdicts = bfw.evaluate(repos, beats, time.time())
         verdicts.update(bfw.drift_verdicts(
             repos, beats, bfw.JOBS_YML, excluded))
+        bfw.apply_shed_verdicts(verdicts)  # OPS-3874 shed vs stale
     except Exception as e:
         return "unreachable", f"probe error: {type(e).__name__}: {e}"
     failing = {k: v for k, v in verdicts.items() if v["reasons"]}

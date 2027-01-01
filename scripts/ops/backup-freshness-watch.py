@@ -40,6 +40,8 @@ import argparse
 import json
 import os
 import re
+import socket
+import subprocess
 import sys
 import time
 import urllib.error
@@ -269,6 +271,96 @@ def save_state(st: dict) -> None:
     tmp.replace(STATE)
 
 
+SSH_TIMEOUT = 8
+SHED_SKIP_RE = re.compile(
+    r"unmet condition check \(ConditionPathExists=!?[^\s)]*"
+    r"saturation-shed\.active\)")
+
+
+def _local_host_key() -> str:
+    return (socket.gethostname().split(".")[0].strip().lower()
+            .replace("-", "_"))
+
+
+def _journal_shed_probe(host: str, unit: str,
+                        since_ts: float) -> str:
+    """'shed' | 'clean' | 'unknown' — did `unit`'s user journal on `host`
+    record saturation-shed condition skips inside the stale window?
+
+    OPS-3874: shed-deferred units produce no heartbeat and surface as
+    `stale` identically to dead producers. 'unknown' on any probe
+    failure — shed must never mask a real stale."""
+    unit = unit if unit.endswith(".service") else f"{unit}.service"
+    host_u = str(host or "").strip().lower().replace("-", "_")
+    if not host_u or host_u == "?":
+        return "unknown"
+    remote = (
+        "export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}; "
+        f"since=$(date -d @{int(since_ts)} '+%Y-%m-%d %H:%M:%S' "
+        "2>/dev/null); "
+        f"out=$(journalctl --user -u {unit} --since \"$since\" "
+        "-o cat --no-pager 2>/dev/null); rc=$?; "
+        "printf '%s\\n' \"$out\"; echo \"__JRC__$rc\"")
+    try:
+        if host_u == _local_host_key():
+            p = subprocess.run(["/bin/bash", "-lc", remote],
+                               capture_output=True, text=True,
+                               timeout=SSH_TIMEOUT + 6)
+        else:
+            p = subprocess.run(
+                ["ssh", "-o", "BatchMode=yes",
+                 "-o", f"ConnectTimeout={SSH_TIMEOUT}",
+                 host_u.replace("_", "-"), remote],
+                capture_output=True, text=True,
+                timeout=SSH_TIMEOUT + 6)
+    except Exception:  # noqa: BLE001 - probe failure is data
+        return "unknown"
+    if p.returncode != 0:
+        return "unknown"
+    lines = (p.stdout or "").splitlines()
+    if not lines or not lines[-1].startswith("__JRC__"):
+        return "unknown"
+    try:
+        jrc = int(lines[-1].split("__JRC__", 1)[1].strip())
+    except ValueError:
+        return "unknown"
+    if jrc != 0:
+        return "unknown"
+    text = "\n".join(lines[:-1])
+    if not text.strip():
+        return "unknown"  # zero journal entries in window — inconclusive
+    return "shed" if SHED_SKIP_RE.search(text) else "clean"
+
+
+def apply_shed_verdicts(verdicts: dict) -> int:
+    """OPS-3874: downgrade freshness-only `stale` verdicts to
+    informational `shed` when the producer unit's journal shows
+    saturation-shed condition skips covering the stale window.
+    `data-stale` is excluded — its heartbeat is fresh, so the unit
+    demonstrably ran; shed cannot explain stale data. Mutates
+    verdicts; returns the downgrade count."""
+    n = 0
+    for v in verdicts.values():
+        if v.get("shed") or not v.get("reasons"):
+            continue
+        kinds = {r.split(" ", 1)[0].rstrip(":")
+                 for r in v["reasons"]}
+        if kinds != {"stale"}:
+            continue
+        unit = str(v.get("unit") or "")
+        if not unit or unit.startswith("job:"):
+            continue
+        since = float(v.get("beat_at") or (time.time() - 72 * 3600))
+        if _journal_shed_probe(str(v.get("host") or ""), unit,
+                               since) == "shed":
+            v["reasons"] = []
+            v["shed"] = True
+            v["shed_note"] = ("shed-deferred — saturation-shed "
+                              "condition skips cover the stale window")
+            n += 1
+    return n
+
+
 def evaluate(repos: list[dict], beats: dict,
              now: float) -> dict[str, dict]:
     """repo id -> verdict {reasons, age_h, at, ok, ...}."""
@@ -405,11 +497,14 @@ def run_sweep(repos: list[dict], excluded: set[str],
     now = time.time()
     verdicts = evaluate(repos, beats, now)
     verdicts.update(drift_verdicts(repos, beats, JOBS_YML, excluded))
+    shed_n = apply_shed_verdicts(verdicts)
     failing = {k: v for k, v in verdicts.items() if v["reasons"]}
 
     for k, v in sorted(verdicts.items()):
-        tag = "FAIL" if v["reasons"] else "ok  "
-        line = f"{tag} {k}: {'; '.join(v['reasons']) or 'green'}"
+        tag = ("SHED" if v.get("shed")
+               else "FAIL" if v["reasons"] else "ok  ")
+        line = (f"{tag} {k}: "
+                f"{'; '.join(v['reasons']) or v.get('shed_note') or 'green'}")
         if v.get("age_h") is not None:
             line += f" [hb-age={v['age_h']}h]"
         print(line)
@@ -530,9 +625,12 @@ def run_sweep(repos: list[dict], excluded: set[str],
         old = st_repos.get(k, {})
         ep = int(old.get("episode", 0))
         rid = f"bfw-{k}-rec-e{ep}"
+        cur = verdicts.get(k) or {}
+        tail = ("now shed-deferred (saturation-shed)."
+                if cur.get("shed") else "now green.")
         text = (f"[backup-freshness-watch] RECOVERED: {k} — was "
                 f"failing ({'; '.join(old.get('reasons') or [])}), "
-                "now green.")
+                f"{tail}")
         ok = comment(CARD_ID, text, req=rid) if card_open else False
         sync(k, {"reasons": [], "age_h": None}, "ok")
         if ok:
@@ -555,7 +653,8 @@ def run_sweep(repos: list[dict], excluded: set[str],
     save_state(st)
 
     print(f"backup-freshness-watch: {len(failing)} failing / "
-          f"{len(verdicts)} checked; comments new={posted['new']} "
+          f"{shed_n} shed / {len(verdicts)} checked; comments "
+          f"new={posted['new']} "
           f"summary={posted['summary']} recovered={posted['recovered']} "
           f"inbox={posted['inbox']}")
     return 0
