@@ -1,7 +1,7 @@
 id: oc-feed-reports-staleness
 title: Audit reports index staleness and cross-references
-column: doing
-updated: 2027-01-01 13:25
+column: review
+updated: 2027-01-01 13:27
 priority: medium
 tags:
 - opencode-lane
@@ -20,7 +20,7 @@ action:
   lane: free_lane
   touched_paths:
   - docs/reports
-  status: running
+  status: done
   queued_at: 1798784694
   executor: opencode
   task_class: report
@@ -64,6 +64,10 @@ action:
   runner: tony-dell
   attempts: 1
   task_id: oc-feed-reports-staleness-1798784721
+  result: 'exit=0 _IM_MODULE='''' XMODIFIERS=''@im=BasicCheck'' |   Set IM_CONFIG_CURRENT_DESKTOP <- XDG_CURRENT_DESKTOP=''LXQt''
+    | devin-task-oc-feed-reports-staleness-1798784721.service: Consumed 35.892s CPU time over 52.994s wall clock
+    time, 518.1M memory peak.'
+  verified: true
 comms:
 - at: 2027-01-01 13:24
   from: chaba
@@ -129,7 +133,23 @@ comms:
   from: chaba
   text: started devin-task-oc-feed-reports-staleness-1798784721 on tony-dell (dispatch executor=opencode profile=ssot-research
     model=litellm/gemini-3.5-flash-lite)
+- at: 2027-01-01 13:27
+  from: tony-dell
+  text: 'finished (ok): exit=0 _IM_MODULE='''' XMODIFIERS=''@im=BasicCheck'' |   Set IM_CONFIG_CURRENT_DESKTOP <-
+    XDG_CURRENT_DESKTOP=''LXQt'' | devin'
+- at: 2027-01-01 13:27
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/oc-feed-reports-staleness-1798784721/artifact.out
+    sha256=bd950d6c3bf9eaf067cb4511e190c282ebf5c7e41a0c812f79b05cdf7a4dcea0; no source changes or code merge claimed;
+    artifact committed to session branch'
+- at: 2027-01-01 13:27
+  from: chaba
+  text: 'S3 read-only report verified: /home/tony/.local/share/devin-dispatch/tasks/oc-feed-reports-staleness-1798784721/artifact.out
+    sha256=bd950d6c3bf9eaf067cb4511e190c282ebf5c7e41a0c812f79b05cdf7a4dcea0; no source changes or code merge claimed;
+    artifact commit failed (Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-oc-feed-reports-staleness-1798784721'',
+    ''commit'', ''-q'', ''-m'', ''artifact: oc-feed-reports-staleness verified opencode profile-run output'', ''--'',
+    ''evals/opencode-lane/out/oc-fee'
 ref: KNB-3944
 claim:
   since: 2027-01-01 13:25
-  session: oc-feed-reports-staleness-1798784721
+review_kind: verify
