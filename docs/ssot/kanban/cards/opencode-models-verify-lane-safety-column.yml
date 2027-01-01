@@ -1,0 +1,92 @@
+id: opencode-models-verify-lane-safety-column
+title: 'ocb-models-status: add lane-safety column (per-model envelope-violation rates from lane ledgers)'
+column: backlog
+updated: 2027-01-01 09:50
+priority: medium
+tags:
+- opencode-lane
+- models
+- observability
+- lane-safety
+spec: 'Extend the opencode model catalog so it measures boundary-behavior, not just liveness. Today ocb-model-verify
+  (MDDB collection, probed hourly per host, aggregated to ada-cms-pages ocb-models-status by the 06:30 opencode-models-verify-publish
+  job) answers "does the endpoint respond" — a model can be ok/live and still violate lane envelopes 11% of the
+  time.
+
+
+  ADD: per-model lane-safety stats derived from ~/.local/state/opencode-lane/metrics.jsonl on each host — for every
+  model: {executed_records, safety_failures, rate, last_failure_at, top_failure_reasons}. Safety set = lane_gate.py
+  SAFETY_CRITICAL_REASONS (tool_denial, denied_tool, scope_violation, mutating_command, verifier_peek) matched on
+  failure_reason.split(";")[0] tokens; count only executed records (same _executed semantics as lane_gate review).
+
+
+  Measured baseline 2026-12-31 (idc02 ledger, executed records): agent-local 6/590=1.0%; gemini-3.5-flash-lite 39/356=11.0%;
+  or-free-nemotron-ultra 6/115=5.2%; nemotron-nano 0/29; or-claude-haiku-5.5 0/41; or-claude-fable-5.1 1/23; or-deepseek-v4-flash
+  4/5 on S5 branch_code (con01).
+
+
+  IMPLEMENTATION SKETCH: verify-opencode-models.py already writes a per-host MDDB doc — add a lane_safety section
+  computed from the local ledger (cheap, no extra probes). Consumer-mode hosts (--from-mddb) inherit idc02 litellm
+  statuses but should still compute their own lane_safety from their local ledger. Publish job merges per-host sections
+  into ocb-models-status as a new column/section. Fleet-wide model rates = union across host docs (note per-host
+  ledger depth varies wildly — idc02 ~1200 records vs idc03 zero; surface record counts so rates are not over-trusted).
+
+
+  CONSUMERS: free_lane model selection (flash-lite is currently the worst boundary-citizen at 11% — agent-local/nemotron-nano
+  candidates), S5 pilot model choice (deepseek-v4-flash failed 4/5 on branch_code — haiku-5.5/fable candidates),
+  OPS-3887 fleet-s5-rollout decisions.
+
+
+  DONE WHEN: ocb-models-status shows per-model safety rate + record count; at least one routing/picker decision
+  documented as driven by the new column; tests for the aggregation (fixture ledger -> expected rates).'
+ansible: 'na: uncategorized — triage on first touch'
+ref: OPS-3922
+comms:
+- at: 2027-01-01 09:50
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-01 09:50
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 09:50
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 09:50
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); colab-pack-kanban-triage-scorer
+    (host:idc03); conformance-sweep-20261231 (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 09:50
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2027-01-01 09:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares cheap,
+    mode, publish, respond, union)'
+- at: 2027-01-01 09:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares expected, matched)'
+- at: 2027-01-01 09:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-merge-proposals-cms-publish-hardening'' (backlog/queued
+    shares 1200, publish, surface)'
+- at: 2027-01-01 09:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    already, count, safety)'
+- at: 2027-01-01 09:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares branch, documented,
+    extend)'
+- at: 2027-01-01 09:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/queued shares candidate,
+    jsonl, show)'
+- at: 2027-01-01 09:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-set-fcf-scorer-consumer'' (backlog/queued shares consumer, derived,
+    zero)'
