@@ -297,6 +297,31 @@ def run_playbook_check(repo: Path, playbook_rel: str,
 # comment. The check IS the gate: next tick's --check must show
 # changed=0 or the finding refires. Everything else stays dry-run.
 APPLY_RUNNER_TOOLS_ENV = "DISPATCH_ITERATION_APPLY_RUNNER_TOOLS"
+# Apply escalation (OPS-3927): a real apply that keeps finding drift
+# (persistent changed>0 across ticks) or keeps failing must not refire
+# forever — cap consecutive applies and consecutive failures per card,
+# then block + surface for human triage.
+APPLY_MAX = int(os.environ.get("DISPATCH_ITERATION_APPLY_MAX", "5"))
+APPLY_FAIL_MAX = int(os.environ.get("DISPATCH_ITERATION_APPLY_FAIL_MAX", "3"))
+
+
+def _load_apply_state(state_dir: Path | None) -> dict:
+    if not state_dir:
+        return {}
+    try:
+        return json.loads((state_dir / "apply-state.json").read_text())
+    except Exception:
+        return {}
+
+
+def _save_apply_state(state_dir: Path | None, state: dict) -> None:
+    if not state_dir:
+        return
+    try:
+        state_dir.mkdir(parents=True, exist_ok=True)
+        (state_dir / "apply-state.json").write_text(json.dumps(state))
+    except Exception:
+        pass
 
 
 def _is_applyable(cid: str, playbook_rel: str,
@@ -372,7 +397,8 @@ def run_playbook_apply(repo: Path, playbook_rel: str,
 def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
                       apply: bool = False, runner=None,
                       apply_runner=None,
-                      iteration: int = 0) -> list | None:
+                      iteration: int = 0,
+                      state_dir: Path | None = None) -> list | None:
     """Annotate would-assess-drift plan items with would_apply results.
     Policy-table driven (OPS-3925): each finding's card_classes match
     picks the check playbook; mode=apply rows whose check shows
@@ -382,6 +408,7 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
     if not dry_run:
         return None
     policy = _actuation_policy(repo)
+    a_state = _load_apply_state(state_dir)
     results = []
     for p in plan:
         if p.get("verdict") != "would-assess-drift":
@@ -401,15 +428,33 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
         p["would_apply"] = res
         results.append(res)
         # Stage-2 gate: policy mode=apply + apply_env armed + check
-        # proved bounded drift -> real apply, same host scope.
+        # proved bounded drift -> real apply, same host scope. Apply
+        # escalation (OPS-3927): streak caps stop infinite refire on
+        # persistent drift or repeated failure.
         max_chg = _apply_max_changes(cid, policy)
         if apply and _is_applyable(cid, rel, policy=policy, repo=repo) \
                 and res.get("rc") == 0 and max_chg > 0 \
                 and 0 < res.get("changed", 0) <= max_chg:
-            ares = run_playbook_apply(repo, rel, card_id=cid, limit=limit,
-                                      runner=apply_runner)
-            res["applied"] = ares
-            p["applied"] = ares
+            st = a_state.get(cid) or {"applies": 0, "fails": 0}
+            if st.get("applies", 0) >= APPLY_MAX \
+                    or st.get("fails", 0) >= APPLY_FAIL_MAX:
+                p["would_apply"]["apply_blocked"] = (
+                    f"apply streak cap (applies={st.get('applies')} "
+                    f"fails={st.get('fails')}) — needs human triage")
+                p["apply_blocked"] = True
+            else:
+                ares = run_playbook_apply(repo, rel, card_id=cid,
+                                          limit=limit,
+                                          runner=apply_runner)
+                res["applied"] = ares
+                p["applied"] = ares
+                if ares.get("rc") == 0:
+                    st["applies"] = st.get("applies", 0) + 1
+                    st["fails"] = 0
+                else:
+                    st["fails"] = st.get("fails", 0) + 1
+                a_state[cid] = st
+    _save_apply_state(state_dir, a_state)
     # Scheduled canaries: converge playbooks double as drift detectors —
     # a --check that reports changed>0 IS the finding, card or not.
     canary_n = 0
@@ -429,6 +474,10 @@ def _actuation_dryrun(plan: list, repo: Path, dry_run: bool,
         res = run_playbook_check(repo, row["playbook"], runner=runner)
         res["id"] = f"canary:{key}"
         res["scheduled"] = True
+        # OPS-3928: a canary --check reporting changed>0 IS drift
+        # evidence — flag it so run_once can promote it to a finding.
+        if res.get("rc") == 0 and res.get("changed", 0) > 0:
+            res["drift_detected"] = True
         results.append(res)
     return results
 
@@ -1142,7 +1191,41 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
     actuation = _actuation_dryrun(decision["plan"], repo, dry_run,
                                   apply=apply, runner=dry_runner,
                                   apply_runner=apply_runner,
-                                  iteration=iteration_no)
+                                  iteration=iteration_no,
+                                  state_dir=state_dir)
+
+    # Apply-escalation surfacing (OPS-3927): a blocked apply is a human
+    # triage item, not another silent hold.
+    for p in decision["plan"]:
+        if p.get("apply_blocked"):
+            p["verdict"] = "would-card"
+            p["reason"] = ("apply blocked — "
+                           + str((p.get("would_apply") or {})
+                                 .get("apply_blocked", "")))
+    # Canary drift -> finding (OPS-3928): scheduled converge checks
+    # that report changed>0 become would-card candidates so drift is a
+    # visible plan item, not ledger-only evidence.
+    for res in (actuation or []):
+        if res.get("scheduled") and res.get("drift_detected"):
+            key = str(res.get("id") or "").removeprefix("canary:")
+            cid = f"canary-drift-{key}"
+            if any(p.get("id") == cid for p in decision["plan"]):
+                continue
+            prior_p = prior.get(cid) or {}
+            decision["plan"].append({
+                "id": cid, "kind": "canary-drift", "ref": "",
+                "title": f"converge canary drift: {key}",
+                "executor": "ansible", "line": "infra-actuation/drift-remediation",
+                "urgency": 50, "floor": 0,
+                "carried": prior_p.get("streak", 0)
+                if prior_p.get("verdict") == "would-card" else 0,
+                "verdict": "would-card",
+                "reason": (f"canary {key} --check changed="
+                           f"{res.get('changed')} — drift finding "
+                           "candidate (OPS-3928)")})
+    if actuation is not None:
+        decision["plan"].sort(key=lambda p: (
+            VERDICT_ORDER.get(p["verdict"], 9), -p["urgency"]))
 
     record = {
         "iteration": iteration_no,
