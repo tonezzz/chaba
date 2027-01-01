@@ -1,0 +1,69 @@
+id: test-fix-preexisting-board-failures-20270101
+title: Fix 2 pre-existing tests/board failures on master
+column: backlog
+updated: 2027-01-01 19:26
+tags:
+- tests
+- board
+- tech-debt
+spec: 'Found during PR #736 verification (2027-01-01): two tests fail identically on clean origin/master with unmodified
+  sources — not caused by the lane-pool canon fix.
+
+
+  1. tests/board/test_runner_agent_launchd.py::ClaimableDevinGateTest::test_unexecutor_card_with_oc_route_serves
+  — expects _claimable to return dispatch for an executor-unset card with lane_envelope={"id":"env-1"}; _lane_contract_defer
+  now returns missing_envelope_field:* deterministically (the incomplete fixture envelope fails the admission contract).
+  Either the fixture needs a complete staged envelope or the test expectation is stale vs the KNB-3781 contract-defer
+  gate.
+
+
+  2. tests/board/test_runner_defer_spam.py::DoneCardDeferSpamTest::test_queued_backlog_card_still_gets_unclaimable_note
+  — expects 1 unclaimable defer note for a queued backlog card; claim_pass now emits 0. Mock set may be missing
+  a newly-required stub.
+
+
+  Repro: python3 -m pytest tests/board/test_runner_agent_launchd.py::ClaimableDevinGateTest::test_unexecutor_card_with_oc_route_serves
+  tests/board/test_runner_defer_spam.py::DoneCardDeferSpamTest::test_queued_backlog_card_still_gets_unclaimable_note
+  -q on master.'
+action:
+  type: dispatch
+  executor: devin
+  touched_paths:
+  - tests/board
+  - tests/board/test_runner_agent_launchd.py
+  - tests/board/test_runner_defer_spam.py
+ref: KNB-3980
+comms:
+- at: 2027-01-01 19:26
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-01 19:26
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2027-01-01 19:26
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''tech_shock'' (verdict/NULL owned by tech-shock-events-study)'
+- at: 2027-01-01 19:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''test-suite-pollution-and-independent-review-rollback'' (backlog/idle
+    shares 2027, contract, debt, expectation, identically, master)'
+- at: 2027-01-01 19:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-gated-claim-human-check'' (backlog/idle shares
+    required, verification)'
+- at: 2027-01-01 19:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-status-signals'' (review/done shares emit, field)'
+- at: 2027-01-01 19:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    complete, verification)'
+- at: 2027-01-01 19:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-chaba-mode-session-summary-wri-1c17d7'' (backlog/queued
+    shares spam)'
+- at: 2027-01-01 19:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either)'
