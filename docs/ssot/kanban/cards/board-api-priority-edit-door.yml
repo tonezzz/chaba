@@ -1,7 +1,7 @@
 id: board-api-priority-edit-door
 title: 'board-api: admit priority in /card-set (or new door) — priority is create-time-only today'
 column: doing
-updated: 2027-01-01 09:19
+updated: 2027-01-01 09:20
 brief: 'Found 2026-12-18: claim order in dispatch_repos.py respects card.priority (high>medium>low + starve escape),
   but no board-api write door can change priority on an existing card — /card is create-only, /card-set admits only
   lane|executor|model|tags|paid_approved. Consequence: cannot deprioritize noise cards (e.g. timer-alerts at priority:high)
@@ -21,6 +21,7 @@ action:
   runner: tony-dell
   repo: chaba
   attempts: 1
+  task_id: 25700101-092010-add-priority-editing-to-board-
 ref: KNB-0080
 comms:
 - at: 2026-12-18 13:47
@@ -54,5 +55,16 @@ comms:
 - at: 2027-01-01 09:19
   from: chaba
   text: 'con01 defers: {"error": "not claimable (status=running)"}'
+- at: 2027-01-01 09:20
+  from: chaba
+  text: started devin-task-25700101-092010-add-priority-editing-to-board- on tony-dell (dispatch executor=antigravity)
+- at: 2027-01-01 09:20
+  from: chaba
+  text: 'primer injected 8 lesson(s): "POST /card cannot set the lab: block (whitelisted fields only) — a lab tracker
+    ; "board-api POST /card rejects priority ''normal'' — valid set is high|medium|low; ; `lane_gate.py admit <job.yaml>`
+    is a pure read-only probe (prints JSON, no ledge; "''board-api card state'' in a claim-path spec usually means
+    the existing defer-co; "daily_loop tracks post to TG ONLY on alert_fire (material deviation change) — a; "lane_gate.admit
+    treats envelope.stage as a FLOOR vs the lane'
 claim:
   since: 2027-01-01 09:19
+  session: 25700101-092010-add-priority-editing-to-board-
