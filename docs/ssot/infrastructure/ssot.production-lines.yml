@@ -262,6 +262,25 @@ lines:
         mode: audit
         every_ticks: 24
         tick_offset: 5
+      # trading-research producers (OPS-3954/OPS-3819): check-mode
+      # canaries only — TRL sweep + catalog audit + god-wave manifest
+      # validation run read-only under --check; apply stays manual /
+      # card-gated and playbooks NEVER write strategy-registry.json.
+      trading-lifecycle-sweep:
+        playbook: ansible/playbooks/trading-lifecycle-sweep.yml
+        mode: check
+        every_ticks: 168
+        tick_offset: 6
+      trading-catalog-audit:
+        playbook: ansible/playbooks/trading-catalog-audit.yml
+        mode: check
+        every_ticks: 168
+        tick_offset: 7
+      trading-god-wave:
+        playbook: ansible/playbooks/trading-god-wave.yml
+        mode: check
+        every_ticks: 168
+        tick_offset: 8
     resources:
       controller: "tony-dell is canonical ansible controller (system ansible-core + vaulted become + ssh); idc03 has no ansible"
       runner: "scripts/ansible-run.sh — CHECK default read-only, APPLY gated by -e apply + card_id (ansible ledger)"
