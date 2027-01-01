@@ -9850,8 +9850,13 @@ def do_brake(body: dict) -> dict:
 # fleet window), (2) staggered release — after a brake expires each
 # host becomes eligible at brake_until + a deterministic per-host
 # offset in [STAGGER_MIN, STAGGER_MAX) so the queue drains one host at
-# a time instead of all at once, (3) global cap — at most CAP live
-# leases fleet-wide. Non-devin executors never call this door.
+# a time instead of all at once, (3) daily claim cap — DAY_CAP
+# claims+adopted per ICT day is the hard bound, (4) daily spend budget
+# — DAILY_COMPLETED_CAP counts completed+failed sessions; over budget
+# the lane soft-throttles to a 1-session trickle instead of stopping
+# (soft-throttle card 2026-01-02), (5) global cap — at most CAP live
+# leases fleet-wide (claim_cap folds the trickle into this check).
+# Non-devin executors never call this door.
 #
 # Fail-open contract: every client treats unreachable/404/error as
 # 'no gate' (today's behavior) — a dead advisory must not stall the
@@ -9920,6 +9925,35 @@ def _seconds_until_ict_midnight(now_ts: float) -> int:
 
 def _devin_lane_day_used(day: dict) -> int:
     return int(day.get("claims") or 0) + int(day.get("adopted") or 0)
+
+
+def _devin_lane_day_spent(day: dict) -> int:
+    """Sessions that burned devin quota today — completed + failed.
+    A failed session spends ACUs exactly like a completed one; counting
+    only 'completed' let the daily budget under-count real spend
+    (card devin-lane-governance-soft-throttle-hone-c9d7bb)."""
+    return int(day.get("completed") or 0) + int(day.get("failed") or 0)
+
+
+def _devin_lane_budget(state: dict, day: dict) -> dict:
+    """Daily spend-budget view shared by every /devin-lane response and
+    the /queue lane-pressure block: spent vs the configured cap, whether
+    the soft throttle is active, and the claim cap the gate enforces
+    for NEW leases right now — 1 while throttled (the 'effective_cap=1
+    trickle' that replaced the daily_cap cliff; DAY_CAP stays the hard
+    bound). claim_cap=0 means the concurrency gate is disabled."""
+    spent = _devin_lane_day_spent(day)
+    cap = DEVIN_LANE_DAILY_COMPLETED_CAP
+    throttled = cap > 0 and spent >= cap
+    claim_cap = _devin_lane_cap(state)
+    if throttled:
+        claim_cap = min(claim_cap, 1)
+    return {"daily_completed_cap": cap,
+            "today_completed": int(day.get("completed") or 0),
+            "today_failed": int(day.get("failed") or 0),
+            "daily_spent": spent,
+            "throttled": throttled,
+            "claim_cap": claim_cap}
 
 
 def _devin_lane_day(state: dict, day: str | None = None) -> dict:
@@ -10085,8 +10119,9 @@ def _devin_lane_gate(state: dict, host: str, now_ts: float,
                      live: int) -> tuple:
     """('', retry_after) when a NEW devin claim may be issued on `host`,
     else (reason, retry_after_s). Mirrors the acquire order: brake hold
-    -> staggered release -> daily completed cap -> daily claim cap ->
-    global cap."""
+    -> staggered release -> daily claim cap (hard bound, DAY_CAP) ->
+    daily spend budget (SOFT throttle — over budget the lane trickles
+    at claim_cap=1 instead of stopping outright) -> concurrency cap."""
     brake = state.get("brake") if isinstance(state.get("brake"), dict) \
         else {}
     try:
@@ -10099,17 +10134,19 @@ def _devin_lane_gate(state: dict, host: str, now_ts: float,
         eligible = until + _devin_lane_stagger_offset(host)
         if now_ts < eligible:
             return ("stagger", max(1, int(eligible - now_ts)))
-    if DEVIN_LANE_DAILY_COMPLETED_CAP > 0:
-        day = _devin_lane_day(state, _ict_day(now_ts))
-        if int(day.get("completed") or 0) >= DEVIN_LANE_DAILY_COMPLETED_CAP:
-            return ("daily_cap", _seconds_until_ict_midnight(now_ts))
+    day = _devin_lane_day(state, _ict_day(now_ts))
     if DEVIN_LANE_DAY_CAP > 0:
-        day = _devin_lane_day(state, _ict_day(now_ts))
         if _devin_lane_day_used(day) >= DEVIN_LANE_DAY_CAP:
             return ("day_cap", _seconds_until_ict_midnight(now_ts))
-    cap = _devin_lane_cap(state)
+    budget = _devin_lane_budget(state, day)
+    cap = int(budget.get("claim_cap") or 0)
     if cap > 0 and live >= cap:
-        return ("cap", _devin_lane_cap_retry_s(host))
+        # Over the daily spend budget claim_cap drops to 1 — the lane
+        # trickles one session at a time. A busy trickle slot denies as
+        # daily_cap with a short retry (the slot frees when the running
+        # session ends), not a lockout until ICT midnight.
+        reason = "daily_cap" if budget.get("throttled") else "cap"
+        return (reason, _devin_lane_cap_retry_s(host))
     return ("", 0)
 
 
@@ -10232,6 +10269,7 @@ def do_devin_lane(body: dict) -> dict:
     live = _devin_lane_reconcile(state, now_ts)
     day = _devin_lane_day(state)
     day_used = _devin_lane_day_used(day)
+    budget = _devin_lane_budget(state, day)
 
     if op in ("status", "check", "acquire"):
         reason, retry = _devin_lane_gate(state, host, now_ts, live)
@@ -10243,8 +10281,7 @@ def do_devin_lane(body: dict) -> dict:
         return {"op": "status", "gate": DEVIN_LANE_GATE,
                 "cap": DEVIN_LANE_CAP,
                 "effective_cap": _devin_lane_cap(state),
-                "daily_completed_cap": DEVIN_LANE_DAILY_COMPLETED_CAP,
-                "today_completed": int(day.get("completed") or 0),
+                **budget,
                 "day_cap": DEVIN_LANE_DAY_CAP,
                 "day_used": day_used,
                 "cap_decay_until": state.get("cap_decay_until") or 0,
@@ -10267,8 +10304,7 @@ def do_devin_lane(body: dict) -> dict:
                 "reason": reason, "retry_after_s": retry,
                 "inflight": live, "cap": DEVIN_LANE_CAP,
                 "effective_cap": _devin_lane_cap(state),
-                "daily_completed_cap": DEVIN_LANE_DAILY_COMPLETED_CAP,
-                "today_completed": int(day.get("completed") or 0),
+                **budget,
                 "day_cap": DEVIN_LANE_DAY_CAP,
                 "day_used": day_used}
 
@@ -10297,6 +10333,7 @@ def do_devin_lane(body: dict) -> dict:
                     "reason": "refresh", "lease_until": ent["until"],
                     "inflight": live, "cap": DEVIN_LANE_CAP,
                     "effective_cap": _devin_lane_cap(state),
+                    **budget,
                     "day_cap": DEVIN_LANE_DAY_CAP,
                     "day_used": day_used}
         if reason:
@@ -10314,6 +10351,7 @@ def do_devin_lane(body: dict) -> dict:
                     "reason": reason, "retry_after_s": retry,
                     "inflight": live, "cap": DEVIN_LANE_CAP,
                     "effective_cap": _devin_lane_cap(state),
+                    **budget,
                     "day_cap": DEVIN_LANE_DAY_CAP,
                     "day_used": day_used}
         try:
@@ -10342,6 +10380,7 @@ def do_devin_lane(body: dict) -> dict:
                 "lease_until": now_ts + ttl,
                 "inflight": live + 1, "cap": DEVIN_LANE_CAP,
                 "effective_cap": _devin_lane_cap(state),
+                **budget,
                 "day_cap": DEVIN_LANE_DAY_CAP,
                 "day_used": day_used + 1}
 
@@ -10425,6 +10464,52 @@ def do_devin_lane(body: dict) -> dict:
 
     raise ValueError(f"unknown op {op!r} "
                      "(acquire|check|release|presence|status)")
+
+
+def _devin_lane_pressure() -> dict:
+    """Lane-capacity pressure for /queue consumers (card
+    devin-lane-governance-soft-throttle-hone-c9d7bb): would the gate
+    grant a new devin claim right now, is the daily spend budget spent
+    (soft-throttle trickle), and how deep is today's deny queue. The
+    /devin-lane denial is local per-host — nothing upstream sees the
+    lane is capped until claims start failing, so the queue projection
+    carries the fleet semaphore state proactively for reroute signals.
+    Read-only: reconcile runs in memory, the lane file is never saved
+    here. Never raises — a missing/corrupt lane file reports gate off."""
+    try:
+        state = _devin_lane_load()
+        now_ts = time.time()
+        live = _devin_lane_reconcile(state, now_ts)
+        day = _devin_lane_day(state)
+        reason, retry = _devin_lane_gate(state, "?", now_ts, live)
+        budget = _devin_lane_budget(state, day)
+        brake = state.get("brake") if isinstance(state.get("brake"), dict) \
+            else {}
+        try:
+            brake_until = float(brake.get("until") or 0)
+        except (TypeError, ValueError):
+            brake_until = 0.0
+        return {"gate": DEVIN_LANE_GATE,
+                "inflight": live,
+                "cap": DEVIN_LANE_CAP,
+                "effective_cap": _devin_lane_cap(state),
+                "would_deny": reason,
+                "retry_after_s": retry,
+                "throttled": budget["throttled"],
+                "claim_cap": budget["claim_cap"],
+                "daily_completed_cap": budget["daily_completed_cap"],
+                "today_completed": budget["today_completed"],
+                "today_failed": budget["today_failed"],
+                "daily_spent": budget["daily_spent"],
+                "day_cap": DEVIN_LANE_DAY_CAP,
+                "day_used": _devin_lane_day_used(day),
+                "denied_today": {k: int(day.get(k) or 0) for k in
+                                 ("denied_hold", "denied_stagger",
+                                  "denied_cap", "denied_daily_cap",
+                                  "denied_day_cap")},
+                "brake_until": brake_until}
+    except Exception:
+        return {"gate": DEVIN_LANE_GATE, "error": "lane state unreadable"}
 
 
 def _backup_hb_load() -> dict:
@@ -11424,7 +11509,12 @@ def queue_view() -> dict:
             "hosts": hosts, "queued": out_q, "human_waiting": out_wait,
             "counts": {"queued": len(out_q), "human_waiting": len(out_wait),
                        "claimed": len(claimed)},
-            "claimed": claimed}
+            "claimed": claimed,
+            # lane-capacity pressure (soft-throttle card): the devin
+            # semaphore's spend/throttle state rides the queue
+            # projection so consumers that only read /queue still see
+            # a capped-or-trickling lane before claims start failing
+            "lanes": {"devin": _devin_lane_pressure()}}
 
 
 def _vitals_cadence_s(lines: list[str]) -> float | None:
@@ -11778,10 +11868,15 @@ class H(BaseHTTPRequestHandler):
                     live = _devin_lane_reconcile(state, now_ts)
                     reason, retry = _devin_lane_gate(
                         state, host or "?", now_ts, live)
+                    day = _devin_lane_day(state)
+                    budget = _devin_lane_budget(state, day)
                     _devin_lane_save(state)
                     res = {"op": "status", "gate": DEVIN_LANE_GATE,
                            "cap": DEVIN_LANE_CAP,
                            "effective_cap": _devin_lane_cap(state),
+                           **budget,
+                           "day_cap": DEVIN_LANE_DAY_CAP,
+                           "day_used": _devin_lane_day_used(day),
                            "cap_decay_until":
                                state.get("cap_decay_until") or 0,
                            "inflight": live,

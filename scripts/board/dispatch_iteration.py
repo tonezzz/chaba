@@ -1215,7 +1215,12 @@ def _lane_available(executor: str, signals: dict) -> tuple[bool, str]:
         if deny:
             return False, f"devin-lane gate: {deny}"
         inflight = dl.get("inflight") or 0
-        cap = dl.get("effective_cap") or dl.get("cap") or 0
+        # claim_cap is the cap the gate enforces for NEW leases — it
+        # folds in the daily-spend trickle (1 while throttled); older
+        # servers only send the static/adaptive caps.
+        _cc = dl.get("claim_cap")
+        cap = int(_cc) if _cc is not None else int(
+            dl.get("effective_cap") or dl.get("cap") or 0)
         if cap and inflight >= cap:
             return False, f"devin-lane saturated {inflight}/{cap}"
         return True, "devin-lane open"
@@ -1288,8 +1293,15 @@ def _line_slots(payloads: dict, card_by_id: dict) -> dict:
     dl = payloads.get("devin_lane") or {}
     dl_ok = dl.get("ok") is not False
     slots: dict[str, dict] = {}
-    devin_cap = int(dl.get("effective_cap") or dl.get("cap") or 0) \
-        if dl_ok else 0
+    if dl_ok:
+        # claim_cap = the gate's enforced cap for NEW leases (adaptive
+        # effective_cap layered under the daily-spend trickle); fall
+        # back to the pre-soft-throttle fields on older servers.
+        _cc = dl.get("claim_cap")
+        devin_cap = int(_cc) if _cc is not None else int(
+            dl.get("effective_cap") or dl.get("cap") or 0)
+    else:
+        devin_cap = 0
     slots["agent-work/devin"] = {
         "capacity": devin_cap,
         "claimed": int(dl.get("inflight") or 0) if dl_ok else 0,

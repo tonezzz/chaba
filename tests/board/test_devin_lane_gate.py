@@ -403,7 +403,12 @@ class BoardApiDevinLaneTest(unittest.TestCase):
         res = self.api.do_devin_lane({"op": "status", "host": "idc02"})
         self.assertEqual(res["effective_cap"], 3)
 
-    def test_daily_completed_cap_blocks_and_reports_status(self):
+    def test_daily_completed_cap_soft_throttles_to_trickle(self):
+        """Soft-throttle (card devin-lane-governance-soft-throttle-
+        hone-c9d7bb): over the daily spend budget the lane no longer
+        stops — claim_cap drops to 1 and a capped day still trickles
+        one job at a time. A busy trickle slot denies daily_cap with a
+        SHORT retry (slot frees on release), not a midnight lockout."""
         self.api.DEVIN_LANE_CAP = 5
         self.api.DEVIN_LANE_DAILY_COMPLETED_CAP = 2
         for key in ("card-1", "card-2"):
@@ -413,27 +418,124 @@ class BoardApiDevinLaneTest(unittest.TestCase):
                 {"op": "release", "host": "idc02", "owner": "runner-agent",
                  "key": key, "ok": True})
             self.assertTrue(rel["released"])
+        # over budget but inflight=0 -> the trickle slot is free: grant
         r3 = self._acquire(host="idc03", key="card-3")
-        self.assertFalse(r3["granted"])
-        self.assertEqual(r3["reason"], "daily_cap")
-        self.assertGreater(r3["retry_after_s"], 0)
+        self.assertTrue(r3["granted"], r3)
+        self.assertTrue(r3["throttled"])
+        self.assertEqual(r3["claim_cap"], 1)
+        self.assertEqual(r3["daily_spent"], 2)
+        # trickle slot now busy -> next NEW claim denies daily_cap with
+        # a seconds-scale retry, and the denial is counted
+        r4 = self._acquire(host="idc02", key="card-4")
+        self.assertFalse(r4["granted"])
+        self.assertEqual(r4["reason"], "daily_cap")
+        self.assertLessEqual(r4["retry_after_s"], 120)
         day = self._state()["stats"][self.api._ict_day()]
         self.assertEqual(day["denied_daily_cap"], 1)
         st = self.api.do_devin_lane({"op": "status", "host": "idc03"})
         self.assertEqual(st["daily_completed_cap"], 2)
         self.assertEqual(st["today_completed"], 2)
+        self.assertEqual(st["today_failed"], 0)
+        self.assertEqual(st["daily_spent"], 2)
+        self.assertTrue(st["throttled"])
+        self.assertEqual(st["claim_cap"], 1)
         self.assertEqual(st["would_deny"], "daily_cap")
         chk = self.api.do_devin_lane(
             {"op": "check", "host": "idc03", "owner": "runner-agent",
-             "key": "card-3"})
+             "key": "card-4"})
         self.assertFalse(chk["granted"])
         self.assertEqual(chk["reason"], "daily_cap")
-        self.assertEqual(chk["daily_completed_cap"], 2)
-        self.assertEqual(chk["today_completed"], 2)
-        # 0 disables daily cap
+        self.assertEqual(chk["claim_cap"], 1)
+        # the trickle session ends -> the next claim trickles through
+        rel = self.api.do_devin_lane(
+            {"op": "release", "host": "idc03", "owner": "runner-agent",
+             "key": "card-3", "ok": True})
+        self.assertTrue(rel["released"])
+        r5 = self._acquire(host="idc02", key="card-5")
+        self.assertTrue(r5["granted"], r5)
+        # 0 disables the daily budget entirely
         self.api.DEVIN_LANE_DAILY_COMPLETED_CAP = 0
-        r3_ok = self._acquire(host="idc03", key="card-3")
-        self.assertTrue(r3_ok["granted"], r3_ok)
+        st = self.api.do_devin_lane({"op": "status", "host": "idc02"})
+        self.assertFalse(st["throttled"])
+        self.assertEqual(st["claim_cap"], 5)
+
+    def test_daily_spend_counts_failed_sessions(self):
+        """Honest spend: a FAILED session burns ACUs too — completed +
+        failed both count toward the daily budget (the 26-claims /
+        23-completed / 3-failed under-count this fixes)."""
+        self.api.DEVIN_LANE_CAP = 5
+        self.api.DEVIN_LANE_DAILY_COMPLETED_CAP = 1
+        r = self._acquire(host="idc02", key="card-f")
+        self.assertTrue(r["granted"], r)
+        rel = self.api.do_devin_lane(
+            {"op": "release", "host": "idc02", "owner": "runner-agent",
+             "key": "card-f", "ok": False})
+        self.assertTrue(rel["released"])
+        day = self._state()["stats"][self.api._ict_day()]
+        self.assertEqual(day["failed"], 1)
+        self.assertEqual(day["completed"], 0)
+        # spent=1 >= cap=1 -> throttled even though nothing completed
+        st = self.api.do_devin_lane({"op": "status", "host": "idc03"})
+        self.assertTrue(st["throttled"])
+        self.assertEqual(st["daily_spent"], 1)
+        self.assertEqual(st["today_failed"], 1)
+        self.assertEqual(st["claim_cap"], 1)
+        # trickle still grants when the slot is free
+        r2 = self._acquire(host="idc03", key="card-g")
+        self.assertTrue(r2["granted"], r2)
+
+    def test_day_cap_still_hard_stops_under_throttle(self):
+        """DAY_CAP remains the hard bound: once claims+adopted hit it,
+        the lane denies until ICT midnight even though the spend-budget
+        trickle would otherwise keep one slot open."""
+        self.api.DEVIN_LANE_CAP = 5
+        self.api.DEVIN_LANE_DAILY_COMPLETED_CAP = 1
+        self.api.DEVIN_LANE_DAY_CAP = 2
+        for i, key in enumerate(("card-1", "card-2")):
+            r = self._acquire(host="idc02", key=key)
+            self.assertTrue(r["granted"], r)
+            self.api.do_devin_lane(
+                {"op": "release", "host": "idc02",
+                 "owner": "runner-agent", "key": key, "ok": True})
+        # spent=2 >= 1 (throttled) AND day_used=2 >= 2 (hard bound)
+        d = self._acquire(host="idc03", key="card-3")
+        self.assertFalse(d["granted"])
+        self.assertEqual(d["reason"], "day_cap")
+        self.assertGreater(d["retry_after_s"], 0)
+        st = self.api.do_devin_lane({"op": "status", "host": "idc03"})
+        self.assertEqual(st["would_deny"], "day_cap")
+        self.assertTrue(st["throttled"])
+        self.assertEqual(st["day_used"], 2)
+
+    def test_queue_view_surfaces_lane_pressure(self):
+        """Spillover signal: /queue carries lanes.devin — the spend
+        budget, throttle state and claim_cap are visible to consumers
+        that never call /devin-lane."""
+        self.api.DEVIN_LANE_CAP = 5
+        self.api.DEVIN_LANE_DAILY_COMPLETED_CAP = 2
+        for key in ("card-1", "card-2"):
+            self.assertTrue(self._acquire(host="idc02", key=key)["granted"])
+            self.api.do_devin_lane(
+                {"op": "release", "host": "idc02",
+                 "owner": "runner-agent", "key": key, "ok": True})
+        saved = (self.api.load_cards, self.api._ready_load)
+        self.api.load_cards = lambda: {"cards": []}
+        self.api._ready_load = lambda: {"hosts": {}}
+        try:
+            v = self.api.queue_view()
+        finally:
+            self.api.load_cards, self.api._ready_load = saved
+        lane = v["lanes"]["devin"]
+        self.assertTrue(lane["gate"])
+        self.assertTrue(lane["throttled"])
+        self.assertEqual(lane["claim_cap"], 1)
+        self.assertEqual(lane["daily_spent"], 2)
+        self.assertEqual(lane["daily_completed_cap"], 2)
+        self.assertEqual(lane["today_completed"], 2)
+        # trickle slot free -> no deny, but the pressure is still
+        # surfaced proactively (this is the reroute signal)
+        self.assertEqual(lane["would_deny"], "")
+        self.assertEqual(lane["inflight"], 0)
 
     def test_cap_denial_retry_hint_and_owner_counters(self):
         self.api.DEVIN_LANE_CAP = 1

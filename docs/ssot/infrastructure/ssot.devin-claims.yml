@@ -57,9 +57,13 @@ claims:
     Soft cap on concurrent running cards per session (board warns at 2).
     Fleet-wide Devin quota pacing lives in board-api /devin-lane:
     BOARD_API_DEVIN_CAP (concurrency), BOARD_API_DEVIN_DAILY_COMPLETED_CAP
-    (completed sessions per ICT day), and BOARD_API_DEVIN_DAY_CAP (raw
-    claims + adopted launches per ICT day, superseding per-host
-    sessions_per_day budgets when set). KANBAN_HOST_CAP and RUNNER_CAP
+    (daily spend budget = completed+failed sessions per ICT day — over
+    budget the lane soft-throttles to a 1-session trickle instead of
+    stopping; card devin-lane-governance-soft-throttle-hone-c9d7bb),
+    and BOARD_API_DEVIN_DAY_CAP (raw claims + adopted launches per ICT
+    day — the hard bound that still stops the lane at ICT midnight,
+    superseding per-host sessions_per_day budgets when set).
+    KANBAN_HOST_CAP and RUNNER_CAP
     remain local host RAM/disk ceilings (not quota).
 
 resource_courtesy:

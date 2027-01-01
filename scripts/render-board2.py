@@ -1359,17 +1359,33 @@ function renderLanes() {
   // devin semaphore summary (fixes stats.days[today] lookup + surfaces would_deny)
   const dayStats = (dl && dl.stats && dl.stats.days && dl.stats.today)
     ? dl.stats.days[dl.stats.today] : null;
+  // retry hint: trickle-slot denials retry in seconds, holds in hours —
+  // show the unit that matches instead of always rounding to hours
+  const fmtRetry = (s) => {
+    const n = Number(s) || 0;
+    if (n <= 0) return '';
+    return n >= 3600 ? '~' + Math.round(n / 3600) + 'h'
+                     : '~' + Math.max(1, Math.round(n / 60)) + 'm';
+  };
   if (dl && dl.ok !== false) {
     const inflight = dl.inflight || 0;
     const deny = dl.would_deny || '';
-    const denyRetry = (typeof dl.retry_after_s === 'number' && dl.retry_after_s > 0)
-      ? Math.round(dl.retry_after_s / 3600) + 'h' : '';
+    const denyRetry = fmtRetry(dl.retry_after_s);
+    // daily spend budget (soft-throttle card): spent = completed+failed;
+    // throttled = over budget, lane trickles at claim_cap=1
+    const spent = (typeof dl.daily_spent === 'number') ? dl.daily_spent
+      : ((dl.today_completed || 0) + (dl.today_failed || 0));
+    const budget = (dl.daily_completed_cap > 0)
+      ? ` · spend <b>${spent}/${dl.daily_completed_cap}</b>` : '';
+    const trickle = dl.throttled
+      ? `<span class="px-1 rounded bg-amber-950/70 border border-amber-700/60 text-amber-200 text-[10px] whitespace-nowrap" title="daily spend budget spent — lane trickles 1 session at a time (DAY_CAP is the hard bound)">trickle 1</span>` : '';
     html += `<div class="text-[11px] text-slate-300 mb-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">` +
       `<span class="whitespace-nowrap">devin sem: cap <b>${dl.cap}</b>` +
       (dl.effective_cap !== dl.cap ? ` → <b class="text-amber-300">${dl.effective_cap}</b>` : '') +
-      ` · inflight <b>${inflight}</b></span>` +
+      ` · inflight <b>${inflight}</b>${budget}</span>` +
+      trickle +
       (dayStats && dayStats.rate_limits ? `<span class="text-amber-300 whitespace-nowrap">${dayStats.rate_limits} 429s</span>` : '') +
-      (deny ? `<span class="px-1 rounded bg-red-950/70 border border-red-700/60 text-red-200 text-[10px] whitespace-nowrap">⛔ ${esc(deny)}${denyRetry ? ' · ' + denyRetry : ''}</span>` : '') +
+      (deny ? `<span class="px-1 rounded bg-red-950/70 border border-red-700/60 text-red-200 text-[10px] whitespace-nowrap">⛔ ${esc(deny)}${denyRetry ? ' ' + denyRetry : ''}</span>` : '') +
       `</div>`;
   }
   // aggregate per-executor readiness + active runs from /ready meta
@@ -1430,9 +1446,14 @@ function renderLanes() {
         gate = `brake ${fb.sig || ''} ${m}m`; gcls = 'text-red-300';
       }
       if (p === 'devin' && dl && dl.would_deny) {
-        const h = Math.round((dl.retry_after_s || 0) / 3600);
-        gate = (gate ? gate + ' · ' : '') + dl.would_deny + (h ? ' ' + h + 'h' : '');
+        const rt = fmtRetry(dl.retry_after_s);
+        gate = (gate ? gate + ' · ' : '') + dl.would_deny + (rt ? ' ' + rt : '');
         gcls = 'text-red-300';
+      } else if (p === 'devin' && dl && dl.throttled) {
+        // over the daily spend budget but a trickle slot is free —
+        // surface the pressure proactively, not only on denial
+        gate = (gate ? gate + ' · ' : '') + 'daily cap — trickle 1';
+        gcls = 'text-amber-300';
       }
       if (p === 'devin' && dayStats && dayStats.rate_limits)
         gate = (gate ? gate + ' · ' : '') + dayStats.rate_limits + '×429';
