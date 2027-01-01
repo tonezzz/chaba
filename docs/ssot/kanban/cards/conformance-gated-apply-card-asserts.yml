@@ -1,0 +1,109 @@
+id: conformance-gated-apply-card-asserts
+title: 'conformance: add card_id/card_ref asserts to devin-desktop-health + iperf3-lan-ufw gated applies'
+column: backlog
+updated: 2027-01-01 23:36
+priority: medium
+tags:
+- conformance
+- ansible
+spec: 'Two conformance drift verdicts share one fix class — gated applies missing var_contract.gated_apply card
+  traceability:
+
+  - docs/reports/conformance/verdicts/ansible-playbooks-devin-desktop-health-yml.json (health_apply=true pins chat.defaultConfiguration
+  on devin_desktop_hosts)
+
+  - docs/reports/conformance/verdicts/ansible-playbooks-iperf3-lan-ufw-yml.json (iperf3_lan_ufw_apply=true installs
+  iperf3 + UFW 5201/tcp LAN rule)
+
+
+  Do (mirror ansible/playbooks/mn01-bitnet-server.yml ~lines 80-92 or mn01-base.yml):
+
+  1. devin-desktop-health.yml: add pre_tasks assert requiring card_id or card_ref when health_apply|bool and not
+  ansible_check_mode (tags: always). Keep --check preview working — converge-check/census must not break.
+
+  2. iperf3-lan-ufw.yml: same assert for iperf3_lan_ufw_apply|bool (the --limit scope assert already exists; add
+  card traceability beside it).
+
+  3. Update both headers usage examples to show -e card_id=<id>.
+
+  4. Verify: ansible-playbook --syntax-check --check rc=0 for both; yaml.safe_load OK; confirm asserts fire on apply
+  and skip under --check.
+
+
+  Note: iperf3 syntax-check on tony-omen fails locally on missing community.general collection (env limitation,
+  pinned in ansible/requirements.yml — verify on tony-dell controller or install the collection).'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798821370
+  touched_paths:
+  - ansible/playbooks/mn01-bitnet-server.yml
+  - ansible/requirements.yml
+  - docs/reports/conformance/verdicts/ansible-playbooks-devin-desktop-health-yml.json
+  - docs/reports/conformance/verdicts/ansible-playbooks-iperf3-lan-ufw-yml.json
+  - host:mn01
+  - host:tony-dell
+  - host:tony-omen
+  executor: antigravity
+  executor_source: queue
+comms:
+- at: 2027-01-01 23:36
+  from: chaba
+  text: classified as free_lane (kw:install conf 1.00)
+- at: 2027-01-01 23:36
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=antigravity
+- at: 2027-01-01 23:36
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 23:36
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    aihub-bridge-auth-token-activation (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa-spec-gap
+    (host:tony-dell); ansible-fleet-services-drift-fix (host:mn01, host:tony-dell, host:tony-omen) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares alway,
+    break, mode, safe, yaml)'
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-host-roles-missing-fleet-servers-20261230'' (backlog/idle
+    shares alway, conformance, preview, server)'
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-chrome-memory-saver-ungated-apply'' (backlog/queued
+    shares apply, conformance, traceability, var)'
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-deploy-agy-cli-scope-gate'' (backlog/queued shares
+    apply, conformance, scope)'
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-lib-bench-ungated-staging'' (backlog/idle shares conformance,
+    controller, task)'
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-key-rotation-jan21-ada-ha-tony'' (backlog/idle shares env, fire,
+    limit)'
+- at: 2027-01-01 23:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''post-nvidia-driver-update-regenerate-roo-7241ee'' (backlog/idle
+    shares break, task, yaml)'
+ref: KNB-4002
