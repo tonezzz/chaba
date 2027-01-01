@@ -2007,7 +2007,8 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
             cid = f"canary-drift-{key}"
             kind = "canary-drift"
             detail = (f"canary {key} --check changed="
-                      f"{res.get('changed')}")
+                      f"{res.get('changed')} "
+                      f"playbook={res.get('playbook')}")
         else:
             continue
         if any(p.get("id") == cid for p in decision["plan"]):
@@ -2017,6 +2018,7 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
             "id": cid, "kind": kind, "ref": "",
             "title": f"infra finding: {key}",
             "executor": "ansible", "line": "infra-actuation/drift-remediation",
+            "playbook_rel": res.get("playbook"),
             "urgency": 50, "floor": 0,
             "carried": prior_p.get("streak", 0)
             if prior_p.get("verdict") == "would-card" else 0,

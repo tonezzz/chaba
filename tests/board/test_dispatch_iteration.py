@@ -1122,6 +1122,9 @@ lines:
         self.assertIsNotNone(p)
         self.assertEqual(p["verdict"], "would-card")
         self.assertIn("changed=4", p["reason"])
+        self.assertIn("deploy-runner-tools.yml", p["reason"])
+        self.assertEqual(p.get("playbook_rel"),
+                         "ansible/playbooks/deploy-runner-tools.yml")
 
     def test_audit_mode_emits_finding_on_failures(self):
         # OPS-3930: mode=audit rows run the producer playbook (no
@@ -1156,6 +1159,8 @@ lines:
         self.assertIsNotNone(p)
         self.assertEqual(p["verdict"], "would-card")
         self.assertIn("findings=3", p["reason"])
+        self.assertEqual(p.get("playbook_rel"),
+                         "ansible/playbooks/deploy-runner-tools.yml")
 
     def test_dry_run_rotates_assess_window(self):
         # OPS-3956: >DRYRUN_MAX findings must all get assessed across
