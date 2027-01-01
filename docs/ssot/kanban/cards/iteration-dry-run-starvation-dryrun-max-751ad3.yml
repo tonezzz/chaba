@@ -1,7 +1,7 @@
 id: iteration-dry-run-starvation-dryrun-max-751ad3
 title: 'iteration dry-run starvation: DRYRUN_MAX tail items never assessed'
 column: doing
-updated: 2027-01-02 04:46
+updated: 2027-01-02 04:48
 priority: high
 tags:
 - iteration
@@ -502,6 +502,13 @@ comms:
     DONE — fixed live on idc02 and verified. R; [trading-skill-gym-tools-for-clawbot-herm-2eef71] SLICE 3 DONE (2026-12-14,
     comm; "A unit name can exist on two hosts with opposite states — always check `systemc; "Read-only command tasks
     in Ansible playbooks skip under --ch'
+- at: 2027-01-02 04:48
+  from: devin
+  text: 'Verified: rotation fix already merged upstream (12c746f125a, OPS-3956/3957, PR #707). Found the regression
+    test was vacuous — MAX=5 default vs exactly 5 findings meant the >MAX branch never ran. Hardened test_dry_run_rotates_assess_window
+    to patch DRYRUN_MAX=3 (prod env) with 5 findings; probed 3 ticks, all findings assessed (union {h0..h4}). DRYRUN_MAX
+    raise considered, deferred — rotation guarantees coverage, cap bounds ansible --check load. 99/99 tests pass.
+    Commits 272681b0343 + ef21b50e449 '
 ref: OPS-3956
 claim:
   since: 2027-01-02 04:43
