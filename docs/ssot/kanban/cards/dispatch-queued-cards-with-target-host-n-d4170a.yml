@@ -1,7 +1,7 @@
 id: dispatch-queued-cards-with-target-host-n-d4170a
 title: 'dispatch: queued cards with target_host=None are invisible to host-scoped runners'
 column: doing
-updated: 2027-01-02 04:42
+updated: 2027-01-02 04:43
 priority: high
 tags:
 - dispatch
@@ -491,8 +491,29 @@ comms:
   from: devin
   text: 'investigation done — premise refuted: absent target_host = fleet-any, not invisible; all 3 DECISION options
     flawed as stated. Writing findings + raising decision request.'
+- at: 2027-01-02 04:43
+  from: devin
+  text: 'raised request verification-refutes-the-premise-absent-d25c1f: Verification refutes the premise: absent
+    target_host means fleet-any in every claim gate (runner-agent._claimable, board'
 ref: OPS-3934
 spec_verified: '2027-01-01'
 claim:
   since: 2027-01-02 04:35
   session: 25700102-043616-found-2027-01-01-during-ops-38
+requests:
+- id: verification-refutes-the-premise-absent-d25c1f
+  ask: 'Verification refutes the premise: absent target_host means fleet-any in every claim gate (runner-agent._claimable,
+    board-api do_claim, kanban-dispatch) — the cited cards were all claimed and ran; their stalls were agy-lane
+    caps/brake, devin daily_cap, the single-host claude pool + billing hold, and runner drift. All three DECISION
+    options are flawed as stated: (a) collapses executor pools into single-host pins and breaks the claude try-first
+    fallback; (b) is already the behavior (atomic first-wins claims); (c) would freeze ~83% of the queue. Evidence:
+    card comms + docs/ssot/jobs/board/2027-01-02-unhosted-dispatch-cards-verification.yml. Residual gaps filed as
+    KNB-4016 (warn noise). Direction?'
+  status: open
+  at: 2027-01-02 04:43
+  from: devin
+  options:
+  - Close as refuted — fleet-any is correct; follow-ups already carded
+  - Implement (a) anyway — stamp target_host at queue from lane->host pool
+  - Implement (c) anyway — require target_host and fix all producers
+  suggested: Close as refuted — fleet-any is correct; follow-ups already carded
