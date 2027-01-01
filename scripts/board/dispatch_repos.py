@@ -606,12 +606,6 @@ LANE_KW = {
                "rekey", "lease teardown", "sudo-gated",
                "restore.*macbook", "enroll.*macbook",
                "macbook.*restore", "macbook.*enroll"],
-    "paid_frontier": ["test hook", "stagnation gate", "decision layer",
-                      "construct", "register_post_type", "rename", "design a",
-                      "implement a", "code fix", "op=list", "add /lesson",
-                      "versus", "benchmark", "bench ", "productionize",
-                      "promotion gate", "hardening", "hybrid recall",
-                      "discussion board", "work bridge"],
     # codemod = deterministic pattern change, known transform, no
     # judgment (OPS-0028, 2026-11-20). Entries are TITLE-scoped
     # word-boundary matches — 'lock' no longer substring-hits
@@ -635,7 +629,7 @@ LANE_KW = {
     # through to devin via the jevos fallback.
     "devin": ["shims", "wiring", "multi-repo", "backfill*", "re-embed*",
               "roster*", "protocol*", "provision*", "feature*",
-              "automation*", "diagnos*", "experiment*", "pipeline*",
+              "automation*", "experiment*", "pipeline*",
               "end-to-end", "quadlet*", "warm standby", "repoint*",
               "failing", "dep fix", "dependency"],
     # free_lane/devin entries match via _kw_hit (word-boundary) since
@@ -659,7 +653,7 @@ LANE_KW = {
 # the manual lane can't claim it. Explicit action.lane pins still win.
 RESEARCH_LANE_EXEMPT_TAGS = frozenset(
     {"lab", "research", "event-study", "anomaly"})
-LANE_COMPARE = r"(vs|versus|or)\s+(\w+\s+)?(lane|option|choice|path|approach)"
+LANE_COMPARE = r"\b(vs|versus)\s+(\w+\s+)?(lane|option|choice|path|approach)\b"
 
 # Read-only audit-class lead-in (classifier-readonly-audit-class-
 # reroute, parent devin-usage-reduction DEV-0044 lever 1): titles that
@@ -796,10 +790,6 @@ def classify_lane(card: dict, with_detail: bool = False,
         None)
     if kw:
         return ("manual", f"kw:{kw}", 1.0) if with_detail else "manual"
-    if re.search(LANE_COMPARE, text):
-        # OPS-2555: compare/versus used to auto-route paid_frontier —
-        # the billable lane is explicit-pin + paid_approved only now.
-        return ("devin", "kw:compare", 1.0) if with_detail else "devin"
     codemod_kw = _codemod_hit(title, text)
     # Read-only audit-class lead-in — evaluated at the free_lane slot
     # of the lane loop below (after manual/compare/paid_frontier/
@@ -831,6 +821,8 @@ def classify_lane(card: dict, with_detail: bool = False,
             (k for k in kws if _kw_hit(k, text)), None)
         if kw:
             return (lane, f"kw:{kw}", 1.0) if with_detail else lane
+    if re.search(LANE_COMPARE, text):
+        return ("devin", "kw:compare", 1.0) if with_detail else "devin"
     if not use_jevos:
         # keyword-only mode (dispatch-iteration shadow tick): the jevos
         # fallback is a 30s HTTP call per card — far too slow inside a

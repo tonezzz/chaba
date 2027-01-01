@@ -525,12 +525,6 @@ LANE_KW = {
                "rekey", "lease teardown", "sudo-gated",
                "restore.*macbook", "enroll.*macbook",
                "macbook.*restore", "macbook.*enroll"],
-    "paid_frontier": ["test hook", "stagnation gate", "decision layer",
-                      "construct", "register_post_type", "rename", "design a",
-                      "implement a", "code fix", "op=list", "add /lesson",
-                      "versus", "benchmark", "bench ", "productionize",
-                      "promotion gate", "hardening", "hybrid recall",
-                      "discussion board", "work bridge"],
     # codemod = deterministic pattern change, known transform, no
     # judgment (OPS-0028, 2026-11-20). Entries are TITLE-scoped
     # word-boundary matches — 'lock' no longer substring-hits
@@ -549,7 +543,7 @@ LANE_KW = {
     # keyword removed — see the rationale there).
     "devin": ["shims", "wiring", "multi-repo", "backfill*", "re-embed*",
               "roster*", "protocol*", "provision*", "feature*",
-              "automation*", "diagnos*", "experiment*", "pipeline*",
+              "automation*", "experiment*", "pipeline*",
               "end-to-end", "quadlet*", "warm standby", "repoint*",
               "failing", "dep fix", "dependency"],
     # free_lane/devin entries match via _kw_hit (word-boundary) since
@@ -571,7 +565,7 @@ LANE_KW = {
 # anomaly cards can't spend; manual keywords are subject matter.
 RESEARCH_LANE_EXEMPT_TAGS = frozenset(
     {"lab", "research", "event-study", "anomaly"})
-LANE_COMPARE = r"(vs|versus|or)\s+(\w+\s+)?(lane|option|choice|path|approach)"
+LANE_COMPARE = r"\b(vs|versus)\s+(\w+\s+)?(lane|option|choice|path|approach)\b"
 
 # Read-only audit-class lead-in — lockstep with dispatch_repos
 # (classifier-readonly-audit-class-reroute): titles that LEAD with an
@@ -670,10 +664,6 @@ def classify_lane(card: dict) -> str:
         None)
     if kw:
         return "manual"
-    if re.search(LANE_COMPARE, text):
-        # OPS-2555 lockstep: compare/versus never auto-routes the
-        # billable lane — explicit pin + paid_approved only.
-        return "devin"
     codemod_kw = _codemod_hit(title, text)
     # audit-ro — lockstep: evaluated at the free_lane slot, after
     # manual/compare/paid_frontier/codemod, before devin.
@@ -697,6 +687,8 @@ def classify_lane(card: dict) -> str:
             (k for k in kws if _kw_hit(k, text)), None)
         if kw:
             return lane
+    if re.search(LANE_COMPARE, text):
+        return "devin"
     return "devin"
 
 # Parity with kanban-dispatch: unattended sessions die on permission
