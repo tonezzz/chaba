@@ -6,7 +6,7 @@ subtitle: Production catalog of execution lanes — which work avoids paid
   OPS-0823.
 icon: route
 version: 1
-updated: 2026-12-31
+updated: 2027-01-01
 
 # Routing model (the one rule that makes the math work)
 # Interactive workstation Antigravity (`agy`) tool surface lives in
@@ -48,8 +48,10 @@ routing:
       declared pins fail closed, never fall back to devin"
     HERMES_LANES: "1 = executor=hermes cards claimable via bounded
       scripts/hermes/hermes_lesson_polish_runner.py (needs hermes CLI;
-      isolated per-task HERMES_HOME; defaults to HERMES_LIVE_UPSERT=0
-      shadow-only); declared pins fail closed, never fall back to devin"
+      isolated per-task HERMES_HOME; live on idc02 with
+      HERMES_LIVE_UPSERT=1 for OPS-1477; seed-file cards stay forced to
+      0; --max-lessons default 30); declared pins fail closed, never fall
+      back to devin"
     JEVOS_URL: "jevos /v1/systemone endpoint; default http://100.102.134.91:8017
       (idc03, primary since 2026-12-06 card jevos-consumer-flip-idc03;
       idc02 :8017 retired to warm standby), idc02 serves
@@ -473,6 +475,37 @@ lanes:
       declared pins fail closed (never fall back to devin); auto-routed
       failures escalate one tier to devin (EXECUTOR_TIER_UP)
 
+  hermes:
+    label: Bounded Hermes Agent lane (OPS-1477 lesson-polish)
+    status: "live (idc02 — HERMES_LANES=1, HERMES_LIVE_UPSERT=1; first live run OPS-3910 passed 10/10 on 2027-01-01)"
+    plane: work
+    executor: >-
+      scripts/hermes/hermes_lesson_polish_runner.py — invoked via
+      runner-agent.py start_hermes_lane. Strictly scoped to
+      ALLOWED_TASKS = {"lesson_polish"} inside an isolated per-task
+      HERMES_HOME (~/.hermes/config.yaml and kanban.db untouched; .env
+      scrubbed in finally). Uses LiteLLM gemini-3.5-flash-lite
+      (litellm-chaba) with surgical MCP tools (lesson_get,
+      lesson_touch_meta, lesson_insert_pointer). Non-git executor
+      skipped by merge-sweep; default --max-lessons 30.
+    task_classes:
+      - lesson_polish (OPS-1477 / lesson-polish-run, auto-queued by chaba-lessons-audit on idc03)
+    verifier: >-
+      verify_run() deterministic checks (R1/R3/R4 cleared,
+      no_unsolicited_body_edit, thai_preserved, pointer_before_thai,
+      non_destructive_len, valid_next_review) + taskdir/exit_code +
+      verdict.json via finish_hermes_lane
+    target_host: "idc02 (HERMES_LANES=1 + ~/.local/bin/hermes)"
+    expected_cost: "LiteLLM gemini-3.5-flash-lite (~14k in / ~0.5k out tokens per lesson)"
+    expected_tokens: "~15k/lesson"
+    evidence_artifact: >-
+      $DISPATCH_DIR/tasks/<id>/{verdict.json,result.md,exit_code} +
+      board-api review comms
+    escalation: >-
+      declared pins fail closed (never fall back to devin); env-only
+      rollback: HERMES_LIVE_UPSERT=0 + runner-lane.yml --limit idc02
+      -e runner_lane_only=hermes-lane.conf
+
   manual:
     label: Tony's hands — terminal lane
     status: live
@@ -492,11 +525,11 @@ lanes:
 candidate_bots:
   hermesbot:
     runtime: NousResearch/hermes-agent v0.23.3 (Python 3.11; distinct from hermes3:8b model)
-    status: pilot-bench-passing (not wired to board-api; gateway idle-stopped 2026-11-21)
+    status: "promoted-to-lane (2026-12-31 PRs #604/#615/#617/#620/#702; live as lanes.hermes on idc02)"
     host: idc02
-    path: "~/.hermes/ (unused internal kanban.db); ~/bench_hermes_edu.py"
-    kanban_fit: "R0/R1 non-git MCP/learning-loop cards (edu ledger, DEV-2430 gym, spec-gap)"
-    verdict: "conditional-pilot — build bounded runner-agent adapter over LiteLLM; never use kanban.db as a second board"
+    path: "~/.hermes/ (unused internal kanban.db); scripts/hermes/hermes_lesson_polish_runner.py"
+    kanban_fit: "R0/R1 non-git lesson_polish (OPS-1477 live; 10/10 on OPS-3910)"
+    verdict: "promoted — live on idc02 for OPS-1477; ~/.hermes/kanban.db remains unused"
   clawbot:
     runtime: OpenClaw gateway (@myChabaBot) + GhostRoute OR :free rotation
     status: live-non-kanban (edu bench emulated in-process on LiteLLM, not live gateway)
@@ -575,3 +608,5 @@ references:
     the unified-retrieval capability gate; Phase 1 conversational
     skill, no queued research executor yet)
   - docs/reports/2026-12-28-bot-kanban-catalog-assessment.md
+  - docs/reports/2026-12-29-hermes-lesson-polish-pilot-v2.md
+  - docs/kb/hermes-lesson-polish-lane.md
