@@ -1,0 +1,99 @@
+id: tg-bot-cutover-tony-ha-chababot-takes-ov-851a79
+title: 'TG bot cutover: @TONY_HA_ChabaBot takes over tony lane (replace @ChabaClawBot)'
+column: backlog
+updated: 2027-01-01 09:42
+priority: medium
+tags:
+- telegram
+- persona
+- cutover
+- idc03
+spec: 'Tony ask 2026-12-28. Land the stalled 2026-11 bot cutover for the tony lane only (siblings KK/MN/DevNest
+  are separate cards if wanted).
+
+
+  Identity map (ssot.apps.ada-persona-lanes.yml + ssot.system-map.yml): @TONY_HA_ChabaBot = tony lane, ha_home tony-ha,
+  persona chaba — replaces @ChabaClawBot on ada-tg-relay.service (tony lane relay -> ada-ha group -5410424865 +
+  ChabaGold -5509945331 mention-gated, backed by ada-ha-tony :8002). Token lives in tony-macbook ~/.config/secrets/all-ha-bot-tokens.env
+  (key slot per ssot.secrets.catalog; getMe-verified 2026-11-04 as @TONY_HA_ChabaBot).
+
+
+  Stall reason (messenger-control-inventory): new bots were never added to target groups -> getChatMember chat_not_found;
+  no tony-ha relay exists; old relays still canonical.
+
+
+  Steps:
+
+  1. Tony adds @TONY_HA_ChabaBot to ada-ha group + ChabaGold (or approves bot to join); verify getChatMember no
+  longer chat_not_found.
+
+  2. Copy token macbook -> idc03 ~/.config/secrets/ new slot (e.g. telegram-tonyha-bot.env); register in ssot.secrets.catalog.yml.
+
+  3. Stand up ada-tg-relay-tonyha.service alongside ada-tg-relay (zero-downtime per prior decision keep-old-until-tests-pass):
+  render from ssot.jobs.yml or hand unit matching existing relay pattern; point at new token + same webhook path
+  or a distinct one.
+
+  4. Verify by surface: send test -> group receives via new bot username; relay /webhook/health ok; two-way reply
+  path works.
+
+  5. Flip: stop/disable ada-tg-relay (clawbot) only after new lane proven; keep clawbot token slot for rollback.
+
+  6. Update ssot.system-map.yml edge ada-tg-relay entry (bot handle, secret_slot, distinct_from note), ssot.secrets.catalog,
+  docs/kb/ada-persona-map.md.
+
+
+  Done when: ada-ha group messages arrive from @TONY_HA_ChabaBot, clawbot relay retired or parked with note, SSOT
+  reflects new handle, and ssot-validate passes.
+
+
+  Do NOT: touch @myChabaBot (OpenClaw tony-omen DM lane), LINE relay webhook slot, or the other three new bots (separate
+  cutovers).'
+ansible: 'na: uncategorized — triage on first touch'
+ref: HOM-3921
+comms:
+- at: 2027-01-01 09:42
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-01 09:42
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 09:42
+  from: chaba
+  text: 'spec-refs: 5 refs — 4 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 09:42
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); colab-pack-kanban-triage-scorer
+    (host:idc03); conformance-sweep-20261231 (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 09:42
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2027-01-01 09:42
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2027-01-01 09:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares home, stall, stalled, until)'
+- at: 2027-01-01 09:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares approve, flip, group)'
+- at: 2027-01-01 09:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-market-brief-consolidation'' (backlog/queued shares chabagold,
+    message, telegram)'
+- at: 2027-01-01 09:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares config,
+    edge, old, pattern, replace, touch)'
+- at: 2027-01-01 09:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares canonical, config, parked, pattern)'
+- at: 2027-01-01 09:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares entry, exist,
+    prior)'
