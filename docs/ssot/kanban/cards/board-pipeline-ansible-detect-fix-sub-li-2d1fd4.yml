@@ -1,0 +1,56 @@
+id: board-pipeline-ansible-detect-fix-sub-li-2d1fd4
+title: board-pipeline ansible detect+fix sub-line (audit + gated converge)
+column: doing
+updated: 2027-01-01 12:55
+priority: high
+tags:
+- iteration
+- ansible
+- board
+- OPS-3866
+spec: 'Tony request 2027-01-01: board appeared stuck; check and improve ansible to detect and fix. Verified live:
+  board itself healthy (api ok, statics fresh 12s, kanban-commit running) — the stall is the known devin daily_cap
+  lane gate (53 queued / 0 claimed, would_deny=daily_cap retry ~11h), which ansible cannot fix. Built the ansible-ownable
+  half: NEW ansible/playbooks/audit-board-pipeline.yml — read-only probe of 5 infra surfaces (board-api service+health/outboxes,
+  cards.json statics freshness, kanban-commit timer+last result, dispatch-iteration-shadow dead-man timer); broken
+  surfaces -> single fail task naming them -> recap failed=1 = finding for mode:audit. NEW ansible/playbooks/board-pipeline-converge.yml
+  — same probe + gated remediation (board_pipeline_apply=true, card_id ledger): restart board-api, kick board-render,
+  enable+kick kanban-commit, enable shadow timer. Registered audit-board-pipeline in ssot.production-lines.yml ansible_actuation
+  as mode:audit every_ticks:24 offset:5 (tighter than weekly audits — it guards the surface users touch). Verified:
+  positive run failed=0; -e statics_max_age_s=1 -> failed=1 naming board-statics; converge detects broken=[board-statics]
+  with remediation gated off. ansible-lint 5/5 (run_once warnings only).'
+ref: KNB-3932
+comms:
+- at: 2027-01-01 12:55
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2027-01-01 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-termux-sshd-flap-recurrence'' (review/idle shares fresh,
+    healthy)'
+- at: 2027-01-01 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (review/done shares max, registered)'
+- at: 2027-01-01 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-merge-proposals-cms-publish-hardening'' (backlog/queued
+    shares commit, healthy, retry, surface, weekly)'
+- at: 2027-01-01 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-access-probe-emit-inbox'' (review/idle shares 3866, detect,
+    iteration, them)'
+- at: 2027-01-01 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''iteration-ansible-actuation-policy-table-b877b6'' (review/done
+    shares 3866, actuation, iteration)'
+- at: 2027-01-01 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares age,
+    freshness, surface)'
+- at: 2027-01-01 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares apply,
+    touch)'
