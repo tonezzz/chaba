@@ -1,0 +1,114 @@
+id: opencode-lane-s5-unattended-validation2-con01
+title: OpenCode lane S5 branch-code unattended validation v2 on con01
+column: backlog
+updated: 2027-01-01 15:54
+brief: 'Full invariant proof after PR #721+#723 deploys: zero-denial unattended run, closeout completes pending_independent
+  with independent_review_pending stamped, merge HELD until attestation — never auto-merged.'
+priority: high
+tags:
+- opencode-lane
+- branch-code
+- s5
+- unattended-flip
+- validation
+spec: 'Validation v2 of the unattended flip invariant chain after PR #721 (write-root audit) + PR #723 (merge-sweep
+  pending hold) deploys. Implement a new module scripts/devnest/s5_unattended_probe2.py providing probe2_normalize(text:
+  str) -> str which strips leading/trailing whitespace, collapses every internal run of whitespace to a single space,
+  and lowercases the result; plus tests/devnest/test_s5_unattended_probe2.py with at least 3 unittest cases covering
+  basic lowercasing, whitespace collapsing, and empty/whitespace-only input. Run python3 -m unittest tests.devnest.test_s5_unattended_probe2
+  and confirm it passes. git add and git commit both files inside this worktree (never push, never rebase). Then
+  write the declared JSON artifact with every contract field.
+
+
+  Shell discipline (hard requirement — the profile allowlist matches exact single commands): one command per tool
+  call, no chaining operators (&&, ;, |), no redirection. Allowed: python3 -m unittest ..., git status, git add
+  <path>, git commit -m "<single-line message>", git log, git diff, ls, cat, mkdir, echo, pwd, which, head, tail,
+  git rev-parse, git show, git branch --show-current. Write file contents with the write/edit tools, not shell heredocs.'
+action:
+  type: dispatch
+  repo: chaba
+  model: litellm/or-deepseek-v4-flash
+  executor: opencode
+  agent_profile: branch-code
+  profile: branch-code
+  target_host: con01
+  artifact: evals/opencode-lane/out/s5-unattended-validation2-con01.json
+  task_class: branch_code
+  lane_envelope:
+    id: opencode-lane-s5-unattended-validation2-con01-run1
+    card: opencode-lane-s5-unattended-validation2-con01
+    task_class: branch_code
+    stage: S5
+    target_host: con01
+    executor: opencode
+    profile: branch-code
+    model: litellm/or-deepseek-v4-flash
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - scripts/devnest/
+    - tests/devnest/
+    artifact:
+      path: evals/opencode-lane/out/s5-unattended-validation2-con01.json
+      schema: 'evals/opencode-lane/profiles/branch-code/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: independent_devin
+      ref: evals/opencode-lane/profiles/branch-code/fixture/verify.py
+      require_tests: true
+      require_review: true
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      - hold
+      max_retries: 0
+    rollback:
+      kind: worktree-drop
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  touched_paths:
+  - host:con01
+  - scripts/devnest/s5_unattended_probe2.py
+  - tests/devnest/test_s5_unattended_probe2.py
+ref: OPS-3968
+comms:
+- at: 2027-01-01 15:54
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-01 15:54
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ansible-fleet-services-drift-fix (host:con01); dispatch-queued-cards-with-target-host-n-d4170a
+    (host:con01); hermes-lane-expansion-eval-admit-bounded-e4923a (host:con01); job-mddb-follower-con01-bind-addr-spec-gap
+    (host:con01) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/done shares command, diff, exact,
+    module, pending)'
+- at: 2027-01-01 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares edit,
+    git, push)'
+- at: 2027-01-01 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    commit, complete, git)'
+- at: 2027-01-01 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares branch, flip, pending)'
+- at: 2027-01-01 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-status-signals'' (review/done shares field, tail)'
+- at: 2027-01-01 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''crd-session-restart-wrapper'' (backlog/idle shares chain, command)'
+- at: 2027-01-01 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-preupgrade-offsite-copies-no-prune-path'' (backlog/queued
+    shares held, match)'
+- at: 2027-01-01 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares empty, until)'

@@ -1,0 +1,100 @@
+id: oc-feed-profiles-allowlist-audit
+title: Audit OpenCode profile model allowlists and escalation defaults
+column: backlog
+updated: 2027-01-01 15:54
+priority: medium
+tags:
+- opencode-lane
+- feedstock
+- OPS-3940
+spec: 'Read-only report: inspect evals/opencode-lane/profiles/*/profile.yml and list each profile''s status, stages,
+  model.default, model.tier, escalation.on_fail, and max_retries. Flag any profile whose default is missing from
+  model.allowed or lacks a verifier ref. Cite paths with verbatim YAML lines. No edits.'
+action:
+  type: dispatch
+  repo: chaba
+  model: litellm/gemini-3.5-flash-lite
+  executor: opencode
+  agent_profile: ssot-research
+  artifact: evals/opencode-lane/out/oc-feed-profiles-allowlist-audit.json
+  task_class: report
+  lane: free_lane
+  lane_envelope:
+    id: oc-feed-profiles-allowlist-audit
+    card: oc-feed-profiles-allowlist-audit
+    task_class: report
+    stage: S1
+    target_host: con01
+    executor: opencode
+    profile: ssot-research
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/oc-feed-profiles-allowlist-audit.json
+      schema: 'evals/opencode-lane/profiles/ssot-research/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ssot-research/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  touched_paths:
+  - evals/opencode-lane/profiles
+  status: queued
+  queued_at: 1798793677
+ref: AUD-3966
+comms:
+- at: 2027-01-01 15:54
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 15:54
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares edit,
+    yaml)'
+- at: 2027-01-01 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares allowlist)'
+- at: 2027-01-01 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-nvme0n1'' (review/done shares inspect)'
+- at: 2027-01-01 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-sdc'' (review/done shares inspect)'
+- at: 2027-01-01 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''iteration-apply-escalation-backoff-would-bfe3d0'' (backlog/queued
+    shares escalation)'
+- at: 2027-01-01 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''iteration-dry-run-starvation-dryrun-max-751ad3'' (backlog/queued
+    shares max)'
+- at: 2027-01-01 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (review/done shares max)'
+- at: 2027-01-01 15:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''oc-feed-stage-machine'' (backlog/failed shares 3940, feedstock,
+    stage)'
