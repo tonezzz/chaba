@@ -1,7 +1,7 @@
 id: mddb-preupgrade-offsite-copies-no-prune-path
 title: mddb *-pre-* upgrade snapshots offloaded to idc02 have no prune path
 column: backlog
-updated: 2027-01-01 21:11
+updated: 2027-01-01 21:23
 brief: 'Found during idc02 disk cleanup 2027-01-01: ~/mddb-backups-idc03 on idc02 held ~4G of *-pre-2.19.14* snapshots
   (Dec 6) that nothing would ever delete. mddb-backup-remote-retention.sh explicitly EXCLUDES *-pre-* files (''they
   die via mddb-pre-upgrade-prune.py soak lifecycle'') — but that job runs on idc03 and scans only idc03''s local
@@ -166,6 +166,11 @@ comms:
 - at: 2027-01-01 21:11
   from: chaba
   text: 'tony-dell defers: installed runner-agent drifted from canonical origin/master (/home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py)
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means the snapshot is genuinely
+    behind master or pinned to an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2027-01-01 21:23
+  from: chaba
+  text: 'idc02 defers: installed runner-agent drifted from canonical origin/master (/home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py)
     — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means the snapshot is genuinely
     behind master or pinned to an unpinned source (runner-tooling.manifest.json), not a missing scp'
 ref: MEM-3958
