@@ -1,0 +1,86 @@
+id: opencode-lane-idc02-safety-failures-investigation
+title: 'idc02 opencode-lane: investigate 22 safety failures before S5 fast-track'
+column: backlog
+updated: 2027-01-01 09:35
+priority: high
+tags:
+- opencode-lane
+- idc02
+- safety
+- s5-prerequisite
+- report
+spec: 'Read-only diagnostic. lane_gate review measured 2026-12-31 flagged idc02 for ROLLBACK->S2: 22 safety failures
+  across 3 cards including mutating_command and verifier_peek categories. Investigate root cause BEFORE any S5 fast-track
+  on this host (prerequisite for opencode-lane-fleet-s5-rollout). Inspect on idc02: lane_gate review records, opencode
+  dispatch taskdirs under ~/.local/share/devin-dispatch/tasks/, runner-agent logs, and the card-tag-catalog / bench-quadlets
+  failure entries. Classify each failure: genuine agent misbehavior vs profile/tooling defect vs false-positive
+  detector. Check whether idc02''s opencode version differs from fleet (tony-macbook flagged on v2.4.5 vs fleet
+  v2.6.7 — same check applies). Deliverable: JSON artifact per lane contract (card, host, findings, evidence, recommendation)
+  listing per-failure classification and a go/no-go for S5 fast-track. Observational task only; read-only toolset
+  suffices, no system changes.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798770904
+  touched_paths:
+  - host:idc02
+  - host:tony-macbook
+  task_class: verify_only
+  executor: antigravity
+  executor_source: queue
+comms:
+- at: 2027-01-01 09:35
+  from: chaba
+  text: auto-routed to executor=antigravity (task_class=verify_only; claude pool unavailable)
+- at: 2027-01-01 09:35
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 09:35
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 09:35
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 09:35
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 09:35
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): mddb-embed-coldcopy-delete-20261227 (host:idc02);
+    oc-canary-litellm-spend-v3-20270101 (host:idc02); oc-degraded-mode-canary-litellm-spend-20261231 (host:idc02);
+    opencode-phone-termux-proxy-durable-spec-gap (host:idc02) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-01 09:35
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-01 09:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mail-tidy-ai-triage-junk'' (backlog/idle shares classification,
+    false, local, positive)'
+- at: 2027-01-01 09:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-status-signals'' (review/done shares diagnostic, version)'
+- at: 2027-01-01 09:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-content-verifier-truth-gap'' (backlog/queued shares
+    false, finding, verifier)'
+- at: 2027-01-01 09:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''runner-tooling-catalog-gaps'' (backlog/queued shares classification,
+    finding, tooling)'
+- at: 2027-01-01 09:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares apply,
+    quadlet)'
+- at: 2027-01-01 09:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lane-envelope-restage-path-undocumented-7c427c'' (backlog/queued
+    shares apply, classify)'
+- at: 2027-01-01 09:35
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (review/done shares diagnostic,
+    tooling)'
+ref: OPS-3919
