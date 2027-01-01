@@ -1,7 +1,7 @@
 id: ansible-repo-sync-recover
 title: 'Ansible repo-sync-recover: checkout recovery report'
 column: backlog
-updated: 2027-01-01 06:58
+updated: 2027-01-01 13:33
 spec: 'repo-sync-recover playbook output. Report mode is read-only; recover=true preserves WIP to rescue/* branches
   then pulls. Reports: reports/ansible-benchmark/repo-sync-recover/.'
 action:
@@ -210,3 +210,10 @@ comms:
   text: 'repo-sync-recover RECOVER: classes fp=idc02:chaba=diverged|idc03:chaba-tony-dell=ahead-only+chaba-vault=diverged.
     attention(needs-decision)=idc02:chaba=diverged idc03:chaba-tony-dell=ahead-only,chaba-vault=diverged. unprobed=none.
     recovered=mn01. preserve_failed=none. See reports/ansible-benchmark/repo-sync-recover/.'
+- at: 2027-01-01 13:33
+  from: devin
+  text: 'Sweep 2026-01-01 13:45 ICT (devin): root cause found for the recurring idc03:chaba-tony-dell divergence
+    — kanban-commit.sh exits early on clean ticks BEFORE the pull+push block, so board-api''s own commits never
+    get pushed (46 unpushed verified, drained manually via git-safe-pull + push at ~13:40 — checkout now even with
+    origin/master). Fix carded: KNB-3945. Remaining divergences still open: idc02:chaba=diverged (unprobed this
+    pass), idc03:chaba-vault=diverged (ahead 1 / behind ~203k — likely nee'
