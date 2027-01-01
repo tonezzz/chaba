@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2027-01-01 07:23
+updated: 2027-01-01 08:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,15 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-27 16:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: check-serve-config (tailscale-serve watchdog (hourly)) — timer-no-next-elapse
-    — journal: 54 attempt(s), 54 success(es), consec-fail=0'
-  req: jhs-tony_dell-check-serve-config-new-e15
-- at: 2026-12-27 16:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: devin-watchdog — was failing (timer-no-next-elapse), now green.'
-  req: jhs-tony_dell-devin-watchdog-rec-e21
 - at: 2026-12-27 17:27
   from: chaba
   text: '[job-health-sweep] NEW failure on tony_dell: opencode-models-verify (OpenCode models live-verify - probe
@@ -1105,6 +1096,18 @@ comms:
     consec-fail=1 — last error: ''{"ok": true, "job": "checkout-writer-audit", "service_result": "exit-code", "rc":
     1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": "mddb 200"}'''
   req: jhs-tony_dell-checkout-writer-audit-new-e1
+- at: 2027-01-01 08:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: dell-restic-offsite-prune (Monthly prune of idc03 offsite
+    restic repo (retention policy)) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1
+    attempt(s), 0 success(es), consec-fail=1 — last error: ''{"ok": true, "job": "dell-restic-offsite-prune", "service_result":
+    "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": "mddb 2'''
+  req: jhs-tony_dell-dell-restic-offsite-prune-new-e0
+- at: 2027-01-01 08:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: ansible-converge-check — was failing (timer-no-next-elapse),
+    now green.'
+  req: jhs-tony_dell-ansible-converge-check-rec-e20
 action:
   status: done
 spec_verified: '2026-12-29'
