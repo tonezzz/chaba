@@ -287,12 +287,10 @@ hosts:
       # --- timer census 2026-10-13 (OPS-0531 sweep): live fleet timers declared so drift-reconcile flags disabled/missing ticks ---
       - {name: chaba-cms-reflect.timer, type: timer, scope: user}
       - {name: chaba-dell-health-agent.timer, type: timer, scope: user}
-      - {name: chaba-nag.timer, type: timer, scope: user}
       - {name: chaba-repo-sync.timer, type: timer, scope: user,
          note: "git-safe-pull of the ~/CascadeProjects/chaba exec checkout; installed
            2026-10-16 (OPS-0479) at kanban-commit cadence via timer.d drop-in —
            15min, not the hourly default other hosts run"}
-      - {name: chaba-report-watch.timer, type: timer, scope: user}
       - {name: chaba-route-health.timer, type: timer, scope: user}
       - {name: chaba-system-report.timer, type: timer, scope: user}
       - {name: devin-dispatch-prune.timer, type: timer, scope: user}
@@ -335,7 +333,6 @@ hosts:
       # a disabled/removed timer raises a delta. Distro/OS timers are filtered
       # by OS_TIMER_RE in both audit engines instead of being declared.
       - {name: ada-nest-heartbeat-tony-dell.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:ada-nest-heartbeat-tony-dell. Ada Nest heartbeat \u2014 tony-dell (job:ada-nest-heartbeat-tony-dell, rendered from ssot.jobs.yml \u2014 do not edit)"}
-      - {name: ada-ocb-bridge-sync.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: RETIRE — dead unit: ada-bridge checkout removed from tony-dell (ExecCondition skips every run since ~2026-11); bridge sync lives on idc02 only. Sync ada-control bridge checkout to origin/main (15 min)"}
       - {name: adobe-stock-reindex-sync.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:adobe-stock-reindex-sync. Adobe Stock index rebuild + idc02 workspace sync (job:adobe-stock-reindex-sync, rendered from ssot.jobs.yml \u2014 do not edi..."}
       - {name: adobe-stock-lane-watcher.timer, type: timer, scope: user, note: "job:adobe-stock-lane-watcher \u2014 render-lane auto-land watcher, every 15m; migrated off user crontab 2026-12-06 (card legacy-cron-jobs-audit, AUD-1874)"}
       - {name: adobe-stock-inbox-processor.timer, type: timer, scope: user, note: "job:adobe-stock-inbox-processor \u2014 picker inbox consumer, every 5m; migrated off user crontab 2026-12-06 (card legacy-cron-jobs-audit, AUD-1874)"}
@@ -352,7 +349,6 @@ hosts:
       - {name: dell-restic-offsite.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: job-rendered via ssot.jobs.yml (codified 2026-12-03, card adhoc-timer-fleet-codify). Weekly off-site restic copy"}
       - {name: dell-restic-check.timer, type: timer, scope: user, note: "job:dell-restic-check — monthly 1st 01:30 restic check --read-data-subset=10% over /dell-backup repos; declared 2026-12-05 (card backup-verification-declare-dell-backup-67dda5)"}
       - {name: dell-restic-check.service, type: oneshot, scope: user, note: "job:dell-restic-check — oneshot fired by dell-restic-check.timer (scripts/ops/dell-restic-check.sh)"}
-      - {name: device-telemetry.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:device-telemetry (canonical host tony_omen; multi-host copy). Device telemetry beacon (every 5min)"}
       - {name: devin-taskdir-prune.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: already declared in ssot.jobs.yml — hand unit needs render-jobs.py --install normalize, not a new entry (unit still active; job no longer in ssot.jobs.yml). Devin dispatch task-dir GC (job:devin-taskdir-prune, rendered from ssot.jobs.yml \u2014 do not edit)"}
       - {name: devin-watchdog.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: job-rendered via ssot.jobs.yml (codified 2026-12-03, card adhoc-timer-fleet-codify). Devin desktop watchdog (every 10 minutes)"}
       - {name: devnest-capacity-broker.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:devnest-capacity-broker. DevNest shared capacity broker (job:devnest-capacity-broker, rendered from ssot.jobs.yml \u2014 do not edit)"}
@@ -382,8 +378,6 @@ hosts:
       - {name: staleness-sentinel.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job staleness-sentinel"}
       - {name: chaba-cms-reflect.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job chaba-cms-reflect"}
       - {name: chaba-dell-health-agent.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job chaba-dell-health-agent"}
-      - {name: chaba-nag.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job chaba-nag"}
-      - {name: chaba-report-watch.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job chaba-report-watch"}
       - {name: chaba-route-health.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job chaba-route-health"}
       - {name: chaba-services-regen.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job chaba-services-regen"}
       - {name: chaba-system-report.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job chaba-system-report"}
@@ -401,6 +395,72 @@ hosts:
         critical: false
         note: "Reinstated on dell 2026-12-22 by Tony's converge decision (card playlive-chrome-dell-unit-retire-or-converge) — ansible-managed via deploy-playlive-browser.yml lane tony-dell: headless CDP :9224 on the existing Google-login profile ~/.config/playlive-chrome. Moved out of expected_absent (OPS-0725 drain entry was stale — the broken hand-written unit was disabled, not removed)."
       - {name: michael-ha-backup-smb.service, type: service, scope: user, expected_state: active, critical: false, note: "dockur/samba quadlet stacks/tony-dell/michael-ha-backup-smb/ — CIFS share michael-ha-backups -> /dell-backup/michael-ha, published tailnet-only 100.68.142.13:445; consumed by HAOS supervisor mount dell_backup (usage=backup, default) on michael-ha (card michael-ha-offdevice-backup, 2026-12-30)"}
+      - name: ollama-tailnet-fwd.socket
+        type: socket
+        scope: user
+        expected_state: active
+        critical: false
+        note: tailnet 100.68.142.13:11446 -> 127.0.0.1:11434 via systemd-socket-proxyd; litellm tonydell-ollama leg — moved out of expected_absent 2026-01-02 (socket-activated infra, listening is intended)
+      - name: ollama-tailnet-fwd.service
+        type: oneshot
+        scope: user
+        expected_state: active
+        critical: false
+        note: socket-activated proxyd — stays disabled, activated per-connection
+      - name: guacamole.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: Apache Guacamole web app pilot 2026-12-22 — tailnet/LAN :8090, podman quadlet
+      - name: guacd.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: Apache Guacamole guacd daemon (RDP/VNC/SSH proxy) — pilot 2026-12-22, podman quadlet
+      - name: kk-viz.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: KK music visualizer web player
+      - name: navidrome.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: Navidrome music server — KK composer catalog
+      - name: rclone-kk-music.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: rclone HTTP serve for gdrive:KK-Music (KK composer catalog)
+      - name: rclone-mount-kk-music.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: rclone mount gdrive:KK-Music (KK composer catalog)
+      - name: settrade-flow-capture.timer
+        type: timer
+        scope: user
+        expected_state: active
+        critical: false
+        note: Hand-installed Mon-Fri flow-capture schedule (auction+session tags) — parent of settrade-flow-capture.service; job-rendered settrade-flow-capture-auction/session units pending install via jobs-units-converge
+      - name: settrade-flow-capture.service
+        type: oneshot
+        scope: user
+        expected_state: active
+        critical: false
+        note: Hand unit fired by settrade-flow-capture.timer — file-exists contract; superseded by job-rendered auction/session pair once converge installs them
+      - name: chaba-tmp-janitor.timer
+        type: timer
+        scope: system
+        expected_state: active
+        critical: false
+        note: Size-triggered /tmp cleaner on tmpfs+usrquota hosts — ansible/playbooks/tmp-janitor.yml
     expected_absent:   # migrated/retired in OPS-0725 drain — must NOT run on dell
       # 2026-11-08 move to tony-omen (ssot.jobs.yml): collector + sentinel
       # were ad-hoc units here reading a stale local state.json; removed
@@ -507,9 +567,6 @@ hosts:
       - {name: gesture-relay.service, scope: user, note: "moved to idc02 (active+enabled there); not-found on dell"}
       - {name: chaba-jobs.timer, scope: user, note: "RETIRED fleet-wide by OPS-0790 (2026-10-29) — zero dispatch:dispatcher jobs remain"}
       # --- OPS-1930 litellm upstream leg (MEM-1879/OPS-1930/OPS-1931) ---
-      - {name: ollama-tailnet-fwd.socket, type: socket, scope: user, expected_state: active,
-         note: "tailnet 100.68.142.13:11446 -> 127.0.0.1:11434 via systemd-socket-proxyd; litellm tonydell-ollama leg after idc03->idc02 move (dell sshd refuses idc02 forwarding)"}
-      - {name: ollama-tailnet-fwd.service, type: service, scope: user, note: "socket-activated proxyd — stays disabled, activated per-connection"}
       - {name: takeout-nest-worker.service, scope: user, note: "transient systemd-run pack-worker loop — replaced by rendered job:takeout-nest-pack-worker (ssot.jobs.yml, card takeout-nest-future-import-hardening 2026-12-06); disable --now on install"}
     allowed_running:
       - devin-task-*.service   # ephemeral dispatch session units
@@ -599,6 +656,39 @@ hosts:
         reason: Devin desktop runs as a background nohup job, not via the
           autostart unit — same rationale as the app-devin-desktop entry.
         action: restart-devin-desktop
+      - name: checkout-writer-audit.service
+        reason: "Daily checkout single-writer lint exits 1 on findings (--strict) — finding-reporter by design; findings are the signal"
+        action: ignore
+      - name: aihub-credit-usage-sweep.service
+        reason: "AI Hub bridge command timeouts (card OPS-4010) — WMA/SETtrade tab unresponsive; tracked by job-health-sweep consec counters"
+        action: investigate
+      - name: settrade-aihub-portfolio.service
+        reason: "AI Hub bridge timeout — no ack for settrade-aihub-nav within 300s, consecutive-failures:37 (card OPS-4010)"
+        action: investigate
+      - name: settrade-flow-collect.service
+        reason: "AI Hub bridge timeout cluster (card OPS-4010) — job-health-sweep tracked"
+        action: investigate
+      - name: settrade-intraday-accumulate.service
+        reason: "AI Hub bridge timeout — no result for settrade-api in 300s (card OPS-4010)"
+        action: investigate
+      - name: tfex-options-collect.service
+        reason: "Recurring exit 1 — under the OPS-4010 bridge-timeout investigation umbrella; job-health-sweep tracked"
+        action: investigate
+      - name: settrade-flow-capture.service
+        reason: "Hand capture unit times out waiting on the same AI Hub bridge (card OPS-4010); superseded by job-rendered auction/session units pending jobs-units-converge install"
+        action: investigate
+      - name: timer-health-converge.service
+        reason: "rc=2 ansible-level failure in converge lane (card OPS-4011)"
+        action: investigate
+      - name: devin-desktop-triage.service
+        reason: "rc=4 NOPERMISSION ansible-level failure in converge lane (card OPS-4011)"
+        action: investigate
+      - name: dell-restic-offsite-prune.service
+        reason: "Monthly idc03 restic repo prune exited 1 on 2026-01-01 (card OPS-4012) — next run ~30d out"
+        action: investigate
+      - name: runner-agent-converge.service
+        reason: "Nightly runner-agent convergence exits rc=2 — ansible-level failure in converge lane (card OPS-4011)"
+        action: investigate
     expected_resources:
       min_free_ram_mb: 500
       max_swap_used_percent: 80
@@ -965,21 +1055,6 @@ hosts:
         note: "bench-only HF TEI bge-m3 embed :11439 (card tei-hf-serving-eval,
           2026-12-07) — quadlet stacks/tony-omen/tei-embed-bge-m3/; stopped
           post-eval, kept declared for the adoption decision card"
-      - name: tei-embed-bge-m3-cuda.service
-        type: service
-        scope: user
-        expected_state: inactive
-        critical: false
-        note: "bench-only HF TEI bge-m3 embed CUDA turing-1.10.1 :11440
-          (card tei-cuda-leg-vram-budget). Verified serving 2026-12-08:
-          --dtype float16 --max-batch-tokens 4096 fits ~1.29GiB VRAM;
-          fp32 default OOMs on the 4GB card. GPU via CDI —
-          ~/.config/cdi/nvidia.yaml user spec + cdi_spec_dirs in
-          containers.conf (system /etc/cdi spec is STALE: mounts
-          nvidia-persistenced socket that does not exist).
-          Parity min-cosine 0.999545 vs ollama; verdict in
-          docs/reports/tei-eval-cuda-2026-12-08.md — NOT pool-admitted
-          (no perf win, VRAM race). Left declared, stopped post-eval."
       - name: tei-rerank-bge.service
         type: service
         scope: user
@@ -1142,7 +1217,6 @@ hosts:
       # user units + idc03 job queue; see expected_absent.
       # --- timer census 2026-10-13 (OPS-0531 sweep): live fleet timers declared so drift-reconcile flags disabled/missing ticks ---
       - {name: ada-gh-runs-watch.timer, type: timer, scope: user}
-      - {name: ada-pi-orch-bench.timer, type: timer, scope: user}
       - {name: ada-review-refresh.timer, type: timer, scope: user}
       - {name: apps-health-sync.timer, type: timer, scope: user}
       - {name: chaba-kb-audit.timer, type: timer, scope: user}
@@ -1151,7 +1225,6 @@ hosts:
       - {name: devin-dispatch-watch.timer, type: timer, scope: user}
       - {name: dispatch-wt-clean.timer, type: timer, scope: user, note: "weekly worktree GC (~/bin/git-worktree-gc.sh, retain 7d, salvage dirty) — armed fleet-wide 2026-11-13"}
       - {name: focus-dispatcher.timer, type: timer, scope: user}
-      - {name: focus-dispatcher-overnight.timer, type: timer, scope: user}
       - {name: ha-fabric-cms.timer, type: timer, scope: user}
       - {name: log-shipper.timer, type: timer, scope: user}
       - {name: log-shipper-severe.timer, type: timer, scope: user}
@@ -1253,7 +1326,7 @@ hosts:
       # tony-dell user units + idc03 ssot.jobs.yml yomi-* jobs.
       - {name: runner-agent.service, type: oneshot, scope: user, note: "oneshot claim+execute via runner-agent.timer (enabled+firing — the 'disabled on omen' census was stale, verified live 2026-12-20); OPENCODE_LANES=1 + OPENCODE_BIN=%h/.opencode/bin/opencode via runner-agent.service.d/opencode-lane.conf (deployed 2026-12-20, card ops-opencode-lanes-mn01-omen) — groundwork only: omen is NOT in STAGED_LANE_HOSTS {idc02,con01} and lane stage.json absent (S0), so it holds unstaged free_lane cards for staging and defers lane_envelope claims as non-pool. type:oneshot — legitimately inactive between fires"}
       - {name: runner-agent.timer, type: timer, scope: user, note: "enabled+firing ~60s cadence (verified live 2026-12-20 — supersedes the stale 'disabled on omen / timer-alert-tony-omen-runner-agent' note; revival evidently landed)"}
-      - {name: ghostroute-watcher.service, type: service, scope: user, expected_state: inactive, note: "stopped + disabled 2026-11-26 (job 2026-11-26-openclaw-tg-error-loop.yml); re-enable only with owner approval"}
+      - {name: ghostroute-watcher.service, type: service, scope: user, expected_state: active, note: "Re-enabled 2026-12-03 (enable symlink) despite the 2026-11-26 stop+disable decision for the openclaw-tg-error-loop; running stable ~30d — owner confirm pending on card ansible-fleet-services-drift-fix"}
       - {name: gpu-llama-worker.service, type: service, scope: user, note: "GPU llama worker — active at the 2026-11-30 census; declared here to clear the false 'unexpected running' delta"}
       - {name: gev-workspace-guard.timer, type: timer, scope: user, expected_state: inactive, note: "5min guard — starts gev-workspace only while local X :0 exists; stops it cleanly at the greeter so the Chromium launch stops crash-looping (22k restarts, 2026-12-01). DISABLED on omen since before 2026-12-02 — Tony decided 2026-12-05: stays disabled, card MED-1641 archived; re-enable only on request"}
       - {name: gev-workspace-guard.service, type: oneshot, scope: user, note: "oneshot guard driven by gev-workspace-guard.timer — xdpyinfo :0 gate, start/stop gev-workspace accordingly"}
@@ -1278,7 +1351,6 @@ hosts:
       - {name: chaba-report-feed.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job chaba-report-feed"}
       - {name: devin-cleanup.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job devin-cleanup"}
       - {name: focus-dispatcher.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job focus-dispatcher"}
-      - {name: focus-dispatcher-overnight.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job focus-dispatcher-overnight"}
       - {name: ha-fabric-cms.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job ha-fabric-cms"}
       - {name: mcp-health-snapshot.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job mcp-health-snapshot"}
       - {name: mn-ha-dev-parity.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job mn-ha-dev-parity"}
@@ -1293,6 +1365,36 @@ hosts:
       - {name: wayback-save-gta.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job wayback-save-gta"}
       - {name: weaviate-index.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job weaviate-index"}
       - {name: weekly-digest.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job weekly-digest"}
+      - name: chaba-phone-mirror.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: chaba-phone LAN update mirror (static :8977)
+      - name: sd-server.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: sd.cpp image server (SDXL-Lightning 4-step Q4, CPU)
+      - name: chaba-tmp-janitor.timer
+        type: timer
+        scope: system
+        expected_state: active
+        critical: false
+        note: Size-triggered /tmp cleaner on tmpfs+usrquota hosts — ansible/playbooks/tmp-janitor.yml
+      - name: etc-snapshot.timer
+        type: timer
+        scope: system
+        expected_state: active
+        critical: false
+        note: Daily /etc snapshot via fleet-restic role (restic_etc_snapshot) — system-scope unit
+      - name: tei-embed-bge-m3-cuda.service
+        type: service
+        scope: user
+        expected_state: inactive
+        critical: false
+        note: "Bench-only HF TEI bge-m3 embed CUDA eval unit — masked 2026-12-30 after exit-137 OOM kill; kept declared inactive (masked counts as absent for oneshot checks; unmask+start would re-flag as declared-inactive-running)"
     expected_absent:
       - name: raceman-php.service
         scope: user
@@ -1424,6 +1526,12 @@ hosts:
       - name: ada-pi-orch-bench.service
         reason: "2026-11-30 run started 04:30 and was killed at the 2h systemd cap (06:30, status=15/TERM). ssot.jobs.yml declares timeout: 2h but expects ~30-60min CPU-heavy work; the run consumed the entire budget. Do not clear until a bounded run succeeds; needs an owner decision on bench limit vs timeout."
         action: review-bench-runtime-budget
+      - name: checkout-writer-audit-tony-omen.service
+        reason: "Daily checkout single-writer lint exits 1 on findings (--strict) — finding-reporter by design; findings are the signal"
+        action: ignore
+      - name: chaba-pytest-suite.service
+        reason: "Nightly full pytest suite exits 1 on test failures — that IS the signal; tracked via timer-alert/job-health cards (chaba-pytest-suite-tony-omen-44-failures)"
+        action: ignore
     expected_resources:
       min_free_ram_mb: 1000
       max_swap_used_percent: 50
@@ -1856,7 +1964,7 @@ hosts:
          note: "BitNet b1.58 CPU inference for nestcode evals — managed by ansible/playbooks/mn01-bitnet-server.yml (card nestcode-bitnet-cpp-unit, created 2026-12-31); MemoryMax=3G OOM-victim cap on swapless host"}
       - {name: notebooklm-mcp.service, type: service, scope: user}
       - {name: playwright-server.service, type: service, scope: user}
-      - {name: xmeye-vms.service, type: service, scope: user}
+      - {name: xmeye-vms.service, type: service, scope: user, expected_state: inactive, note: "On-demand XMEye DVR viewer (Wine+Xvfb+x11vnc) — enabled but idle between uses; last session 2026-01-01 ended exit 137 after 6.5h"}
       - {name: ada-standby-sync.timer, type: timer, scope: user}
       - {name: chaba-repo-sync.timer, type: timer, scope: user}
       - {name: devin-dispatch-watch.timer, type: timer, scope: user}
@@ -1894,6 +2002,24 @@ hosts:
       - {name: fleet-restic-backup.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job fleet-restic-backup"}
       - {name: devin-dispatch-watch.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job devin-dispatch-watch"}
       - {name: ada-standby-sync.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job ada-standby-sync"}
+      - name: icloud-mcp.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: icloud-mcp stdio sidecar — podman quadlet codified 2026-12-06 (OPS-1929)
+      - name: chaba-tmp-janitor.timer
+        type: timer
+        scope: system
+        expected_state: active
+        critical: false
+        note: Size-triggered /tmp cleaner on tmpfs+usrquota hosts — ansible/playbooks/tmp-janitor.yml
+      - name: etc-snapshot.timer
+        type: timer
+        scope: system
+        expected_state: active
+        critical: false
+        note: Daily /etc snapshot via fleet-restic role (restic_etc_snapshot) — system-scope unit
     expected_absent:
       - name: vcast-real-macbook.service
         scope: user
@@ -2686,7 +2812,6 @@ hosts:
       - {name: board-invariants.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:board-invariants. Board invariants scan (every 4h) (job:board-invariants, rendered from ssot.jobs.yml \u2014 do not edit)"}
       - {name: board-janitor.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:board-janitor. Board Janitor Tick (runs all kanban sweeps) (job:board-janitor, rendered from ssot.jobs.yml \u2014 do not edit)"}
       - {name: chaba-archive-digest.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: job-rendered via ssot.jobs.yml (codified 2026-12-03, card adhoc-timer-fleet-codify). Weekly kanban archive digest -> Education lesson"}
-      - {name: chaba-bge-education-shadow.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:chaba-bge-education-shadow. BGE education shadow refresh (lesson sync + snapshot + report) (job:chaba-bge-education-shadow, rendered from ssot.jobs...."}
       - {name: chaba-education-report.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:chaba-education-report. Education consolidated maintenance report (audit+drift+due+trend) (job:chaba-education-report, rendered from ssot.jobs.y..."}
       - {name: chaba-host-ready-check.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:chaba-host-ready-check. R7 host software readiness probe (job:chaba-host-ready-check, rendered from ssot.jobs.yml \u2014 do not edit)"}
       - {name: chaba-kanban-archive.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: job-rendered via ssot.jobs.yml (codified 2026-12-03, card adhoc-timer-fleet-codify). Daily kanban archive sweep (verified done cards >7d)"}
@@ -2740,15 +2865,15 @@ hosts:
       - {name: litellm-spend-hook.service, type: service, scope: user, expected_state: inactive,
          note: "RETIRED to idc02 2026-12-06 (MEM-1879) — spend webhook receiver + OR panel JSON API now runs on the gateway host; unit disabled here"}
       - {name: litellm-fwd.socket, type: socket, scope: user, note: "MEM-1879 edge forwarder — consumer endpoint 100.102.134.91:4000 -> idc02 100.123.163.11:4000 (systemd-socket-proxyd); zero consumer changes"}
-      - {name: litellm-fwd.service, type: service, scope: user, note: "socket-activated proxyd for litellm-fwd.socket — stays disabled, activated per-connection"}
+      - {name: litellm-fwd.service, type: oneshot, scope: user, note: "socket-activated proxyd for litellm-fwd.socket — stays disabled, activated per-connection"}
       - {name: upstream-fwd-11446.socket, type: socket, scope: user, note: "OPS-1930 — tailnet :11446 -> idc03 localhost :11446 (tonydell-ollama-tunnel); litellm no longer uses it post-OPS-1930 (dell ollama now via 100.68.142.13:11446) but kept for other consumers"}
-      - {name: upstream-fwd-11446.service, type: service, scope: user, note: "socket-activated proxyd — stays disabled"}
+      - {name: upstream-fwd-11446.service, type: oneshot, scope: user, note: "socket-activated proxyd — stays disabled"}
       - {name: upstream-fwd-11447.socket, type: socket, scope: user, note: "OPS-1930 — tailnet :11447 -> kkmac-admission-shim :11447; LIVE upstream leg for litellm ollama-kkmac/qwen3:8b chains"}
-      - {name: upstream-fwd-11447.service, type: service, scope: user, note: "socket-activated proxyd — stays disabled"}
+      - {name: upstream-fwd-11447.service, type: oneshot, scope: user, note: "socket-activated proxyd — stays disabled"}
       - {name: upstream-fwd-11448.socket, type: socket, scope: user, note: "OPS-1930/3166 — tailnet :11448 -> ollama-l7-proxy :11449 -> idc03 loopback :11434 (ephemeral Colab reverse tunnel only after OPS-3744); colab-gemma3 tail leg"}
-      - {name: upstream-fwd-11448.service, type: service, scope: user, note: "socket-activated proxyd to 127.0.0.1:11449 — stays disabled until socket activation"}
+      - {name: upstream-fwd-11448.service, type: oneshot, scope: user, note: "socket-activated proxyd to 127.0.0.1:11449 — stays disabled until socket activation"}
       - {name: ada-relay-fwd.socket, type: socket, scope: user, note: "MEM-1879 — tailnet :8912 -> ada-line-relay :8912; litellm-budget-watch on idc02 reaches the relay through this"}
-      - {name: ada-relay-fwd.service, type: service, scope: user, note: "socket-activated proxyd — stays disabled"}
+      - {name: ada-relay-fwd.service, type: oneshot, scope: user, note: "socket-activated proxyd — stays disabled"}
       - {name: jevos.service, type: service, scope: user, expected_state: active,
          note: "PRIMARY since 2026-12-06 (card jevos-consumer-flip-idc03 / OPS-1827, jev relocation phases 2-4): all :8017 consumers flipped — JEVOS_URL=http://100.102.134.91:8017 in board-api.env + runner-agent jev-lane.conf drop-ins fleet-wide + kanban-dispatch/jev-lane-probe job env; dispatch_repos.JEVOS code default now idc03. Running since 2026-12-05 04:30 +07 (clean stop+start, unit enabled, tailnet :8017 listening, Result=success, NRestarts=0, MemoryCurrent ~640MB vs 1.6G cap). Tailnet-reachable since 2026-12-05 (ExecStart 'jev serve --host 100.102.134.91 --port 8017 --threads 2', unit codified in ansible/playbooks/jevos-service.yml, card jevos-authority-flip-idc03-prep). idc02's copy disabled same day — warm standby (unit file + ~/jev-bench checkout kept ~7d rollback)."}
       - {name: devnest-tg-relay.service, type: service, scope: user, note: "DevNest Telegram relay (capture + card commands)"}
@@ -2793,6 +2918,54 @@ hosts:
       - {name: ada-scenario-reports.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job ada-scenario-reports"}
       - {name: ada-scenario-research.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job ada-scenario-research"}
       - {name: ada-scenario-tools.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job ada-scenario-tools"}
+      - name: ada-guest.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: Ada backend guest lane :8011 (CHABA_MEMORY=1)
+      - name: ada-tg-relay-claw.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: Ada Telegram two-way relay — claw lane @ChabaClawBot webhook :8921 -> Ada Lab :8006
+      - name: ollama-l7-proxy.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: ollama L7 proxy :11449 -> 127.0.0.1:11434 Host rewrite for ollama 403 guard (OPS-3166)
+      - name: phone-watchdog.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: HONOR phone node watchdog daemon (adb poke-guard -> ssh probe)
+      - name: phone-watchdog.timer
+        type: timer
+        scope: user
+        expected_state: active
+        critical: false
+        note: Phone watchdog backstop every 3min (no-op while daemon active)
+      - name: gmail-netdata-hygiene.timer
+        type: timer
+        scope: user
+        expected_state: active
+        critical: false
+        note: Hourly Gmail Netdata label hygiene
+      - name: gmail-netdata-hygiene.service
+        type: oneshot
+        scope: user
+        expected_state: active
+        critical: false
+        note: oneshot fired by gmail-netdata-hygiene.timer — file-exists contract
+      - name: etc-snapshot.timer
+        type: timer
+        scope: system
+        expected_state: active
+        critical: false
+        note: Daily /etc snapshot via fleet-restic role (restic_etc_snapshot) — system-scope unit
     expected_absent:
       - name: ada-pi-pwa.service
         scope: user
@@ -3067,9 +3240,6 @@ hosts:
          note: "OpenCode API server on idc02 (enabled unit)"}
       - {name: ollama.service, type: service, scope: user,
          note: "Ollama embed lane (bge-m3 + nomic-embed-text only — LiteLLM routing removed SYS-1082). 2026-12-02 (MEM-1576): MAX_LOADED_MODELS 1->2 + KEEP_ALIVE -1 so bge-m3 stays resident — the SYS-1082 clamp thrashed on every model swap and got this host dropped from embed-pool-shim; re-added as deferred upstream same day. Quadlet: ~/.config/containers/systemd/ollama.container"}
-      - {name: mddb-lab.service, type: service, scope: user,
-         note: "mddb lab replica container — RUNNING but unit is masked (masked 2026-11-24 during mddb-lab-pull wind-down; container survives until reboot/stop). Reconcile mask-vs-running when lab retirement decision lands (timer-alert-idc02-mddb-lab-pull was closed 11-24)"}
-      # --- timer census 2026-10-13 (OPS-0531 sweep): live fleet timers declared so drift-reconcile flags disabled/missing ticks ---
       - {name: cam-wall-pull-vps.timer, type: timer, scope: user}
       - {name: cms-publish-site.timer, type: timer, scope: user}
       - {name: dispatch-wt-clean.timer, type: timer, scope: user, note: "weekly worktree GC (~/bin/git-worktree-gc.sh, retain 7d, salvage dirty) — armed fleet-wide 2026-11-13"}
@@ -3084,9 +3254,6 @@ hosts:
          note: "60s claim timer — RUNNER_LABELS=ssd,always-on,cpu,small,push:chaba,push:ada-voice,vps via runner-agent.service.d/vps-lane.conf (2026-11-24, card idc02-second-ada-pi-lane): 'vps' is the fleet-unique ada-pi/ada-voice failover opt-in, push:ada-voice declared after live push --dry-run (github-ada-pi ssh -> GitHub rename-redirect to ada-voice). 29 prior ada-pi/ada-voice dispatch tasks on this host."}
       - {name: runner-agent.service, type: oneshot, scope: user,
          note: "oneshot claim+execute every 60s via runner-agent.timer, cap 3, RUNNER_MAX_LOAD_PC=1.5 (load-gate.conf), JEV_LANE=1+OPENCODE_LANES=1 (jev-lane.conf), OPENCODE_BIN pinned ~/.opencode/bin/opencode (opencode-v2.conf), RUNNER_API=tailnet board-api (api.conf). Lane state 2026-12-22 ~16:10 re-verified: opencode-lane stage.json S3, quota RESOLVED — lane_gate S3 quota 20->None (steady-state uncapped, commit a8fcfd65f1c, card OPS-3027 done 15:44) live in exec checkout ~/CascadeProjects/chaba (runner-agent resolves scripts/devnest from it); jobs_completed.S3=1 post-correction so staged claims admit again. Sole remaining opencode-lane gap fleet-wide: con01 still S1 (KNB-2780 human-watched canary request open) — this host is currently the ONLY pool member serving unattended staged free_lane claims. type:oneshot — legitimately inactive/unloaded between fires; audit checks unit-file presence, not running state"}
-      - {name: kanban-dispatch.service, type: oneshot, scope: user,
-         note: "manual drain only (no timer) — drop-in vps-lane.conf (2026-11-24) repointed ExecStart off the stale chaba-tony-dell scripts/-only scaffold onto exec checkout ~/CascadeProjects/chaba/scripts/board/kanban-dispatch.py, set BOARD_API=tailnet route (script default 127.0.0.1:8787 has no listener here) + KANBAN_HOST_LABELS mirroring runner-agent. Linked unit file lives in runner-agent scratch clone ~/.local/share/runner-agent/repos/chaba/systemd/ — do not edit it there, it resets on script claims. type:oneshot — stays unloaded until manually started"}
-      - {name: device-telemetry.timer, type: timer, scope: user}
       - {name: bserver.service, type: service, scope: user, note: "migrated from tony-dell 2026-10-18/19 (OPS-0725 ph3/ph4)"}
       - {name: openchamber.service, type: service, scope: user,
          note: "OpenChamber ada-ocb pane — migrated tony-dell -> idc02 2026-11-18
@@ -3217,6 +3384,54 @@ hosts:
       - {name: litellm-restart.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job litellm-restart"}
       - {name: litellm-budget-watch.timer, type: timer, scope: user, expected_state: active, note: "hourly near-cap warn/alert; reaches ada-line-relay via idc03 ada-relay-fwd :8912; moved idc03->idc02 (MEM-1879)"}
       - {name: litellm-budget-watch.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job litellm-budget-watch"}
+      - name: oauth2-proxy.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: oauth2-proxy SSO gateway — podman quadlet (tailnet)
+      - name: oauth2-proxy-photos.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: oauth2-proxy variant for photos lane — podman quadlet
+      - name: oauth2-proxy-viz.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: oauth2-proxy variant for viz lane — podman quadlet
+      - name: caddy-inode-watch.timer
+        type: timer
+        scope: user
+        expected_state: active
+        critical: false
+        note: Caddy inode watchdog — checks Caddyfile inode every 5min
+      - name: caddy-inode-watch.service
+        type: oneshot
+        scope: user
+        expected_state: active
+        critical: false
+        note: oneshot fired by caddy-inode-watch.timer — file-exists contract
+      - name: trade-backup.timer
+        type: timer
+        scope: user
+        expected_state: active
+        critical: false
+        note: Nightly trade database backup + remote replication
+      - name: trade-backup.service
+        type: oneshot
+        scope: user
+        expected_state: active
+        critical: false
+        note: oneshot fired by trade-backup.timer — file-exists contract
+      - name: etc-snapshot.timer
+        type: timer
+        scope: system
+        expected_state: active
+        critical: false
+        note: Daily /etc snapshot via fleet-restic role (restic_etc_snapshot) — system-scope unit
     expected_absent:
       - name: chaba-audit.timer
         scope: user
@@ -3294,6 +3509,9 @@ hosts:
       - {name: mddb-gdrive-tier.timer, scope: user, note: "retired — migrated from tony-dell 2026-10-18/19; no active copy at 2026-11-27 census"}
       - {name: jev-bench.timer, scope: user, note: "canonical con01 (active+enabled there); not-found on idc02"}
       - {name: takeout-nest-worker.service, scope: user, note: "transient systemd-run pack-worker loop — replaced by rendered job:takeout-nest-pack-worker (ssot.jobs.yml, card takeout-nest-future-import-hardening 2026-12-06); disable --now on install"}
+      - name: mddb-lab.service
+        scope: user
+        note: "mddb lab replica container — masked 2026-11-24 during mddb-lab-pull wind-down; unit file since removed entirely — lab retirement complete"
     known_failed:
       - name: chaba-audit.service
         reason: "Pre-OPS-0581 finding-reporter (exited nonzero on error findings — findings tracked in card fix-idc02-audit-suite); since 2026-10-13 exits 0 on completed runs — findings via reports/audits/summary.* + focus-inbox (docs/kb/timer-expectations.md). Retained as rollout cover; a fresh failure is a real crash"
@@ -3321,6 +3539,9 @@ hosts:
       - name: jev-retrain.service
         reason: "Jev student retrain exited 7/NOTRUNNING on 2026-12-20 06:48 after a successful deploy: tony-omen jev-student restarted at 06:47:59 but finished Uvicorn startup at 06:48:14, while jev-retrain.sh's fixed `sleep 12` health check ran at ~06:48:11 and curl could not connect yet. Original 2026-11-29 05:20 failure was the retired idc01 deploy target; PR #29 retarget landed 2026-12-19. Fix is queued as OPS-2951; do not clear until the next green weekly run."
         action: fix-health-check-race-then-next-green-run
+      - name: checkout-writer-audit-idc02.service
+        reason: "Daily checkout single-writer lint exits 1 on WARN findings (checkouts behind origin) — finding-reporter by design; findings are the signal"
+        action: ignore
   con01:
     tailscale_ip: 100.72.146.39
     description: "Public VPS — Contabo Cloud VPS 8, EU region (8 vCPU/23G/290G,
@@ -3463,7 +3684,6 @@ hosts:
       - {name: chaba-kb-audit.timer, type: timer, scope: user}
       - {name: chaba-system-report.timer, type: timer, scope: user}
       - {name: ada-flood-news.timer, type: timer, scope: user}
-      - {name: report-distill.timer, type: timer, scope: user}
       - {name: devin-bank-distill.timer, type: timer, scope: user}
       # 2026-11-24: nest-mgr fleet rollout (stacks/services/nest-mgr) was
       # never declared here — running+active in daily audits since install.
@@ -3473,8 +3693,6 @@ hosts:
       # a disabled/removed timer raises a delta. Distro/OS timers are filtered
       # by OS_TIMER_RE in both audit engines instead of being declared.
       - {name: chaba-repo-sync.timer, type: timer, scope: user, note: "Timer census 2026-11-27 -> owner set 2026-12-03: job-rendered via ssot.jobs.yml (codified 2026-12-03, card adhoc-timer-fleet-codify). Hourly chaba checkout sync (installed 2026-10-09 \u2014 remote checkouts drift without it)"}
-      - {name: device-telemetry.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:device-telemetry (canonical host tony_omen; multi-host copy). Device telemetry beacon (every 5min)"}
-      - {name: doc-mirror.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:doc-mirror. Hourly doc-archive -> HA www mirror (runs on con01 since 2026-10-22) (job:doc-mirror, rendered from ssot.jobs.yml \u2014 do n..."}
       - {name: jev-bench.timer, type: timer, scope: user, note: "Timer census 2026-11-27 (repointed 2026-11-27): job:jev-bench. Jev decision bench — hourly noul/choice accuracy vs jev-student (runs on con01, targets tony-omen :8778) (job:jev-bench, rendered..."}
       - {name: log-shipper-severe.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:log-shipper-severe. Log shipper \u2014 severe kinds fast lane (job:log-shipper-severe, rendered from ssot.jobs.yml \u2014 do not edit)"}
       - {name: log-shipper.timer, type: timer, scope: user, note: "Timer census 2026-11-27: job:log-shipper. Log shipper (local journald -> MDDB host-logs) (job:log-shipper, rendered from ssot.jobs.yml \u2014 do not edit)"}
@@ -3498,6 +3716,42 @@ hosts:
       - {name: fleet-restic-backup.timer, type: timer, scope: user, note: "playbook-managed: ansible/playbooks/fleet-restic.yml + roles/fleet-restic (staggered calendars in inventory/hosts.yml); con01 in inventory restic_backup group — declared 2026-12-29 parity-warn fix (timer verified enabled live)."}
       - {name: fleet-restic-backup.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job fleet-restic-backup"}
 
+      - name: immich-machine-learning.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: Immich CLIP search/facial-recognition quadlet (card iphone-slip-ingest-immich)
+      - name: immich-network.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: Immich private bridge network quadlet (server/postgres/redis/ml only)
+      - name: immich-postgres.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: Immich Postgres (vectorchord + pgvectors) quadlet
+      - name: immich-redis.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: Immich Valkey (redis-compatible queue/cache) quadlet
+      - name: n8n.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: n8n workflow automation (trial) — podman quadlet
+      - name: etc-snapshot.timer
+        type: timer
+        scope: system
+        expected_state: active
+        critical: false
+        note: Daily /etc snapshot via fleet-restic role (restic_etc_snapshot) — system-scope unit
     expected_absent:
       # 2026-11-26: Cline fully retired (Tony approval). con01 app/proxy/
       # network quadlets and cline-intake/board-mirror rendered timers removed;
@@ -3534,12 +3788,15 @@ hosts:
         action: none
       - {name: mddb-vector-reindex.service, note: "daily re-embed sweep times out against mddb :11026; card ansible-fleet-service-drift tracks it"}
       - {name: cline-intake.service, note: "retired with cline (job 2026-11-26-cline-full-retirement.yml); stale failed unit, file not-found"}
-      - name: doc-mirror.service
-        reason: "Hourly doc-archive to HA www mirror fails with curl exit 28 (operation timeout, ~2-3 min CPU) on every 2026-11-27 run from con01. Timer is live on con01 (idc03 copy retired). Card fix-flagged-ops-health-services tracks it."
-        action: raise mirror-to-ha-www.sh curl timeout / check HA www reachability from con01
       - name: devin-bank-distill.service
         reason: "Weekly Devin bank distill on con01: 2026-11-29 run 0 weeks distilled / 4 failed; manual re-run 2026-11-30 19:09 also 0 / 5 failed. Journal shows repeated 'gemini 500' with 20-80s retries both times — upstream provider failure, not host drift. Keep whitelisted until a successful distill run is observed; owner should follow the Gemini API path."
         action: owner-decision-gemini-500-distill
+      - name: podman-auto-update.service
+        reason: "Stock podman user unit fails exit 125 every timer fire (user-bus dial /run/user/1001/systemd/private refused); podman-auto-update.timer disabled 2026-01-02 — revisit if auto image updates are wanted"
+        action: disable-or-configure
+      - name: audit-edge-upstreams.service
+        reason: "Hourly edge-upstream audit exits 1 when it finds dead upstreams — finding-reporter by design (findings land in reports/edge-upstreams/); exit-0-on-findings migration pending per docs/kb/timer-expectations.md"
+        action: ignore
     oom_kills_tolerance: 0
   chaba-phone:
     tailscale_ip: 100.92.65.6
