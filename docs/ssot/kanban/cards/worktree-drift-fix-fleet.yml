@@ -1,0 +1,104 @@
+id: worktree-drift-fix-fleet
+title: 'Worktree/checkout drift: clean or codify divergent checkouts fleet-wide'
+column: backlog
+updated: 2027-01-01 13:36
+priority: high
+tags:
+- ansible
+- drift
+- audit
+- OPS-3866
+spec: 'Source: reports/ansible-benchmark/worktrees/<host>.yml findings (latest audit-worktrees run) + standing card
+  ansible-worktree-audit-alert. Worst offenders:
+
+  - idc02 ada-ocb checkout: 13364 commits behind origin/main + 29 unpushed commits on an EXEC-role checkout (commits
+  never swept) — decide rescue/reset/push.
+
+  - tony-dell chaba-served: 619 uncommitted paths (served/live-deploy checkout dirty).
+
+  - mn01 chaba-exec: 152 unswept focus-inbox files + 162 dirty paths; tony-omen chaba-exec 88 dirty; idc03 exec
+  22 dirty card files.
+
+  - Exec checkouts 18-19 commits behind origin/master on con01/idc02/mn01/tony-omen/tony-macbook; ada-voice checkouts
+  180-184 behind on con01/tony-macbook.
+
+  - tony-dell role-marker mismatch: branch != declared exec (chaba-exec).
+
+  Triage each finding: safe-clean (git-safe-pull, stash-to-rescue branch), codify (declare in SSOT), or escalate
+  (needs Tony decision — comment on this card). Respect single-writer rules: only the served checkout on idc03 commits
+  card files; exec checkouts pull via chaba-repo-sync. Done when: audit-worktrees reports no [fail] findings and
+  every [warn] is either cleaned or SSOT-declared. Ansible-first; destructive ops (reset --hard, branch delete)
+  need explicit per-item decision recorded in comms.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - host:con01
+  - host:idc02
+  - host:idc03
+  - host:mn01
+  - host:tony-dell
+  - host:tony-macbook
+  - host:tony-omen
+  status: queued
+  queued_at: 1798785382
+  lane: codemod
+  lane_source: kw
+ansible: 'na: uncategorized — triage on first touch'
+comms:
+- at: 2027-01-01 13:36
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2027-01-01 13:36
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 13:36
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'spec-refs: 7 refs — 7 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); aihub-bridge-auth-token-activation
+    (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''checkout-writer-audit-warn-burndown'' (backlog/idle shares behind,
+    branch, clean, exec, role, served)'
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-commit-clean-tick-early-exit-skip-ba79d9'' (backlog/queued
+    shares clean, commit, git, push, unpushed, writer)'
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares behind, codify,
+    commit, main)'
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    clean, commit, git, recorded)'
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/queued shares cleaned,
+    finding, served, worktree)'
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-sweep-worktree-leak'' (backlog/idle shares cleaned, git,
+    served, worktree)'
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-host-roles-missing-fleet-servers-20261230'' (backlog/idle
+    shares declare, role)'
+ref: AUD-3947

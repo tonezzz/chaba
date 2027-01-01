@@ -1,0 +1,102 @@
+id: ansible-fleet-services-drift-fix
+title: 'Fleet service drift: reconcile expected/missing/failed/inactive units across all 7 hosts'
+column: backlog
+updated: 2027-01-01 13:36
+priority: high
+tags:
+- ansible
+- drift
+- audit
+- OPS-3866
+spec: 'Source: reports/ansible-benchmark/services/<host>.yml deltas (latest audit-fleet-services run) + standing
+  card ansible-fleet-service-drift. Three finding classes to reconcile per host:
+
+  (1) EXPECTED-BUT-MISSING units — e.g. retry-storm-watch, job-health-sweep (tony-dell/con01), mddb-embed/timer-health-converge/jev-lane-probe
+  (idc02), gh-radar/gev-workspace/yolo-* (tony-omen), chaba-review-digest (idc03): determine per unit whether SSOT
+  expected_services is stale (unit retired/renamed) or the unit genuinely isn''t deployed — fix whichever side is
+  wrong.
+
+  (2) FAILED user services — idc03: board-invariants, board-janitor, chaba-bge-education-shadow, chaba-repo-sync;
+  idc02: ansible-audit-board, device-telemetry; mn01: device-telemetry, log-shipper, log-shipper-severe; tony-macbook:
+  device-telemetry, kk-external-backup: investigate each (journalctl --user -u), fix or retire with cause noted.
+
+  (3) DECLARED-INACTIVE-BUT-RUNNING — jevos.service (idc03), caddy-edge.service (con01), ghostroute-watcher.service
+  (tony-omen): either update SSOT declaration or stop the unit, per intent.
+
+  Also tony-macbook unexpected running/failed kk-external-backup units. Done when: re-run of the fleet-services
+  audit reports 0 unexplained deltas, or every remaining delta has a documented accept/retire decision in SSOT.
+  Use ansible-first: check playbooks/ for existing converge plays before writing new ones; all mutations via gated
+  apply with card_id.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - host:con01
+  - host:idc02
+  - host:idc03
+  - host:kk-external-backup
+  - host:mn01
+  - host:tony-dell
+  - host:tony-macbook
+  - host:tony-omen
+  status: queued
+  queued_at: 1798785382
+  lane: codemod
+  lane_source: kw
+ansible: 'na: uncategorized — triage on first touch'
+comms:
+- at: 2027-01-01 13:36
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2027-01-01 13:36
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 13:36
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'spec-refs: 10 refs — 10 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); aihub-bridge-auth-token-activation
+    (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa (host:tony-dell) — auto-extracted hints, verify
+    before parallel dispatch'
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares apply,
+    caddy, edge, side)'
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''declare-emergency-watchdog-user-units-in-a3363d'' (backlog/idle
+    shares deployed, expected, user)'
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares documented, user)'
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (review/done shares benchmark,
+    wrong)'
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares expected)'
+- at: 2027-01-01 13:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either)'
+ref: AUD-3946
