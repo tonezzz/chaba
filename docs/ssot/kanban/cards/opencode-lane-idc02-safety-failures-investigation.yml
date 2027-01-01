@@ -21,14 +21,13 @@ spec: 'Read-only diagnostic. lane_gate review measured 2026-12-31 flagged idc02 
 ansible: 'na: uncategorized — triage on first touch'
 action:
   type: dispatch
-  status: queued
+  status: idle
   queued_at: 1798770904
   touched_paths:
   - host:idc02
   - host:tony-macbook
-  task_class: verify_only
-  executor: antigravity
-  executor_source: queue
+  task_class: report_triage
+  lane: free_lane
 comms:
 - at: 2027-01-01 09:35
   from: chaba
@@ -83,4 +82,13 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (review/done shares diagnostic,
     tooling)'
+- at: 2027-01-01 09:35
+  from: tony
+  text: 'routing edited: lane=free_lane, executor cleared, task_class=report_triage, spec_verified=2027-01-01 by
+    tony: author-pin free_lane+report_triage for opencode degraded-mode run (agy took verify_only at creation classify);
+    refs verified'
+- at: 2027-01-01 09:35
+  from: tony
+  text: put on hold
 ref: OPS-3919
+spec_verified: '2027-01-01'
