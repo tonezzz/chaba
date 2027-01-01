@@ -3,21 +3,27 @@
 #
 # Isolated-worktree code agent for S5 branch/code tasks: strong-tier
 # model, isolated git worktree, tests + independent review REQUIRED.
-# ENABLED 2026-12-29 (OPS-3530 phase 4, spec-gap remainder) with
-# unattended:false kept — every UNATTENDED admission path still denies
-# it (profile_not_unattended); only supervised envelopes can run, and
-# only on a host at stage S5 (none yet — idc02 S4 promotion is still
-# gated on its poisoned S3 window). The unattended flip is a separate
-# deliberate step after S4 promote-gate evidence + a supervised pilot.
+# ENABLED 2026-12-29 (OPS-3530 phase 4, spec-gap remainder).
+# unattended flipped TRUE 2027-01-01 (Tony directive, OPS-3855 closeout):
+# the contract's preconditions are met — S4 artifact-write promote-gate
+# evidence landed on con01 (KNB-3805, 5/5 verified writes + rollback
+# drills, fast-tracked S5 per attestation 3a5507d8b8c5) and the
+# supervised pilot OPS-3865 completed end-to-end (zero denials, merge
+# held, independent attestation PASS, PR #660). The independent_devin
+# verifier + strong-model + rollback + target-pin floors are UNCHANGED —
+# unattended runs still never self-merge: every clean run ends
+# verification_status=pending_independent and the merge is held for an
+# out-of-band independent attestation.
 id: branch-code
 version: 1
 status: enabled           # OPS-3530 ph.4 — supervised-only for now
-unattended: false         # never serves unattended routing yet
+unattended: true          # flipped 2027-01-01 — merge still held for independent attestation
 description: >-
   Branch/code tasks only: an isolated worktree, a strong-tier model,
-  mandatory test execution, and an independent_devin verifier. Enabled
-  for supervised S5 pilots; unattended serving awaits the S4
-  artifact_write promote-gate evidence and a deliberate flip.
+  mandatory test execution, and an independent_devin verifier.
+  Unattended since 2027-01-01 (Tony directive after the OPS-3865
+  supervised pilot passed); every run — supervised or not — still ends
+  pending_independent and never self-merges.
 task_classes: [branch_code]
 stages: [S5]
 target_host:
