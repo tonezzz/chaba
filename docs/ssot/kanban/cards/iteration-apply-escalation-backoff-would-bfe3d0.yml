@@ -1,7 +1,7 @@
 id: iteration-apply-escalation-backoff-would-bfe3d0
 title: iteration apply escalation — backoff + would-card on repeated apply failure/persistence (OPS-3866)
 column: doing
-updated: 2027-01-01 22:58
+updated: 2027-01-01 22:59
 priority: high
 tags:
 - ops-3866
@@ -372,6 +372,13 @@ comms:
     tests are RED on hosts without the ansible binary: run_playbook_apply probes PATH before consulting the injected
     runner (unlike run_playbook_check/run_playbook_audit). Fixing that inconsistency + adding the missing APPLY_MAX/reset
     coverage.'
+- at: 2027-01-01 22:59
+  from: devin
+  text: 'DONE on branch dispatch/20270101-225449-stage-2-apply-currently-refire (2 commits, not pushed). Spec was
+    already merged upstream in ad28bdea7b9 (OPS-3927/3928, PR #684): apply-state.json per-card {applies,fails,clean},
+    APPLY_MAX=5 / APPLY_FAIL_MAX=3 caps, apply_blocked->would-card surfacing, fails reset on rc==0 — all verified
+    live in dispatch_iteration.py + armed via dispatch-iteration-dryrun job (DISPATCH_ITERATION_APPLY_RUNNER_TOOLS=1).
+    Found+fixed a real gap: run_playbook_apply probed PATH f'
 ref: OPS-3927
 claim:
   since: 2027-01-01 22:53
