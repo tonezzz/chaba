@@ -1,0 +1,98 @@
+id: oc-feed-kanban-hygiene
+title: Audit kanban card-file hygiene
+column: backlog
+updated: 2027-01-01 13:24
+priority: medium
+tags:
+- opencode-lane
+- feedstock
+- OPS-3940
+spec: 'Research question: what hygiene issues exist across the kanban card files in the cards directory? Findings
+  wanted: (a) cards sitting in ''doing'' whose timestamp field is more than 7 days old, (b) cards missing spec_verified
+  where the spec references live infra, (c) cards whose column and action.status contradict each other. Give counts
+  plus the 10 worst offenders; every claim cited to a resolvable repo path with a verbatim quote.'
+action:
+  type: dispatch
+  repo: chaba
+  model: litellm/gemini-3.5-flash-lite
+  agent_profile: ssot-research
+  artifact: evals/opencode-lane/out/oc-feed-kanban-hygiene.json
+  lane: free_lane
+  status: queued
+  queued_at: 1798784690
+  executor: opencode
+  task_class: report
+  lane_envelope:
+    id: oc-feed-kanban-hygiene
+    card: oc-feed-kanban-hygiene
+    task_class: report
+    stage: S1
+    target_host: idc02
+    executor: opencode
+    profile: ssot-research
+    model: litellm/gemini-3.5-flash-lite
+    provider: litellm
+    unattended: true
+    mcp_allowlist:
+    - mcp_read_ssot
+    - mcp_search_ssot
+    - mcp_ssot_query
+    - mcp_ssot_get
+    - mcp_mddb_doc
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/oc-feed-kanban-hygiene.json
+      schema: 'evals/opencode-lane/profiles/ssot-research/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ssot-research/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+comms:
+- at: 2027-01-01 13:24
+  from: chaba
+  text: staged lane_envelope (profile=ssot-research model=litellm/gemini-3.5-flash-lite stage=S1 lane_pool=con01/idc02/idc03/mn01/tony-dell/tony-macbook/tony-omen
+    executor=opencode)
+- at: 2027-01-01 13:24
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 13:24
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 13:24
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2027-01-01 13:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-status-signals'' (review/done shares field)'
+- at: 2027-01-01 13:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-feedstock-producer-generate-env-5a3a88'' (backlog/queued
+    shares feedstock)'
+- at: 2027-01-01 13:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-termux-sshd-flap-recurrence'' (review/idle shares issue)'
+- at: 2027-01-01 13:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''sector-mom12-ls-record-monthly-borrow-qu-1ceff3'' (backlog/queued
+    shares quote)'
+- at: 2027-01-01 13:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-set-fcf-scorer-consumer'' (backlog/queued shares field)'
+- at: 2027-01-01 13:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''job-run-index'' (backlog/idle shares across, feed)'
+ref: KNB-3941
