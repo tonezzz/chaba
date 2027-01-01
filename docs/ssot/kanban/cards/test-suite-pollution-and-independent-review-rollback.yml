@@ -1,0 +1,62 @@
+id: test-suite-pollution-and-independent-review-rollback
+title: 'Pre-existing test failures: cross-file probe pollution + independent-review rollback expectation'
+column: backlog
+updated: 2027-01-01 15:55
+brief: 'Two test failures reproduce byte-identically on clean master (found during OPS-3960/#721 verification 2027-01-01):
+  test_contract_probe_passes_at_s5 fails only in multi-file batches (cross-file state pollution), test_bad_finalization_does_not_hide_safety_rollback
+  fails standalone.'
+priority: low
+tags:
+- test-hygiene
+- tech-debt
+spec: 'Found while verifying PR #721/#723 — both reproduce on clean master, not regressions.
+
+
+  1. tests.board.test_s5_branch_code.S5BranchCodeAdmissionTest.test_contract_probe_passes_at_s5 — passes standalone
+  and in file-alone/two-file batches, fails in the 4-file batch (test_s5_branch_code + test_executor_contract +
+  test_opencode_profiles + test_lane_gate). Cross-file state pollution — probably lane-stage or host-key monkeypatch
+  leakage.
+
+
+  2. tests.devnest.test_opencode_profiles.IndependentReview.test_bad_finalization_does_not_hide_safety_rollback
+  — expects decision ''rollback'', gets ''hold''. Fails standalone on master.
+
+
+  Neither blocks CI (the suites they run in pass in CI''s grouping), but local full-batch noise hides real regressions
+  — the 2027-01-01 verification session had to A/B against master to prove non-regression, which cost time during
+  a safety-critical deploy.'
+ref: OPS-3969
+comms:
+- at: 2027-01-01 15:55
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-01 15:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''tech_shock'' (verdict/NULL owned by tech-shock-events-study)'
+- at: 2027-01-01 15:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-preupgrade-offsite-copies-no-prune-path'' (backlog/queued
+    shares 2027, local, neither, pre, they)'
+- at: 2027-01-01 15:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-s5-unattended-validation2-con01'' (doing/running
+    shares 721, 723, branch, independent)'
+- at: 2027-01-01 15:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc02-stale-podman-healthcheck-timers'' (backlog/idle shares noise,
+    pre, two)'
+- at: 2027-01-01 15:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares expectation, hold)'
+- at: 2027-01-01 15:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''info-find-follow-ups-auto-telemetry-unif-cd11d9'' (backlog/idle
+    shares debt, tech)'
+- at: 2027-01-01 15:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-app-output-keyword-selfmatch'' (backlog/idle shares
+    noise)'
+- at: 2027-01-01 15:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/queued shares alone)'
