@@ -1,0 +1,69 @@
+id: opencode-feedstock-producer-generate-env-5a3a88
+title: 'opencode feedstock producer: generate envelope-staged read-only cards during metered-lane caps'
+column: backlog
+updated: 2027-01-01 13:22
+priority: high
+tags:
+- opencode-lane
+- dispatch
+- feedstock
+- OPS-3866
+spec: 'Finding 2027-01-01: during the devin daily_cap stall, opencode had 4/4 free slots but ZERO claimable work
+  — verified: all 51 dispatch-type backlog cards either classify to paid lanes or fail lane_envelope staging (mutating-intent).
+  The degraded-mode lane (handoff 2027-01-01: run opencode as substitute while devin/claude braked) has no feedstock
+  because nothing produces opencode-SHAPED cards. DESIGN: a producer (iteration sub-line or scheduled job) that
+  scans open questions/drift findings/research asks and files dispatch cards with task_class=report/read-only specs
+  that classify_lane->free_lane and pass lane_envelope_plan — e.g. ''assess X, write findings to docs/reports/SLUG.md,
+  no code changes''. Constraints: read-only by contract (allowed_paths scoped to report path), independent_devin
+  or held-out verifier, never production/deploy/destructive classes. Done when: during a metered-lane cap, >=3 opencode-staged
+  cards exist queued and get claimed.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798784540
+  touched_paths:
+  - docs/reports/SLUG.md
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2027-01-01 13:22
+  from: chaba
+  text: classified as devin (kw:compare conf 1.00)
+- at: 2027-01-01 13:22
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-01 13:22
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-01 13:22
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-01 13:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares ask, design, iteration,
+    nothing, produce, stall)'
+- at: 2027-01-01 13:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''iteration-sublime-scheduler'' (backlog/queued shares iteration,
+    line, production, sub)'
+- at: 2027-01-01 13:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lane-envelope-restage-path-undocumented-7c427c'' (backlog/queued
+    shares classify, envelope, queued, staging)'
+- at: 2027-01-01 13:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-pipeline-ansible-detect-fix-sub-li-2d1fd4'' (doing/idle shares
+    3866, iteration, line, sub)'
+- at: 2027-01-01 13:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-wave-backlog-gpu-llm-cards'' (backlog/idle shares plan,
+    scan, shaped)'
+- at: 2027-01-01 13:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-queued-cards-with-target-host-n-d4170a'' (backlog/queued
+    shares 3866, queued, scoped)'
+- at: 2027-01-01 13:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''job-run-index'' (backlog/idle shares generate, independent, slug)'
+ref: OPS-3940
