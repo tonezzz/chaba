@@ -4948,6 +4948,8 @@ jobs:
   cwd: '%h/CascadeProjects/chaba'
   condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/devin-desktop-triage.yml'
   exec: '%h/CascadeProjects/chaba/scripts/ansible-run.sh playbooks/devin-desktop-triage.yml -e triage_apply=true'
+  env:
+    BOARD_API: https://idc03.taila0626a.ts.net:10000
   note: 'Runtime counterpart to devin-desktop-health (config drift) and
     the converge-census lane (playbook drift): triage watches LIVE failure
     modes on devin_desktop_hosts. files/devin-triage-classify.py probes
@@ -4966,7 +4968,12 @@ jobs:
     ~4.7G tmpfs+swap; dead watchdog flag left the app down 20min.
     Detect+report is read-only; apply fires only on a real signature and
     every sub-line is non-destructive by construction (kill switch:
-    remove -e triage_apply=true or disable the timer). Cross-playbook
+    remove -e triage_apply=true or disable the timer). Controller post_task
+    scripts/ops/devin-triage-notify.py streak-gates focus-inbox signals
+    (state ~/.local/state/devin-triage/state.json; silent on first
+    occurrence, notifies on streak>=2/signature-change/recovery) so
+    verdicts reach the iteration loop — reports/ is gitignored.
+    Cross-playbook
     fixes (gpu-off pin, earlyoom-avoid, desktop update) stay owned by
     their playbooks + census digest. 4x daily catches memory-pressure
     buildup between the 07:17 converge-check and watchdog 30min cooldown

@@ -23,6 +23,10 @@
 #        mem-relief-manual / report-only / none-* -> report only
 #   3. verdict + routed action land in
 #      reports/ansible-benchmark/devin-desktop-triage/<ts>/ on the controller
+#   4. scripts/ops/devin-triage-notify.py (controller post_task) keeps
+#      per-host streak state in ~/.local/state/devin-triage/state.json and
+#      POSTs focus-inbox signals on streak>=2 / signature-change / recovery
+#      — reports/ is gitignored, so this is the only durable signal path
 #
 # Gating: assess+classify always runs (read-only). Remediation requires
 # -e triage_apply=true — the scheduled job passes it because every routed
@@ -221,6 +225,30 @@
       run_once: true
       changed_when: false
       check_mode: false
+
+    # Detect -> notify bridge: streak-gated focus-inbox signals so a
+    # non-HEALTHY verdict reaches the iteration loop instead of dying in
+    # the gitignored report dir. State lives controller-side; silent on
+    # first-occurrence and on quiet runs. Skipped under --check.
+    - name: Emit streak-gated inbox signals for non-HEALTHY verdicts
+      ansible.builtin.command: >-
+        python3 {{ playbook_dir }}/../../scripts/ops/devin-triage-notify.py
+      environment:
+        TRIAGE_PAYLOAD: >-
+          {{ hostvars.values()
+             | selectattr('triage', 'defined')
+             | map(attribute='triage')
+             | list | to_json }}
+        TRIAGE_ACTIONS: >-
+          {{ hostvars.values()
+             | selectattr('triage_action', 'defined')
+             | items2dict(key_name='inventory_hostname', value_name='triage_action')
+             | to_json }}
+      delegate_to: localhost
+      run_once: true
+      changed_when: false
+      failed_when: false
+      when: not ansible_check_mode
 
     - name: Report routing summary
       ansible.builtin.debug:
