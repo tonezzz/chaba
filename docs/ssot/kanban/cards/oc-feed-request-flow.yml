@@ -1,7 +1,7 @@
 id: oc-feed-request-flow
 title: Map kanban request-response flow end to end
-column: backlog
-updated: 2027-01-01 13:46
+column: doing
+updated: 2027-01-01 13:47
 priority: medium
 tags:
 - opencode-lane
@@ -20,7 +20,7 @@ action:
   lane: free_lane
   touched_paths:
   - scripts/board/board-api.py
-  status: queued
+  status: running
   queued_at: 1798785984
   executor: opencode
   task_class: report
@@ -61,6 +61,8 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
+  runner: tony-dell
+  attempts: 1
 comms:
 - at: 2027-01-01 13:46
   from: chaba
@@ -102,4 +104,12 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares end,
     feed)'
+- at: 2027-01-01 13:47
+  from: tony-dell
+  text: claimed
+- at: 2027-01-01 13:47
+  from: chaba
+  text: 'tony-omen defers: {"error": "not claimable (status=running)"}'
 ref: OPS-3950
+claim:
+  since: 2027-01-01 13:47
