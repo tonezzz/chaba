@@ -1,7 +1,7 @@
 id: ansible-fleet-services-drift-fix
 title: 'Fleet service drift: reconcile expected/missing/failed/inactive units across all 7 hosts'
 column: doing
-updated: 2027-01-02 03:11
+updated: 2027-01-02 03:31
 priority: high
 tags:
 - ansible
@@ -427,6 +427,13 @@ comms:
     drift reappeared — card reopened. con0; [conformance-triage-door-undeclared-ungated-unit] Fixed via PR #575
     (merged 2026; "A unit name can exist on two hosts with opposite states — always check `systemc; tony-dell''s
     fleet audit JSON lags ~3h behind verbatim runs bu'
+- at: 2027-01-02 03:31
+  from: devin
+  text: 'progress: fresh probe+delta pass done (6 hosts reachable, macbook offline_ok). Root causes identified:
+    (a) audit probe blind spot — .socket units never collected so idc03 forwarder sockets always delta; (b) stale
+    expected_services entries for jobs that moved hosts (chaba-nag/report-watch/doc-mirror/report-distill/device-telemetry
+    copies); (c) undeclared legit units (immich quadlets, oauth2-proxy, ada-guest, guacamole/navidrome etc); (d)
+    real host issues found: idc02 zram-swap crash-loop (53k res'
 ref: AUD-3946
 claim:
   since: 2027-01-02 03:10
