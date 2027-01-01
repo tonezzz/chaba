@@ -1,7 +1,7 @@
 id: promote-pr-green-merge-loop-to-declared-b543a8
 title: Promote pr-green-merge loop to declared ssot.jobs.yml systemd timer
 column: review
-updated: 2027-01-02 00:50
+updated: 2027-01-02 01:03
 brief: 'A nohup bash loop (~/.local/bin/pr-green-merge.sh, pid-launched 2026-12-31) merges green PRs on tonezzz/chaba
   every 10min during the dispatch-PR treadmill. It is undeclared: dies on reboot, invisible to audit-hosts/drift
   checks, no job-runs telemetry.'
@@ -510,6 +510,10 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20270102-004116-phased-plan-2026-12-31-tony-fo,
     branch dispatch/20270102-004116-phased-plan-2026-12-31-tony-fo'
+- at: 2027-01-02 01:03
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20270102-004116-phased-plan-2026-12-31-tony-fo on
+    idc02 — if the work was never pushed it may be gone'
 spec_verified: '2027-01-01'
 action:
   type: dispatch
@@ -524,6 +528,8 @@ action:
   result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20270102-004116-phased-plan-2026-12-31-tony-fo/transcript.json
     | devin-task-20270102-004116-phased-plan-2026-12-31-tony-fo.service: Consumed 45.194s CPU time, 421.2M memory
     peak, 0B memory swap peak.'
+  sweep:
+    session_gone: 2027-01-02 01:03
 claim:
   since: 2027-01-02 00:40
 ansible: 'na: declares a systemd user timer via ssot.jobs.yml + render-jobs.py --install; no ansible playbook involved'
