@@ -1,7 +1,7 @@
 id: promote-pr-green-merge-loop-to-declared-b543a8
 title: Promote pr-green-merge loop to declared ssot.jobs.yml systemd timer
-column: doing
-updated: 2027-01-02 00:41
+column: review
+updated: 2027-01-02 00:50
 brief: 'A nohup bash loop (~/.local/bin/pr-green-merge.sh, pid-launched 2026-12-31) merges green PRs on tonezzz/chaba
   every 10min during the dispatch-PR treadmill. It is undeclared: dies on reboot, invisible to audit-hosts/drift
   checks, no job-runs telemetry.'
@@ -495,10 +495,25 @@ comms:
     + ${VAR} expansion is the clean way to repoint a; "Spec-gap ''verify via service logs'' items can be satisfied
     in-session when the d; "Transient systemd-run --user timers die silently on user-manager restarts (idc0; "git
     merge of two already-verified chaba-phone branches can b'
+- at: 2027-01-02 00:50
+  from: idc02
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20270102-004116-phased-plan-2026-12-31-tony-fo/transcript.json
+    | devin-t'
+- at: 2027-01-02 00:50
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2027-01-02 00:50
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2027-01-02 00:50
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20270102-004116-phased-plan-2026-12-31-tony-fo,
+    branch dispatch/20270102-004116-phased-plan-2026-12-31-tony-fo'
 spec_verified: '2027-01-01'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798772049
   lane: devin
   lane_source: fallback
@@ -506,7 +521,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20270102-004116-phased-plan-2026-12-31-tony-fo
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20270102-004116-phased-plan-2026-12-31-tony-fo/transcript.json
+    | devin-task-20270102-004116-phased-plan-2026-12-31-tony-fo.service: Consumed 45.194s CPU time, 421.2M memory
+    peak, 0B memory swap peak.'
 claim:
   since: 2027-01-02 00:40
-  session: 20270102-004116-phased-plan-2026-12-31-tony-fo
 ansible: 'na: declares a systemd user timer via ssot.jobs.yml + render-jobs.py --install; no ansible playbook involved'
+review_kind: verify
