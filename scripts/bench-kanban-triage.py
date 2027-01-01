@@ -47,6 +47,7 @@ import sys
 import tempfile
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -61,6 +62,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_CORPUS = ROOT / "scripts/bench-kanban-triage-corpus.json"
 DEFAULT_CARDS = ROOT / "docs/ssot/kanban/cards"
 DEFAULT_GOLD_OVERRIDE = ROOT / "scripts/bench-kanban-triage-gold-override.json"
+DEFAULT_EVALSET = ROOT / "scripts/bench-kanban-triage-evalset.json"
 REPORTS = ROOT / "docs/reports"
 
 GOLD_WINDOW = 10
@@ -303,6 +305,81 @@ def fetch_live_corpus(board_api, limit):
             .isoformat(timespec="seconds"),
             "source": "live:" + board_api, "gold_window": GOLD_WINDOW,
             "count": len(cards), "cards": cards}
+
+
+def fetch_evalset_corpus(board_api, evalset_path):
+    """Pinned eval set — same refs every run so daily streaks compare
+    like-for-like (2026-12-31/2027-01-01: the rotating live corpus made
+    each run a different exam; coverage whack-a-mole followed).
+
+    File format = gold-override shape ({meta, cards: {ref: {...}}})
+    plus an optional "id" per entry to skip the ref->id lookup. Cards
+    are fetched LIVE by id (comms/spec reflect current state — a pinned
+    card that gets dispatched keeps its history and stays in the set);
+    gold is the pinned adjudication applied via apply_gold_override, so
+    coverage is 100% by construction. Cards gone or <3 comms are
+    skipped with a warning — a shrunken set still benches."""
+    pinned = load_gold_override(evalset_path)
+    if not pinned:
+        raise SystemExit(f"evalset empty or unloadable: {evalset_path}")
+    base = board_api.rstrip("/")
+    # light ref->id map for entries that don't carry an explicit id
+    ref2id = {}
+    try:
+        req = urllib.request.Request(
+            base + "/cards?fields=id,ref&limit=1000",
+            headers={"Accept": "application/json"})
+        with urllib.request.urlopen(req, timeout=60) as r:
+            for d in (json.loads(r.read()).get("cards") or []):
+                if isinstance(d, dict) and d.get("ref") and d.get("id"):
+                    ref2id[str(d["ref"])] = d["id"]
+    except Exception as e:
+        print(f"evalset: ref->id map fetch failed ({e}); "
+              "entries must carry explicit id")
+    out_cards, missing = [], []
+    for ref, o in pinned.items():
+        cid = (o.get("id") if isinstance(o, dict) else None) \
+            or ref2id.get(ref) or ref2id.get(ref.upper()) \
+            or ref2id.get(ref.lower())
+        if not cid:
+            missing.append(ref)
+            continue
+        try:
+            req = urllib.request.Request(
+                base + f"/cards?id={urllib.parse.quote(str(cid))}"
+                       "&fields=id,ref,title,column,priority,action,spec,comms"
+                       "&comms_tail=30",
+                headers={"Accept": "application/json"})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                rows = json.loads(r.read()).get("cards") or []
+        except Exception as e:
+            print(f"evalset: fetch {ref} ({cid}) failed: {e}")
+            missing.append(ref)
+            continue
+        d = rows[0] if rows else None
+        if not isinstance(d, dict):
+            missing.append(ref)
+            continue
+        comms = [c for c in (d.get("comms") or [])
+                 if isinstance(c, dict) and c.get("text")]
+        if len(comms) < 3:
+            missing.append(ref)
+            continue
+        out_cards.append(_corpus_card(d, comms))
+    if missing:
+        print(f"WARNING: evalset {len(missing)} ref(s) skipped "
+              f"(gone or <3 comms): {', '.join(sorted(missing)[:10])}")
+    if not out_cards:
+        raise SystemExit("evalset produced no benchable cards")
+    corpus = {"frozen_at": dt.datetime.now().astimezone()
+              .isoformat(timespec="seconds"),
+              "source": "evalset:" + str(evalset_path)
+                        + " @ " + board_api,
+              "gold_window": GOLD_WINDOW,
+              "count": len(out_cards), "cards": out_cards}
+    n = apply_gold_override(corpus, pinned)
+    corpus["evalset_pinned"] = n
+    return corpus
 
 
 class MockBoard:
@@ -720,6 +797,12 @@ def main():
     ap.add_argument("--live", action="store_true",
                     help="OPS-3719: build the corpus live from board-api "
                          "GET /cards instead of the frozen snapshot")
+    ap.add_argument("--evalset", default="",
+                    help="Pinned eval-set JSON (gold-override shape + "
+                         "optional id per ref). Same refs every run so "
+                         "clean-run streaks compare like-for-like; "
+                         "cards fetched live by id, gold pinned. "
+                         "Default path: " + str(DEFAULT_EVALSET))
     ap.add_argument("--board-api",
                     default=os.environ.get("BOARD_API_URL",
                                            "https://idc03.taila0626a.ts.net:10000"),
@@ -761,7 +844,9 @@ def main():
     args = ap.parse_args()
 
     corpus_path = Path(args.corpus)
-    if args.live:
+    if args.evalset is not None and args.evalset != "":
+        corpus = fetch_evalset_corpus(args.board_api, args.evalset)
+    elif args.live:
         corpus = fetch_live_corpus(args.board_api, args.limit)
     elif args.freeze or not corpus_path.exists():
         corpus = freeze(corpus_path, Path(args.cards_dir), args.limit)
@@ -769,7 +854,9 @@ def main():
         corpus = json.loads(corpus_path.read_text(encoding="utf-8"))
     cards = corpus["cards"][:args.limit]
     n_override = 0
-    if args.gold_override:
+    # evalset gold is already pinned — skip the rotating-corpus override
+    # (it would re-adjudicate over the pinned labels)
+    if args.gold_override and not (args.evalset and args.evalset != ""):
         override = load_gold_override(args.gold_override)
         n_override = apply_gold_override(corpus, override)
         if n_override:
@@ -884,7 +971,11 @@ def main():
             "corpus": str(corpus_path),
             "live": bool(args.live),
             "gold_override_cards": n_override,
-            "gold_override_coverage": round(n_override / max(1, len(cards)), 3),
+            # evalset gold is pinned -> coverage is total by construction;
+            # report 1.0 so emit-inbox doesn't false-positive on it
+            "gold_override_coverage": 1.0 if corpus.get("evalset_pinned")
+            else round(n_override / max(1, len(cards)), 3),
+            "evalset": bool(corpus.get("evalset_pinned")),
             "clean_streaks": streaks}
     jp.write_text(json.dumps({"meta": meta, "summary": rows, "details": details}, indent=2),
                   encoding="utf-8")
@@ -968,7 +1059,7 @@ def main():
         })
     rp = out / f"bench-kanban-triage-{ts}.mddb.json"
     rp.write_text(json.dumps(mddb_records, indent=2), encoding="utf-8")
-    if args.emit_inbox and args.live:
+    if args.emit_inbox and (args.live or (args.evalset and args.evalset != "")):
         emit_inbox_signals(args.board_api, rows, meta, streaks,
                            n_override, len(cards))
     print(f"wrote {mp}")

@@ -12,14 +12,15 @@ RULES = [
     ("retry_backoff", re.compile(r"retry backoff", re.I)),
     ("executor_unservable",
      re.compile(r"OPENCODE_LANES=0|executor=\S+ declared but this runner can'?t serve it", re.I)),
-    ("unstaged_envelope", re.compile(r"lane_envelope is not staged", re.I)),
+    ("unstaged_envelope", re.compile(r"lane_envelope (?:is )?not staged", re.I)),
     ("launchd_mismatch", re.compile(r"executor=devin declared but this runner is launchd", re.I)),
     ("ansible_gate", re.compile(r"ansible-first gate", re.I)),
     ("push_guard", re.compile(r"push guard:", re.I)),
     ("provider_cooldown", re.compile(r"provider rate-limited", re.I)),
     # transient lane-gate holds sort LAST — they must never mask a
     # specific fixable blocker (taxonomy doctrine; #606 review)
-    ("lane_gate_daily_cap", re.compile(r"devin-lane gate: daily_cap", re.I)),
+    ("lane_gate_daily_cap",
+     re.compile(r"devin-lane gate: daily_cap|daily completed cap", re.I)),
     ("staggered_release", re.compile(r"staggered release window", re.I)),
     ("fleet_rate_limit_hold",
      re.compile(r"fleet devin rate-limit hold|devin-lane gate: rate_limit_hold", re.I)),

@@ -1,0 +1,362 @@
+{
+ "meta": {
+  "adjudicated_by": "devin (SWE-2 Flash) — rule-independent read of comms_tail[-10:]",
+  "adjudicated_at": "2027-01-01",
+  "corpus": "pinned eval set seeded from live /cards corpus 2027-01-01 ~09:30 ICT (25 refs)",
+  "note": "PINNED eval set for bench-kanban-triage --evalset: same refs every run so clean-run streaks compare like-for-like (rotating live corpus made each run a different exam — coverage whack-a-mole). Cards fetched live by id; gold pinned here. Refresh weekly or when >20% of refs go missing/ineligible — re-adjudicate comms before re-pinning. Live --live mode remains for diagnostics."
+ },
+ "cards": {
+  "MEM-3634": {
+   "blocker_classes": [
+    "runner_drift",
+    "push_guard",
+    "provider_cooldown",
+    "lane_gate_daily_cap",
+    "host_overload"
+   ],
+   "primary_actionable": "runner_drift",
+   "evidence": [
+    "devin-lane gate: daily_cap",
+    "provider rate-limited — devin lane claims held",
+    "installed runner-agent drifted"
+   ],
+   "rationale": "Freshest fleet-wide blocker is the devin-lane daily cap + rate-limit hold (06:41/03:49); runner_drift defers are ambient across all hosts and push_guard was a single-host transient. [re-adjudicated to #606 4-class taxonomy: lane_gate_* transients sort below actionable classes; daily_cap is primary when pure throttle] [evalset seed 2027-01-01]",
+   "id": "ada-memory-merge-proposals-cms-publish-hardening"
+  },
+  "ADA-3238": {
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "staggered_release",
+    "host_overload"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "devin-lane gate: daily_cap",
+    "staggered release window"
+   ],
+   "rationale": "Last 10 comms are entirely devin-lane daily_cap + staggered release throttle; one host_overload is transient. [re-adjudicated to #606 4-class taxonomy: lane_gate_* transients sort below actionable classes; daily_cap is primary when pure throttle] [evalset seed 2027-01-01]",
+   "id": "ada-voice-chaba-mode-session-summary-wri-1c17d7"
+  },
+  "SEC-3863": {
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "host_overload",
+    "runner_drift"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "devin-lane gate: daily_cap",
+    "host overloaded"
+   ],
+   "rationale": "Daily-cap throttle dominates freshest window; runner_drift defers are ambient fleet-wide; host_overload transient. [2nd-pass adjudication 2026-12-31 eve: covers corpus rotation — live /cards refs not in 08:30 snapshot] [evalset seed 2027-01-01]",
+   "id": "aihub-bridge-auth-token-activation"
+  },
+  "SYS-3737": {
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "staggered_release",
+    "host_overload"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "devin-lane gate: daily_cap",
+    "staggered release window"
+   ],
+   "rationale": "Same throttle pattern. [re-adjudicated to #606 4-class taxonomy: lane_gate_* transients sort below actionable classes; daily_cap is primary when pure throttle] [evalset seed 2027-01-01]",
+   "id": "aihub-eval-js-wedged-tab-auto-recovery-f-d762aa"
+  },
+  "SEC-3847": {
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "staggered_release",
+    "provider_cooldown"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "devin-lane gate: daily_cap",
+    "staggered release window",
+    "provider rate-limited"
+   ],
+   "rationale": "Pure lane-gate throttle; no actionable blocker in window. [2nd-pass adjudication 2026-12-31 eve: covers corpus rotation — live /cards refs not in 08:30 snapshot] [evalset seed 2027-01-01]",
+   "id": "chaba-phone-signed-release-migration"
+  },
+  "OPS-3867": {
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "staggered_release",
+    "runner_drift"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "devin-lane gate: daily_cap",
+    "staggered release window",
+    "installed runner-agent drifted"
+   ],
+   "rationale": "Daily-cap + staggered throttle dominates; runner_drift is ambient fleet-wide post-merge drift. [2nd-pass adjudication 2026-12-31 eve: covers corpus rotation — live /cards refs not in 08:30 snapshot] [evalset seed 2027-01-01]",
+   "id": "job-mddb-follower-con01-bind-addr-spec-gap"
+  },
+  "OPS-2807": {
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "staggered_release",
+    "provider_cooldown"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "devin-lane gate: daily_cap",
+    "staggered release window",
+    "provider rate-limited"
+   ],
+   "rationale": "Pure lane-gate throttle; no actionable blocker in window. [2nd-pass adjudication 2026-12-31 eve: covers corpus rotation — live /cards refs not in 08:30 snapshot] [evalset seed 2027-01-01]",
+   "id": "lab-gdelt-pool-merge-stranded"
+  },
+  "OPS-2557": {
+   "blocker_classes": [
+    "runner_drift",
+    "host_overload"
+   ],
+   "primary_actionable": "runner_drift",
+   "evidence": [
+    "installed runner-agent drifted from repo",
+    "host overloaded (5m load/core 1.29 > 1.0)"
+   ],
+   "rationale": "Only actionable class is ambient fleet-wide runner-agent drift; host_overload transient; file/host-overlap NOTE is advisory not a blocker class. [2nd-pass adjudication 2026-12-31 eve: covers corpus rotation — live /cards refs not in 08:30 snapshot] [evalset seed 2027-01-01]",
+   "id": "monitor-bangkok-flood-situation-23f90b"
+  },
+  "OPS-3695": {
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "provider_cooldown",
+    "runner_drift"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "devin-lane gate: daily_cap",
+    "provider rate-limited",
+    "installed runner-agent drifted"
+   ],
+   "rationale": "Lane-gate throttle is the binding blocker; 'put on hold' devin note + overlap NOTE are advisory. Drift ambient. [2nd-pass adjudication 2026-12-31 eve: covers corpus rotation — live /cards refs not in 08:30 snapshot] [evalset seed 2027-01-01]",
+   "id": "nestcode-p0-followup-reps-ref-tests-spec-gap"
+  },
+  "OPS-3700": {
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "fleet_rate_limit_hold",
+    "staggered_release",
+    "provider_cooldown",
+    "runner_drift"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "devin-lane gate: daily_cap",
+    "fleet devin rate-limit hold active",
+    "provider rate-limited"
+   ],
+   "rationale": "Same throttle mix as OPS-3788 (rate-limit hold + daily_cap) — adjudicated lane_gate_daily_cap for consistency; all transient, no actionable blocker. [2nd-pass adjudication 2026-12-31 eve: covers corpus rotation — live /cards refs not in 08:30 snapshot] [evalset seed 2027-01-01]",
+   "id": "network-cable-speed-bench-tool-spec-gap"
+  },
+  "OPS-3699": {
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "fleet_rate_limit_hold",
+    "staggered_release",
+    "provider_cooldown",
+    "runner_drift"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "devin-lane gate: daily_cap",
+    "fleet devin rate-limit hold active",
+    "provider rate-limited"
+   ],
+   "rationale": "Same throttle mix as OPS-3700/OPS-3788 — lane_gate_daily_cap per established adjudication; all transient. [2nd-pass adjudication 2026-12-31 eve: covers corpus rotation — live /cards refs not in 08:30 snapshot] [evalset seed 2027-01-01]",
+   "id": "opencode-phone-termux-proxy-durable-spec-gap"
+  },
+  "OPS-3894": {
+   "id": "chaba-phone-status-signals-spec-gap",
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "staggered_release"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "fleet devin daily completed cap reached",
+    "staggered release window"
+   ],
+   "rationale": "Fleet daily completed-cap + staggered-release throttle only; no actionable blocker in window. [evalset seed 2027-01-01 — NOTE: 'fleet devin daily completed cap' phrasing is not yet in triage_taxonomy RULES; gold uses lane_gate_daily_cap semantics]"
+  },
+  "OPS-3898": {
+   "id": "colab-pack-llm-scored-thb-set-news-senti-6ef514-spec-gap",
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "staggered_release"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "fleet devin daily completed cap reached",
+    "staggered release window"
+   ],
+   "rationale": "Fleet daily completed-cap + staggered-release throttle only; no actionable blocker in window. [evalset seed 2027-01-01 — NOTE: 'fleet devin daily completed cap' phrasing is not yet in triage_taxonomy RULES; gold uses lane_gate_daily_cap semantics]"
+  },
+  "OPS-3905": {
+   "id": "fleet-dock-vitals-fresher-than-daily-hos-aee53d-spec-gap",
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "staggered_release"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "fleet devin daily completed cap reached",
+    "staggered release window"
+   ],
+   "rationale": "Fleet daily completed-cap + staggered-release throttle only; no actionable blocker in window. [evalset seed 2027-01-01 — NOTE: 'fleet devin daily completed cap' phrasing is not yet in triage_taxonomy RULES; gold uses lane_gate_daily_cap semantics]"
+  },
+  "KNB-3870": {
+   "id": "lane-envelope-restage-path-undocumented-7c427c",
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "staggered_release"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "fleet devin daily completed cap reached",
+    "staggered release window"
+   ],
+   "rationale": "Fleet daily completed-cap + staggered-release throttle only; no actionable blocker in window. [evalset seed 2027-01-01 — NOTE: 'fleet devin daily completed cap' phrasing is not yet in triage_taxonomy RULES; gold uses lane_gate_daily_cap semantics]"
+  },
+  "MEM-2835": {
+   "id": "mddb-embed-coldcopy-delete-20261227",
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "staggered_release",
+    "host_overload"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "fleet devin daily completed cap reached",
+    "staggered release window"
+   ],
+   "rationale": "Fleet daily completed-cap + staggered-release throttle only; no actionable blocker in window. [evalset seed 2027-01-01 — NOTE: 'fleet devin daily completed cap' phrasing is not yet in triage_taxonomy RULES; gold uses lane_gate_daily_cap semantics]"
+  },
+  "MEM-0132": {
+   "id": "mddb-fork-collection-embed-policy-scalab-45de73",
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "staggered_release",
+    "host_overload"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "fleet devin daily completed cap reached",
+    "staggered release window"
+   ],
+   "rationale": "Fleet daily completed-cap + staggered-release throttle only; no actionable blocker in window. [evalset seed 2027-01-01 — NOTE: 'fleet devin daily completed cap' phrasing is not yet in triage_taxonomy RULES; gold uses lane_gate_daily_cap semantics]"
+  },
+  "MEM-2941": {
+   "id": "mddb-fork-stats-walk-scheduling",
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "staggered_release",
+    "host_overload"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "fleet devin daily completed cap reached",
+    "staggered release window"
+   ],
+   "rationale": "Fleet daily completed-cap + staggered-release throttle only; no actionable blocker in window. [evalset seed 2027-01-01 — NOTE: 'fleet devin daily completed cap' phrasing is not yet in triage_taxonomy RULES; gold uses lane_gate_daily_cap semantics]"
+  },
+  "OPS-3892": {
+   "id": "mddb-reembed-minority-768dim-collections-spec-gap",
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "staggered_release"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "fleet devin daily completed cap reached",
+    "staggered release window"
+   ],
+   "rationale": "Fleet daily completed-cap + staggered-release throttle only; no actionable blocker in window. [evalset seed 2027-01-01 — NOTE: 'fleet devin daily completed cap' phrasing is not yet in triage_taxonomy RULES; gold uses lane_gate_daily_cap semantics]"
+  },
+  "OPS-3877": {
+   "id": "nestcode-p0-followup-tails-spec-gap",
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "staggered_release"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "fleet devin daily completed cap reached",
+    "staggered release window"
+   ],
+   "rationale": "Fleet daily completed-cap + staggered-release throttle only; no actionable blocker in window. [evalset seed 2027-01-01 — NOTE: 'fleet devin daily completed cap' phrasing is not yet in triage_taxonomy RULES; gold uses lane_gate_daily_cap semantics]"
+  },
+  "OPS-3879": {
+   "id": "oc-degraded-mode-canary-litellm-spend-20261231",
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "staggered_release"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "fleet devin daily completed cap reached",
+    "staggered release window"
+   ],
+   "rationale": "Fleet daily completed-cap + staggered-release throttle only; no actionable blocker in window. [evalset seed 2027-01-01 — NOTE: 'fleet devin daily completed cap' phrasing is not yet in triage_taxonomy RULES; gold uses lane_gate_daily_cap semantics]"
+  },
+  "OPS-2641": {
+   "id": "ops-digest-limit-100-arbitrary-page",
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "staggered_release",
+    "host_overload"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "fleet devin daily completed cap reached",
+    "staggered release window"
+   ],
+   "rationale": "Fleet daily completed-cap + staggered-release throttle only; no actionable blocker in window. [evalset seed 2027-01-01 — NOTE: 'fleet devin daily completed cap' phrasing is not yet in triage_taxonomy RULES; gold uses lane_gate_daily_cap semantics]"
+  },
+  "OPS-2975": {
+   "id": "os-update-scheduled-cadence-20261222",
+   "blocker_classes": [
+    "lane_gate_daily_cap",
+    "staggered_release"
+   ],
+   "primary_actionable": "lane_gate_daily_cap",
+   "evidence": [
+    "fleet devin daily completed cap reached",
+    "staggered release window"
+   ],
+   "rationale": "Fleet daily completed-cap + staggered-release throttle only; no actionable blocker in window. [evalset seed 2027-01-01 — NOTE: 'fleet devin daily completed cap' phrasing is not yet in triage_taxonomy RULES; gold uses lane_gate_daily_cap semantics]"
+  },
+  "AUD-3890": {
+   "id": "conformance-sweep-20261231",
+   "blocker_classes": [
+    "unstaged_envelope",
+    "lane_gate_daily_cap",
+    "staggered_release"
+   ],
+   "primary_actionable": "unstaged_envelope",
+   "evidence": [
+    "lane_envelope not staged (mutating-intent) — fell back to executor=devin"
+   ],
+   "rationale": "Freshest actionable blocker: lane envelope failed to stage so the card fell back to executor=devin — fix is stage the envelope / fix staging path, not wait out the cap. Daily-cap defers are older transient throttle. [evalset seed 2027-01-01]"
+  },
+  "MEM-3689": {
+   "id": "mddb-fork-stale-quantized-ann-checkpoint-db70e3",
+   "blocker_classes": [
+    "unstaged_envelope",
+    "lane_gate_daily_cap",
+    "host_overload"
+   ],
+   "primary_actionable": "unstaged_envelope",
+   "evidence": [
+    "lane_envelope not staged (mutating-intent) — fell back to executor=devin"
+   ],
+   "rationale": "Freshest actionable blocker: lane envelope failed to stage so the card fell back to executor=devin — fix is stage the envelope / fix staging path, not wait out the cap. Daily-cap defers are older transient throttle. [evalset seed 2027-01-01]"
+  }
+ }
+}

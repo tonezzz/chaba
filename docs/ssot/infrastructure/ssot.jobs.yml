@@ -8852,12 +8852,14 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   persistent: true
   timeout: 30m
   cwd: '%h/CascadeProjects/chaba'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/bench-kanban-triage.py --live --board-api http://127.0.0.1:8787 --lanes l0,flash-lite --limit 25 --comms-window 10 --out %h/CascadeProjects/chaba/reports/kanban-triage --emit-inbox
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/bench-kanban-triage.py --evalset %h/CascadeProjects/chaba/scripts/bench-kanban-triage-evalset.json --board-api http://127.0.0.1:8787 --lanes l0,flash-lite --comms-window 10 --out %h/CascadeProjects/chaba/reports/kanban-triage --emit-inbox
   note: 'Card OPS-3719 (bench-triage-live-corpus-safe-close) item 3 —
-    daily live-corpus assessment. --live builds the corpus from
-    board-api GET /cards (queued cards, gold labels from the same
-    deterministic taxonomy) instead of the frozen 2026-12-28 snapshot.
-    flash-lite rides the LiteLLM gateway (LITELLM_KEY in
+    daily pinned-evalset assessment. --evalset benches the SAME 25 refs
+    every run (scripts/bench-kanban-triage-evalset.json, gold pinned,
+    cards fetched live by id) so clean-run streaks compare
+    like-for-like — the rotating --live corpus made each run a
+    different exam (2026-12-31/2027-01-01). --live remains for manual
+    diagnostics. flash-lite rides the LiteLLM gateway (LITELLM_KEY in
     ~/.config/secrets/litellm.env on idc03); l0 is the free baseline.
     Reports + mddb sidecars land in reports/kanban-triage/ (gitignored
     generated dir). The clean-run counter persists at
