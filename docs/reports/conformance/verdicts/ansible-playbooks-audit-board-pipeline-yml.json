@@ -1,0 +1,26 @@
+{
+  "unit": "ansible/playbooks/audit-board-pipeline.yml",
+  "purpose": "Read-only board-pipeline health probe (OPS-3866): chaba-board-api.service active + /health payload (outboxes empty, no wp_write_fail streak), board statics cards.json freshness, kanban-commit.timer active + last service result, dispatch-iteration-shadow.timer dead-man. Failed surfaces fail the play so recap failed=N is the finding count for dispatch_iteration mode=audit.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Honest read-only contract, verified in code: the probe shell task runs only systemctl --user is-active/show, os.path.getmtime/glob and a python3 json print — no writes, no restarts; changed_when:false on the probe.",
+    "HTTP surface is a GET /health via ansible.builtin.uri with failed_when:false, status_code:[200], delegate_to localhost + run_once — check-safe and controller-side.",
+    "Target policy satisfied: explicit `hosts: idc03`, become:false, gather_facts:false; served_checkout resolves via ansible_user=tony (inventory vps.idc03) to the declared served checkout /home/tony/CascadeProjects/chaba-tony-dell.",
+    "Declare-verify symmetry holds: every probed unit is declared — chaba-board-api.service + chaba-board-render.timer + kanban-commit.timer in ssot.audit.hosts.yml idc03 expected_services, dispatch-iteration-shadow + chaba-board-render in ssot.jobs.yml.",
+    "Failure semantics are deliberate and documented: per-surface set_fact accumulation + one final fail task (comment explains why ignore_errors was rejected — findings must count under `failed`, not `ignored`).",
+    "ansible-playbook --syntax-check --check rc=0; yaml.safe_load OK."
+  ],
+  "drift_or_risk": [
+    "Minor robustness note (not drift): api_health.json.ok chains attribute access on a possibly-absent `json` key when /health returns non-JSON or the request fails — Ansible's lenient undefined chaining plus the status==200 `and` guard make this safe in practice, but a `api_health.json is defined` guard would be tighter.",
+    "Probe embeds python3 via ansible.builtin.shell heredoc — acceptable for a compound read-only probe; command module could not express it.",
+    "Not in playbook_registry — consistent with the other audit-*.yml probes (registry is curated for notable/gated playbooks, informational only)."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read of playbook + ansible-change-procedure rubric (read-only default, target_policy, declare-verify symmetry) + host-roles/host-software SSOTs + inventory idc03 ansible_user + ssot.audit.hosts.yml/ssot.jobs.yml unit declarations; yaml.safe_load OK; ansible-playbook --syntax-check --check rc=0 on all three audited playbooks"
+}
