@@ -5949,6 +5949,16 @@ jobs:
     (~7 board-api reads + 1 gh call) and streak signals
     (PIPELINE_STALL_TICKS) fire 3x faster; lanes are unaffected —
     proposals never claim.
+    PATH env added 2026-01-02 (OPS-3930 follow-up): gh lives at
+    ~/.local/bin/gh on idc03 (user-local install, authed via
+    ~/.config/gh) but the systemd user default PATH lacks
+    ~/.local/bin — ci_failures degraded "missing binary: gh" every
+    tick. Same fix class as chaba-audit's node PATH pin. NOTE:
+    Environment= does NOT expand %h specifiers (verified
+    2026-01-02) — env values need the literal /home/tony path, which
+    is stable across the fleet.
+  env:
+    PATH: '/home/tony/.local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/games:/usr/local/games:/snap/bin'
 - id: chaba-archive-digest
   name: Weekly kanban archive digest -> Education lesson
   host: idc03
