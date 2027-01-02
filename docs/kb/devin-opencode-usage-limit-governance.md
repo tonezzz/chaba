@@ -3,7 +3,7 @@ title: Devin & OpenCode Usage-Limit Governance
 description: Verified root causes, shipped P0/P1/P2 pacing controls, rollback knobs, and open follow-ups preventing Devin quota exhaustion and OpenCode/LiteLLM billing lockouts.
 tags: [devin, opencode, litellm, quota, rate-limit, pacing, governance]
 created: 2026-12-28
-updated: 2026-12-31
+updated: 2027-01-02
 category: operations
 status: verified
 related: [board-api-write-door.md, wiki-panel-ui-standard.md, ansible-fleet-change-procedure.md]
