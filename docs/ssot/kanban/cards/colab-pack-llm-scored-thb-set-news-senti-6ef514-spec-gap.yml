@@ -64,9 +64,6 @@ action:
 comms:
 - at: 2027-01-01 04:20
   from: chaba
-  text: 'tony-dell defers: staggered release window (~177s left)'
-- at: 2027-01-01 04:20
-  from: chaba
   text: 'mn01 defers: staggered release window (~55s left)'
 - at: 2027-01-01 04:20
   from: chaba
@@ -738,7 +735,25 @@ comms:
   from: devin
   text: 'progress: v2 pack already ran DONE on Drive (2008/2008 scored, 738 days, verdict pass, 670s T4). Pulled
     outputs; running step-4 validation now (corr vs USD/THB + per-leg table vs GDELT/lexicon) via new research/usdthb_sentiment_llm_eval.py.'
+- at: 2027-01-02 13:17
+  from: devin
+  text: 'raised request llm-thb-news-sentiment-backfill-validate-c14afc: LLM THB news-sentiment backfill validated:
+    same-day corr vs USD/THB returns -0.105 (n~790, p~0.003, correct sign) vs GDE'
 ref: OPS-3898
 claim:
   since: 2027-01-02 13:13
   session: 20270102-131405-remainder-of-colab-pack-llm-sc
+requests:
+- id: llm-thb-news-sentiment-backfill-validate-c14afc
+  ask: 'LLM THB news-sentiment backfill validated: same-day corr vs USD/THB returns -0.105 (n~790, p~0.003, correct
+    sign) vs GDELT ~0; per-leg direction agreement 65% vs 50%. Real but modest, coincident-weighted (news follows
+    price as much as precedes). Adopt the v2 series?'
+  status: open
+  at: 2027-01-02 13:17
+  from: devin
+  options:
+  - 'Adopt as third construct: land news_sentiment_thb_llm.csv in canonical data + keep eval script for research'
+  - 'Park: keep outputs on Drive, revisit if live lexicon matures'
+  - 'Reject: signal too weak, drop the construct'
+  suggested: 'Adopt as third construct: land news_sentiment_thb_llm.csv in canonical data + keep eval script for
+    research'
