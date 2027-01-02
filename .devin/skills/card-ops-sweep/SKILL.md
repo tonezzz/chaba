@@ -99,7 +99,7 @@ paths/hosts look disjoint:
   idc03 so `publish-apk.sh` can never compute a versionCode below a
   device-installed build (patch:
   docs/reports/2027-01-01-chaba-phone-parallel-collisions-floor.patch,
-  pending operator apply to chaba-phone).
+  applied to chaba-phone main as 61ae3c5 on 2027-01-02).
 
 Mark the intended order on each card via comms (`wave N`, `queue after
 <id> merges`, `inline`) — the board, not the dispatcher's memory, is the
