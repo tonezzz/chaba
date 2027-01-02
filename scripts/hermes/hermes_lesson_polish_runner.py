@@ -1,12 +1,18 @@
 #!/usr/bin/env python3
-"""Bounded Hermes lesson-polish runner for Chaba's executor=hermes lane.
+"""Bounded Hermes runner for Chaba's executor=hermes lane.
 
 Invoked by runner-agent.py (`start_hermes_lane`) with HERMES_LANES=1.
-Strictly scoped to ALLOWED_TASKS = {"lesson_polish"} — fails closed on any
-unknown task class. Defaults to shadow-only dry-run (HERMES_LIVE_UPSERT=0);
-only posts live `POST {board_api}/lesson {op: "upsert"}` writes when
-explicitly opted in via --live-upsert or HERMES_LIVE_UPSERT=1 AND every
-deterministic verification check in verify_run() passes.
+Strictly scoped to ALLOWED_TASKS = {"lesson_polish", "summary",
+"structured_extract"} — fails closed on any unknown task class.
+lesson_polish is the MCP-tool class — it defaults to shadow-only dry-run
+(HERMES_LIVE_UPSERT=0) and only posts live `POST {board_api}/lesson
+{op: "upsert"}` writes when explicitly opted in via --live-upsert or
+HERMES_LIVE_UPSERT=1 AND every deterministic verification check in
+verify_run() passes. summary/structured_extract are the bounded
+zero-toolset text classes (run_bounded — live-admitted after the
+2027-01-01 shadow parity eval, card
+hermes-lane-expansion-eval-admit-bounded-e4923a); they have no mutation
+surface, so the artifact/verdict IS the deliverable.
 
 Never touches ~/.hermes/config.yaml or ~/.hermes/kanban.db (always runs
 inside an isolated per-task HERMES_HOME=<out_dir>/hermes_home and scrubs
