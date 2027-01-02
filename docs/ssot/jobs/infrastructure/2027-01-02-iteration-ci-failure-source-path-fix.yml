@@ -1,0 +1,94 @@
+title: Iteration CI-failure signal — PATH fix on idc03 + per-status gh collect
+date: 2027-01-02
+dispatch: 20270102-125714-ops-3866-follow-up-the-dispatc
+card: iteration-ci-failure-catalog-source-gh-r-c3a4ab
+ref: OPS-3866 (follow-up; signal source decision = OPS-3930 option A, PR #724)
+source: card comms 2027-01-01 16:00 (Option A merged) + live verification
+  on idc03/tony-dell this session
+
+summary: |
+  The OPS-3930-A ci-failure catalog source (failed master workflow runs
+  -> ci-finding items in iterations.jsonl) was merged but could never
+  fire on the canonical idc03 shadow ledger: gh was installed
+  user-locally at ~/.local/bin/gh (authed via ~/.config/gh) while the
+  systemd user default PATH lacks ~/.local/bin, so every 5-min tick
+  recorded ci_failures={ok:false, error:"missing binary: gh"}.
+  tony-dell's dry-run tick was unaffected (gh is apt-installed at
+  /usr/bin/gh there). Fixed by pinning PATH in the job's env block —
+  the same fix class as chaba-audit's node PATH pin — and installed
+  the rendered unit live on idc03 (tick 343: ci_failures ok:true,
+  rc=0). Second gap found while verifying: the unfiltered
+  `gh run list --limit 30` window only reaches ~1-2h of master runs at
+  ~20 runs/h, so the 72h CI_MAX_AGE_H backfill intent was unreachable
+  and failures during any gh outage aged out permanently. Collect now
+  issues one `gh run list --status <conclusion> --created >=<cutoff>`
+  per bad conclusion (failure, timed_out, startup_failure), merges by
+  databaseId, and keeps the client-side filters. Verified live on
+  idc03: 50 failed runs recovered across the full 72h window where the
+  old code saw 0.
+
+changes:
+  - path: docs/ssot/infrastructure/ssot.jobs.yml
+    what: >-
+      dispatch-iteration-shadow gains env PATH pin
+      (/home/tony/.local/bin prepended to the systemd user default)
+      + note documenting the %h non-expansion gotcha and the
+      per-status collect cadence (3 gh calls/tick).
+  - path: systemd/generated/idc03/dispatch-iteration-shadow.service
+    what: >-
+      re-rendered — carries Environment="PATH=/home/tony/.local/bin:...".
+      Installed live on idc03 ~/.config/systemd/user/ + daemon-reload
+      this session; post-merge converge is a no-op (byte-identical).
+  - path: scripts/board/dispatch_iteration.py
+    what: >-
+      _collect_ci_failures: per-conclusion gh run list with
+      --status/--created server-side filters, databaseId merge,
+      newest-first sort, partial-error tolerance. CI_RUN_LIMIT 30->50
+      per status; CI_BAD_CONCLUSIONS set->tuple.
+  - path: tests/board/test_dispatch_iteration.py
+    what: >-
+      new test_collect_per_status_calls_merge_and_dedupe covering the
+      3-call fan-out, argv shape (--status/--created), id dedupe and
+      ordering. 9/9 CiFindings tests pass.
+
+gotchas:
+  - >-
+    systemd Environment= does NOT expand %h specifiers (verified on
+    idc03 via systemd-run --user -p Environment=PATH=%h/... — the
+    process saw the literal string). env values in ssot.jobs.yml need
+    literal absolute paths; %h only expands in Exec*/EnvironmentFile.
+    The pre-existing chaba-audit*/con01 PATH pins still carry literal
+    %h and are effectively broken for bare-binary lookup — separate
+    cleanup candidate.
+  - >-
+    gh run list --limit N is a window over ALL runs (~20/h on chaba
+    master), not over the signal — server-side --status/--created
+    filters are required for any multi-hour lookback.
+  - >-
+    `gh run list --created` needs the comparator form ">=2026-01-01T...Z";
+    a bare date returned [].
+
+verification:
+  - >-
+    idc03 ledger iteration 343 (2027-01-02T13:01:48+07:00):
+    sources.ci_failures = {ok:true, failed_runs:0}, ExecMainStatus=0.
+  - >-
+    iteration 342 (pre-fix): {ok:false, error:"missing binary: gh"}.
+  - >-
+    live _collect_ci_failures on idc03 (new code, /tmp copy):
+    ok:true, repo:tonezzz/chaba, 50 runs, oldest 2026-12-31T23:52:46Z.
+  - >-
+    python3 -m unittest tests.board.test_dispatch_iteration.CiFindings:
+    9/9 OK. (2 unrelated AuditFindingSubline errors pre-exist on
+    master — no Python in the env/unit commit.)
+
+followups:
+  - >-
+    ansible-lint -> would-run-playbook remediation routing from the
+    spec was optional ("could") and is not implemented — no
+    workflow-name special-casing exists in decide().
+  - >-
+    con01 chaba-audit/chaba-audit-full PATH env pins contain literal
+    %h (same non-expansion bug) — their bare `node` children lookup
+    likely silently fails; worth a card if audits show node-spawn
+    errors.
