@@ -52,6 +52,7 @@ import importlib.util
 import json
 import os
 import re
+import subprocess
 import sys
 import urllib.request
 from collections import Counter
@@ -692,6 +693,26 @@ def render_job_yml(day: str, meta: dict, growth: dict, dups: list,
                           width=100)
 
 
+def _checkout_role(root: Path) -> str:
+    """Return the chaba-role string from <gitdir>/chaba-role, or '' if unset."""
+    try:
+        r = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--git-dir"],
+            capture_output=True, text=True, timeout=5,
+        )
+        if r.returncode != 0:
+            return ""
+        git_dir = Path(r.stdout.strip())
+        if not git_dir.is_absolute():
+            git_dir = (root / git_dir).resolve()
+        role_file = git_dir / "chaba-role"
+        if role_file.is_file():
+            return role_file.read_text(encoding="utf-8").strip()
+    except Exception:
+        pass
+    return ""
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(
         description=__doc__,
@@ -710,8 +731,18 @@ def main() -> int:
 
     root = args.root.resolve()
     day = args.date or datetime.now(ICT).strftime("%Y-%m-%d")
-    jobs_dir = args.jobs_dir or root / "docs/ssot/jobs/kanban"
     reports_dir = args.reports_dir or root / "reports"
+    role = _checkout_role(root)
+    if args.jobs_dir is not None:
+        jobs_dir = args.jobs_dir
+        job_yml_name = f"{day}-lesson-qc.yml"
+    elif role in ("exec", "readonly", "job"):
+        # Non-writer checkouts cannot commit; keep machine record in gitignored reports/
+        jobs_dir = reports_dir
+        job_yml_name = f"lesson-qc-{day}.yml"
+    else:
+        jobs_dir = root / "docs/ssot/jobs/kanban"
+        job_yml_name = f"{day}-lesson-qc.yml"
 
     recs, meta = harvest(root)
     total = sum(meta[k]["lines"] for k in meta)
@@ -741,7 +772,7 @@ def main() -> int:
               f"fingerprint {fingerprint}")
         return 0
 
-    y_status = _write_if_changed(jobs_dir / f"{day}-lesson-qc.yml", yml,
+    y_status = _write_if_changed(jobs_dir / job_yml_name, yml,
                                  dry=False)
     m_status = _write_if_changed(reports_dir / f"lesson-qc-{day}.md", md,
                                  dry=False)
