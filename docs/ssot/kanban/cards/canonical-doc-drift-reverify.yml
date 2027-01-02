@@ -1,0 +1,92 @@
+id: canonical-doc-drift-reverify
+title: Canonical doc drift — verified-stamp KB/bench docs predating repo ref changes
+column: backlog
+updated: 2027-01-02 09:31
+priority: low
+tags:
+- docs
+- hygiene
+- drift
+spec: 'GOAL: ref docs that declare a verified stamp (docs/kb/*.md, docs/bench/*) drift silently when the infra they
+  reference changes — the 2026-12-31 consolidation-doc incident drifted a full day before a manual patch. The session-hygiene-audit
+  job now spot-checks the 40 most-recently-stamped docs: broken repo-path refs, or refs last-committed >24h after
+  the doc''s verified stamp (check_doc_drift, aggregated session-hygiene-doc-drift inbox signal).
+
+
+  SCOPE: first fire 2026-01-02 flagged ~16 docs on idc02 (e.g. docs/kb/stress-episode-replay.md predates experiments/trading-strategy-eval/strategy-registry.json;
+  docs/kb/git-safe-pull-untracked-scan-wedge.md predates scripts/git-safe-pull.sh). Triage the flagged set: re-verify
+  docs whose drift is real (update content + stamp), close false positives (refs that changed cosmetically). If
+  the check proves too noisy, tighten DOC_SCAN_MAX/DOC_LOOKBACK_DAYS or the predicate in scripts/ops/session-hygiene-audit.py.
+
+
+  DONE WHEN: every doc the audit flags is either re-verified (new stamp) or judged false-positive with a note, and
+  the doc-drift signal either goes quiet or fires only on genuine drift.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798857085
+  touched_paths:
+  - docs/bench
+  - docs/kb
+  - docs/kb/git-safe-pull-untracked-scan-wedge.md
+  - docs/kb/stress-episode-replay.md
+  - experiments/trading-strategy-eval/strategy-registry.json
+  - host:idc02
+  - scripts/git-safe-pull.sh
+  - scripts/ops/session-hygiene-audit.py
+  task_class: report_triage
+  executor: antigravity
+  executor_source: queue
+comms:
+- at: 2027-01-02 09:31
+  from: chaba
+  text: auto-routed to executor=antigravity (task_class=report_triage; claude pool unavailable)
+- at: 2027-01-02 09:31
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-02 09:31
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): conformance-deploy-agy-cli-scope-gate (host:idc02);
+    hermes-lane-host-expansion-install-herme-976b04 (host:idc02); mddb-preupgrade-offsite-copies-no-prune-path (host:idc02);
+    oc-degraded-mode-canary-litellm-spend-20261231 (host:idc02) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either, scope)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares false, spot)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-preupgrade-offsite-copies-no-prune-path'' (backlog/queued
+    shares scan, they)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''spec-refs-sweep'' (review/idle shares flag, stamp)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares registry, stress)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''checkout-untracked-artifact-hygiene'' (backlog/idle shares untracked)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-deploy-agy-cli-scope-gate'' (backlog/queued shares
+    scope)'
+ref: OPS-4037
