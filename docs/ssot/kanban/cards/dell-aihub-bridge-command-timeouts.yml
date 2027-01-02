@@ -1,7 +1,7 @@
 id: dell-aihub-bridge-command-timeouts
 title: tony-dell AI Hub bridge commands timing out — 6 settrade/aihub jobs failing
 column: backlog
-updated: 2027-01-02 03:33
+updated: 2027-01-02 12:21
 spec: 'Found during ansible-fleet-services-drift-fix (2026-01-02). Multiple tony-dell job units fail with AI Hub
   bridge timeouts: settrade-aihub-portfolio (consecutive-failures:37, "no ack for settrade-aihub-nav within 300s"),
   settrade-intraday-accumulate ("bridge timeout: no result for settrade-api in 300s"), settrade-flow-collect, settrade-flow-capture
@@ -59,3 +59,10 @@ comms:
 - at: 2027-01-02 03:33
   from: chaba
   text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-nvme0n1'' (review/done shares counter)'
+- at: 2027-01-02 12:21
+  from: devin
+  text: 'root-cause narrowed (2026-01-02 ~12:30 ICT, from aihub-eval-js-wedged spec-gap dispatch): it is NOT the
+    wma1 tab — the whole extension SW has been silent since 2027-01-01 08:58:09 ICT, seconds before the main Chrome
+    restart at 08:58:38 (chrome PID 1648481 up since). Bridge ai-hub-page-dump is healthy (200, watchdog ticking)
+    and logs "chrome up but extension silent" hourly since ~22:09 UTC — lastExtensionPoll frozen at 2026-01-01T01:58:09Z.
+    Extension is installed+enabled in Default profile (emelj'
