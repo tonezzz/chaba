@@ -16,6 +16,7 @@ import sys
 import tempfile
 import time
 import unittest
+import unittest.mock
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
@@ -1572,21 +1573,31 @@ class Feedback(unittest.TestCase):
 
 class SubLineScheduler(unittest.TestCase):
     """OPS-3936: between-iteration sub-lines get cadence-gated
-    would-run-subline proposals; per-tick/string entries stay silent."""
+    would-run-subline proposals; per-tick/string entries stay silent.
+    jobs:-mapped sub-lines gate on emit_run last_run; others on
+    proposal cadence."""
 
     def _repo(self, td: str, sub_lines) -> Path:
         repo = Path(td)
         p = (repo / "docs" / "ssot" / "infrastructure"
              / "ssot.production-lines.yml")
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(
-            "lines:\n  intake-services:\n    sub_lines:\n"
-            + "".join(
-                f"      - {s}\n" if isinstance(s, str)
-                else "      - id: %s\n        phase: %s\n"
-                     "        cadence: %s\n" % (s["id"], s["phase"],
-                                               s["cadence"])
-                for s in sub_lines))
+        lines = ["lines:", "  intake-services:", "    sub_lines:"]
+        for s in sub_lines:
+            if isinstance(s, str):
+                lines.append(f"      - {s}")
+                continue
+            lines.append(f"      - id: {s['id']}")
+            for k in ("phase", "cadence", "cost"):
+                if s.get(k):
+                    lines.append(f"        {k}: {s[k]}")
+            for k in ("emits", "jobs"):
+                if s.get(k):
+                    vals = (s[k] if isinstance(s[k], list)
+                            else [s[k]])
+                    lines.append(f"        {k}: "
+                                 f"[{', '.join(str(v) for v in vals)}]")
+        p.write_text("\n".join(lines) + "\n")
         return repo
 
     def test_cadence_seconds(self):
@@ -1661,6 +1672,196 @@ class SubLineScheduler(unittest.TestCase):
             self.assertEqual(di._load_sublines_state(state),
                              {"a/b": {"last_proposed": "x"}})
             self.assertEqual(di._load_sublines_state(Path(td) / "nope"), {})
+
+    def test_sub_lines_parses_jobs(self):
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo(td, [
+                {"id": "hygiene-audit", "phase": "between-iteration",
+                 "cadence": "daily", "jobs": ["session-hygiene-audit"]},
+                {"id": "agg", "phase": "between-iteration",
+                 "cadence": "weekly", "jobs": ["job-a", "job-b"]},
+                {"id": "str-job", "phase": "between-iteration",
+                 "cadence": "hourly", "jobs": "job-single"},
+            ])
+            subs = {s["id"]: s for s in di._sub_lines(repo)}
+        self.assertEqual(subs["hygiene-audit"]["jobs"],
+                         ["session-hygiene-audit"])
+        self.assertEqual(subs["agg"]["jobs"], ["job-a", "job-b"])
+        self.assertEqual(subs["str-job"]["jobs"], ["job-single"])
+
+    def test_status_emit_run_gating(self):
+        # jobs: declared + ledger evidence -> due iff cadence elapsed
+        # since the newest actual producer run.
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo(td, [
+                {"id": "hygiene-audit", "phase": "between-iteration",
+                 "cadence": "daily", "jobs": ["job-x"]}])
+            key = "intake-services/hygiene-audit"
+            ev = {"job-x": {"job_id": "job-x",
+                            "last_ts": NOW - timedelta(hours=1),
+                            "last_rc": 0, "last_host": "idc03",
+                            "runs": 30, "failures": 0,
+                            "hosts": ["idc03"]}}
+            st = di._subline_status(repo, {}, NOW, run_evidence=ev)
+            self.assertFalse(st[0]["due"])
+            self.assertEqual(st[0]["basis"], "emit_run")
+            self.assertEqual(st[0]["last_rc"], 0)
+            self.assertEqual(st[0]["run_hosts"], ["idc03"])
+            # stale run beyond daily cadence -> due
+            ev["job-x"]["last_ts"] = NOW - timedelta(hours=25)
+            st = di._subline_status(repo, {}, NOW, run_evidence=ev)
+            self.assertTrue(st[0]["due"])
+            # ledger answered but job unseen -> never ran -> due
+            st = di._subline_status(repo, {}, NOW, run_evidence={})
+            self.assertTrue(st[0]["due"])
+            self.assertEqual(st[0]["basis"], "emit_run")
+            self.assertIsNone(st[0]["last_run"])
+            # ledger unreachable (None) -> proposal-cadence fallback
+            st = di._subline_status(repo, {}, NOW, run_evidence=None)
+            self.assertTrue(st[0]["due"])
+            self.assertEqual(st[0]["basis"], "proposal")
+            st = di._subline_status(
+                repo, {key: {"last_proposed":
+                             (NOW - timedelta(hours=1)).isoformat()}},
+                NOW, run_evidence=None)
+            self.assertFalse(st[0]["due"])
+
+    def test_decide_subline_carried_and_inbox(self):
+        sl = {"key": "intake-services/hygiene-audit",
+              "line": "intake-services/hygiene-audit",
+              "id": "session-hygiene-audit",
+              "phase": "between-iteration", "cadence_s": 86400,
+              "cadence": "daily", "cost": "zero", "emits": [],
+              "jobs": ["session-hygiene-audit"], "basis": "emit_run",
+              "last_run": "2027-01-01T05:10:00+07:00", "last_rc": 0,
+              "run_hosts": ["idc03"], "jobs_seen": 1,
+              "last_proposed": None, "due": True}
+        p = payloads(focus_inbox={"entries": [
+            {"file": "2027-01-02-0510-hygiene.yml",
+             "head": "title: litter\nsource:\n"
+                     "  session: session-hygiene-audit\n"}]})
+        prior = {"__sublime__:intake-services/hygiene-audit":
+                 {"verdict": "would-run-subline", "streak": 4}}
+        plan = di.decide([], p, {}, prior=prior,
+                         sublines_due=[sl])["plan"]
+        subs = [x for x in plan if x["kind"] == "subline"]
+        self.assertEqual(len(subs), 1)
+        self.assertEqual(subs[0]["carried"], 4)
+        self.assertIn("emit_run", subs[0]["reason"])
+        self.assertIn("last producer run", subs[0]["reason"])
+        self.assertEqual(len(subs[0]["subline"]["inbox"]), 1)
+        # a different verdict in prior resets the streak
+        prior["__sublime__:intake-services/hygiene-audit"]["verdict"] = \
+            "observe"
+        plan = di.decide([], p, {}, prior=prior,
+                         sublines_due=[sl])["plan"]
+        subs = [x for x in plan if x["kind"] == "subline"]
+        self.assertEqual(subs[0]["carried"], 0)
+
+    def test_run_once_subline_runs_summary(self):
+        import unittest.mock
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo(td, [
+                {"id": "hygiene-audit", "phase": "between-iteration",
+                 "cadence": "daily", "jobs": ["job-x"]},
+                {"id": "heartbeat", "phase": "between-iteration",
+                 "cadence": "weekly"}])
+            sd = Path(td) / "state"
+            routes = {"/queue": {"ok": True, "queued": [],
+                                 "human_waiting": [], "claimed": []},
+                      "/cards": {"cards": []},
+                      "/devin-lane": {"ok": True, "would_deny": None,
+                                      "inflight": 0, "cap": 8,
+                                      "effective_cap": 8},
+                      "/brake": {"ok": True, "families": {}},
+                      "/board/needs-you": {"items": []},
+                      "/fleet-vitals": {"ok": True, "hosts": {}}}
+            ev = {"job-x": {"job_id": "job-x",
+                            "last_ts": datetime.now(tz=timezone.utc)
+                            - timedelta(hours=30),
+                            "last_rc": 0, "last_host": "idc03",
+                            "runs": 30, "failures": 0,
+                            "hosts": ["idc03"]}}
+            with unittest.mock.patch.object(
+                    di, "_subline_run_evidence",
+                    return_value=ev) as m_ev:
+                rec = di.run_once("http://test", repo,
+                                  fetch=FakeFetch(routes), state_dir=sd)
+            self.assertTrue(m_ev.called)
+            runs = {s["key"]: s
+                    for s in rec["decision"]["summary"]["subline_runs"]}
+            self.assertEqual(set(runs),
+                             {"intake-services/hygiene-audit",
+                              "intake-services/heartbeat"})
+            hyg = runs["intake-services/hygiene-audit"]
+            self.assertTrue(hyg["due"])          # 30h > daily cadence
+            self.assertEqual(hyg["basis"], "emit_run")
+            self.assertIsNotNone(hyg["last_run"])
+            self.assertEqual(hyg["last_rc"], 0)
+            hb = runs["intake-services/heartbeat"]
+            self.assertTrue(hb["due"])           # never proposed -> due
+            self.assertEqual(hb["basis"], "proposal")
+            # both emitted would-run-subline plan items
+            plan_subs = [p for p in rec["decision"]["plan"]
+                         if p.get("kind") == "subline"]
+            self.assertEqual(len(plan_subs), 2)
+            # state persisted last_proposed for cadence gating
+            state = json.loads((sd / "sublines-state.json").read_text())
+            self.assertIn("intake-services/hygiene-audit", state)
+            # second tick: hygiene not due (last_run still 30h? no —
+            # emit_run evidence is mocked fresh each call; proposal
+            # fallback sub-line gates on last_proposed)
+            with unittest.mock.patch.object(
+                    di, "_subline_run_evidence", return_value=ev):
+                rec2 = di.run_once("http://test", repo,
+                                   fetch=FakeFetch(routes), state_dir=sd)
+            runs2 = {s["key"]: s for s in
+                     rec2["decision"]["summary"]["subline_runs"]}
+            self.assertFalse(runs2["intake-services/heartbeat"]["due"])
+            # hygiene still due — emit_run basis ignores last_proposed
+            self.assertTrue(runs2["intake-services/hygiene-audit"]["due"])
+
+    def test_ssot_subline_objects_schema(self):
+        # The real production-lines file: every object sub_line carries
+        # a valid phase; between-iteration entries parse a cadence and
+        # declare their emit_run producer jobs.
+        import yaml
+        doc = yaml.safe_load((REPO / "docs" / "ssot" / "infrastructure"
+                              / "ssot.production-lines.yml").read_text())
+        seen = {}
+        for line_name, line in (doc.get("lines") or {}).items():
+            if not isinstance(line, dict):
+                continue
+            for entry in line.get("sub_lines") or []:
+                if isinstance(entry, str):
+                    continue
+                self.assertIsInstance(entry, dict)
+                sid = entry.get("id")
+                self.assertTrue(sid, f"{line_name}: sub_line missing id")
+                phase = entry.get("phase") or "per-tick"
+                self.assertIn(phase, ("per-tick", "between-iteration"),
+                              f"{line_name}/{sid}: bad phase {phase}")
+                if phase == "between-iteration":
+                    self.assertIsNotNone(
+                        di._cadence_seconds(entry.get("cadence")),
+                        f"{line_name}/{sid}: unparseable cadence")
+                    jobs = entry.get("jobs")
+                    self.assertIsInstance(jobs, list,
+                                          f"{line_name}/{sid}: jobs")
+                    self.assertTrue(
+                        all(isinstance(j, str) and j for j in jobs),
+                        f"{line_name}/{sid}: jobs must be job-id strs")
+                    seen[f"{line_name}/{sid}"] = entry
+        for key in ("agent-work/opencode-feedstock",
+                    "agent-work/trading-research-producers",
+                    "intake-services/session-hygiene-audit"):
+            self.assertIn(key, seen)
+        self.assertEqual(
+            seen["intake-services/session-hygiene-audit"]["jobs"],
+            ["session-hygiene-audit"])
+        self.assertEqual(
+            seen["agent-work/opencode-feedstock"]["jobs"],
+            ["opencode-feedstock"])
 
 
 class CensusFeed(unittest.TestCase):

@@ -1630,11 +1630,18 @@ def _prior_verdicts(state_dir: Path, limit: int = 200) -> dict:
 # --- sub-line scheduler (OPS-3936) -------------------------------------
 # ssot.production-lines.yml lines.<line>.sub_lines entries may be bare
 # strings (phase:per-tick, today's behavior) or objects
-# {id, phase, cadence, cost, emits}. phase:between-iteration sub-lines
-# have their own producer (systemd timer/job); DECIDE only decides
-# ELIGIBILITY — it emits would-run-subline when the cadence is due and
-# records last_proposed in sublines-state.json. Bare strings and dicts
-# without phase/cadence stay silent (structural, never scheduled).
+# {id, phase, cadence, cost, emits, jobs?}. phase:between-iteration
+# sub-lines have their own producer (systemd timer/job); DECIDE only
+# decides ELIGIBILITY — it emits would-run-subline when the cadence is
+# due. Two due-bases:
+#   jobs: declared  -> emit_run ledger read (job-runs MDDB via
+#     lib.jobruns): due when now-last_run >= cadence, where last_run is
+#     the newest actual producer run. A dead/never-run producer stays
+#     due every tick (carried streak grows) — the overdue signal.
+#   no jobs:        -> proposal-cadence fallback: due once per cadence
+#     window since last_proposed in sublines-state.json (heartbeat).
+# Bare strings and dicts without phase/cadence stay silent (structural,
+# never scheduled).
 
 _SUBLINES_CACHE: dict[str, list] = {}
 
@@ -1686,6 +1693,9 @@ def _sub_lines(repo: Path) -> list[dict]:
                 cadence_s = _cadence_seconds(entry.get("cadence"))
                 if phase != "between-iteration" or not cadence_s:
                     continue
+                jobs = entry.get("jobs")
+                if isinstance(jobs, str):
+                    jobs = [jobs]
                 out.append({
                     "key": f"{line_name}/{sid}",
                     "line": f"{line_name}/{sid}",
@@ -1695,6 +1705,8 @@ def _sub_lines(repo: Path) -> list[dict]:
                     "cadence": str(entry.get("cadence")),
                     "cost": str(entry.get("cost") or ""),
                     "emits": _as_list(entry.get("emits")),
+                    "jobs": [str(j).strip() for j in _as_list(jobs)
+                             if str(j).strip()],
                 })
     except Exception:
         out = []
@@ -1718,24 +1730,144 @@ def _save_sublines_state(state_dir: Path, state: dict) -> None:
     os.replace(tmp, state_dir / "sublines-state.json")
 
 
-def _due_sublines(repo: Path, state: dict,
-                  now: datetime) -> list[dict]:
-    """Between-iteration sub-lines whose cadence elapsed since the last
-    emitted proposal. state maps subline key -> {"last_proposed": iso}."""
+_JOBRUNS_MOD = None
+_JOBRUNS_TRIED = False
+SUBLINE_EVIDENCE_DAYS = 30   # emit_run lookback window per producer job
+
+
+def _jobruns_module():
+    """Lazy lib.jobruns import — scripts/ is the package parent; runner
+    hosts without the lib degrade to proposal-cadence gating."""
+    global _JOBRUNS_MOD, _JOBRUNS_TRIED
+    if _JOBRUNS_TRIED:
+        return _JOBRUNS_MOD
+    _JOBRUNS_TRIED = True
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        from lib import jobruns  # noqa: E402
+        _JOBRUNS_MOD = jobruns
+    except Exception:
+        _JOBRUNS_MOD = None
+    return _JOBRUNS_MOD
+
+
+def _subline_run_evidence(subs: list, now: datetime) -> dict | None:
+    """emit_run ledger read (COLLECT phase for between-iteration
+    sub-lines): newest run envelope per declared producer job from the
+    MDDB job-runs collection. Returns {job_id: {...}} — {} when no
+    sub-line declares jobs — or None when the ledger can't be read
+    (caller falls back to proposal-cadence gating for every sub-line)."""
+    job_ids = sorted({j for s in subs for j in (s.get("jobs") or [])})
+    if not job_ids:
+        return {}
+    jr = _jobruns_module()
+    if jr is None:
+        return None
+    since = now - timedelta(days=SUBLINE_EVIDENCE_DAYS)
+    out: dict = {}
+    for jid in job_ids:
+        try:
+            runs = jr.fetch_runs(job_id=jid, since=since, timeout=20)
+        except Exception:
+            return None      # partial evidence is worse than none
+        if not runs:
+            continue          # job unseen in window -> no last_run
+        newest = runs[-1]
+        ts = jr._parse_ts(newest.get("ts_end")) \
+            or jr._parse_ts(newest.get("ts_start"))
+        out[jid] = {
+            "job_id": jid,
+            "last_ts": ts,
+            "last_rc": newest.get("rc"),
+            "last_host": newest.get("host"),
+            "runs": len(runs),
+            "failures": sum(1 for e in runs if jr.is_failure(e)),
+            "hosts": sorted({str(e.get("host"))
+                             for e in runs if e.get("host")}),
+        }
+    return out
+
+
+def _cadence_due(last_iso, cadence_s: int, now: datetime) -> bool:
+    """now-last >= cadence; missing/unparseable stamp -> due."""
+    if not last_iso:
+        return True
+    try:
+        dt = datetime.fromisoformat(str(last_iso))
+        if dt.tzinfo is None:
+            dt = dt.replace(tzinfo=_BANGKOK)
+        return (now - dt).total_seconds() >= cadence_s
+    except Exception:
+        return True
+
+
+def _subline_status(repo: Path, state: dict, now: datetime,
+                    run_evidence: dict | None = None) -> list[dict]:
+    """Per declared between-iteration sub-line: due flag + the evidence
+    behind it. run_evidence None = ledger not consulted (no jobs:
+    declared, or read failed) -> proposal-cadence fallback."""
     out = []
     for sl in _sub_lines(repo):
-        last = (state.get(sl["key"]) or {}).get("last_proposed")
-        if last:
-            try:
-                dt = datetime.fromisoformat(str(last))
-                if dt.tzinfo is None:
-                    dt = dt.replace(tzinfo=_BANGKOK)
-                if (now - dt).total_seconds() < sl["cadence_s"]:
-                    continue
-            except Exception:
-                pass                            # bad stamp -> treat due
-        out.append(sl)
+        st = state.get(sl["key"]) or {}
+        rec = {"key": sl["key"], "line": sl["line"], "id": sl["id"],
+               "phase": sl["phase"], "cadence": sl["cadence"],
+               "cadence_s": sl["cadence_s"], "cost": sl["cost"],
+               "emits": sl["emits"], "jobs": sl.get("jobs") or [],
+               "due": False, "basis": "proposal",
+               "last_run": None, "last_rc": None, "run_hosts": [],
+               "jobs_seen": 0,
+               "last_proposed": st.get("last_proposed")}
+        jobs = sl.get("jobs") or []
+        if jobs and run_evidence is not None:
+            evs = [e for j in jobs if (e := run_evidence.get(j))]
+            rec["basis"] = "emit_run"
+            rec["jobs_seen"] = len(evs)
+            if evs:
+                newest = max(
+                    evs, key=lambda e: e.get("last_ts")
+                    or datetime.min.replace(tzinfo=timezone.utc))
+                rec["last_run"] = (newest["last_ts"].isoformat()
+                                   if newest.get("last_ts") else None)
+                rec["last_rc"] = newest.get("last_rc")
+                rec["run_hosts"] = sorted(
+                    {h for e in evs for h in (e.get("hosts") or [])})
+            rec["due"] = _cadence_due(rec["last_run"],
+                                       sl["cadence_s"], now)
+        else:
+            rec["due"] = _cadence_due(st.get("last_proposed"),
+                                       sl["cadence_s"], now)
+        out.append(rec)
     return out
+
+
+def _due_sublines(repo: Path, state: dict,
+                  now: datetime,
+                  run_evidence: dict | None = None) -> list[dict]:
+    """Between-iteration sub-lines whose cadence elapsed — emit_run
+    last_run when jobs: are declared and the ledger answered, else
+    proposal cadence. Compat wrapper over _subline_status."""
+    return [s for s in _subline_status(repo, state, now, run_evidence)
+            if s["due"]]
+
+
+def _subline_inbox(payloads: dict, sl: dict, limit: int = 3) -> list:
+    """Recent focus-inbox entries emitted by this sub-line's producer —
+    COLLECT already reads inbox heads; match on the sub-line id / job
+    ids the producer stamps (session=, label=, text)."""
+    fi = payloads.get("focus_inbox") or {}
+    needles = {str(sl.get("id") or ""), str(sl.get("key") or "")}
+    needles |= {str(j) for j in (sl.get("jobs") or [])}
+    needles.discard("")
+    hits = []
+    for e in _as_list(fi.get("entries")):
+        head = str(e.get("head") or "")
+        if not any(n in head for n in needles):
+            continue
+        hits.append({"file": e.get("file"),
+                     "text": " ".join(head.split())[:160]})
+        if len(hits) >= limit:
+            break
+    return hits
 
 
 def decide(items: list[dict], payloads: dict,
@@ -1871,19 +2003,38 @@ def decide(items: list[dict], payloads: dict,
     # Between-iteration sub-lines (OPS-3936): DECIDE only rules on
     # eligibility — the sub-line's own producer executes between ticks.
     # Emitted proposals are recorded by run_once so cadence gates the
-    # NEXT proposal, not the run itself.
+    # NEXT proposal, not the run itself. Carried streak tracks
+    # consecutive due ticks — a dead producer stays due and the streak
+    # is the escalation signal (same hysteresis as card verdicts).
     for sl in sublines_due or []:
-        plan.append({"id": f"__sublime__:{sl['key']}", "kind": "subline",
+        iid = f"__sublime__:{sl['key']}"
+        pv = prior.get(iid) or {}
+        carried = pv.get("streak", 0) \
+            if pv.get("verdict") == "would-run-subline" else 0
+        if sl.get("basis") == "emit_run":
+            lr = sl.get("last_run") or "never"
+            rc = (f" rc={sl['last_rc']}" if sl.get("last_rc") is not None
+                  else "")
+            hosts = (f" hosts={len(sl['run_hosts'])}"
+                     if sl.get("run_hosts") else "")
+            reason = (f"cadence {sl['cadence']} due — last producer run "
+                      f"{lr}{rc}{hosts} (emit_run; executes on own "
+                      "schedule between ticks)")
+        else:
+            reason = (f"cadence {sl['cadence']} due — "
+                      f"between-iteration producer "
+                      f"(phase={sl['phase']}"
+                      + (f", cost={sl['cost']}" if sl["cost"] else "")
+                      + "; proposal-cadence gate)")
+        sub = dict(sl)
+        sub["inbox"] = _subline_inbox(payloads, sl)
+        plan.append({"id": iid, "kind": "subline",
                      "ref": "", "title": f"sub-line {sl['key']}",
                      "executor": "", "line": sl["line"], "urgency": 0,
-                     "floor": 0, "carried": 0,
+                     "floor": 0, "carried": carried,
                      "verdict": "would-run-subline",
-                     "reason": (f"cadence {sl['cadence']} due — "
-                                f"between-iteration producer "
-                                f"(phase={sl['phase']}"
-                                + (f", cost={sl['cost']}" if sl["cost"] else "")
-                                + ")"),
-                     "subline": sl})
+                     "reason": reason,
+                     "subline": sub})
 
     plan.sort(key=lambda p: (VERDICT_ORDER.get(p["verdict"], 9),
                              -p["urgency"]))
@@ -2347,9 +2498,27 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
     prior = _prior_verdicts(state_dir) if write_ledger else {}
     sub_state = (_load_sublines_state(state_dir)
                  if write_ledger else {})
-    sublines_due = _due_sublines(repo, sub_state, now)
+    # emit_run evidence for jobs:-mapped sub-lines (COLLECT reads the
+    # job-runs ledger; a failed read degrades every sub-line to
+    # proposal-cadence gating rather than declaring mass overdue).
+    subs = _sub_lines(repo)
+    run_ev = (_subline_run_evidence(subs, now)
+              if write_ledger and any(s.get("jobs") for s in subs)
+              else None)
+    sl_status = _subline_status(repo, sub_state, now,
+                                run_evidence=run_ev)
+    sublines_due = [s for s in sl_status if s["due"]]
     decision = decide(items, payloads, card_by_id, prior=prior, repo=repo,
                       sublines_due=sublines_due)
+    # last_run is ledgered every tick for EVERY declared sub-line, due
+    # or not — the retro's per-sub-line run stats read this block.
+    decision["summary"]["subline_runs"] = [
+        {k: s.get(k) for k in ("key", "id", "line", "phase", "cadence",
+                               "cadence_s", "cost", "jobs", "due",
+                               "basis", "last_run", "last_rc",
+                               "run_hosts", "jobs_seen",
+                               "last_proposed")}
+        for s in sl_status]
 
     # Board-pipeline assessment (OPS-3866): queued>0 with zero claims
     # is a stall, not a quiet board — streak it and surface it.
@@ -2492,7 +2661,10 @@ def run_once(api: str, repo: Path, fetch=fetch_json,
                     and p.get("verdict") == "would-run-subline":
                 sl = p.get("subline") or {}
                 if sl.get("key"):
-                    sub_state[sl["key"]] = {"last_proposed": now_iso()}
+                    rec = {"last_proposed": now_iso()}
+                    if sl.get("last_run"):
+                        rec["last_run"] = sl["last_run"]
+                    sub_state[sl["key"]] = rec
         if sublines_due:
             _save_sublines_state(state_dir, sub_state)
         with (state_dir / "iterations.jsonl").open("a") as f:

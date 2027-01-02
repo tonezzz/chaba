@@ -54,6 +54,51 @@ class Retro(unittest.TestCase):
             p.write_text("")
             self.assertEqual(retro.load_ledger(p), [])
 
+    def test_subline_stats(self):
+        # decision.summary.subline_runs (per-tick status) + kind=subline
+        # plan items -> per-sub-line proposals/due/last_run stats.
+        with tempfile.TemporaryDirectory() as td:
+            p = Path(td) / "iterations.jsonl"
+            t1 = _tick("2027-01-02T05:10:00+07:00", [
+                {"id": "__sublime__:intake-services/hygiene",
+                 "kind": "subline", "verdict": "would-run-subline",
+                 "line": "intake-services/hygiene",
+                 "subline": {"key": "intake-services/hygiene",
+                             "id": "hygiene", "cadence": "daily",
+                             "jobs": ["hygiene-job"],
+                             "basis": "emit_run", "last_run": None,
+                             "last_rc": None, "run_hosts": []}}])
+            t1["decision"]["summary"] = {"subline_runs": [
+                {"key": "intake-services/hygiene", "id": "hygiene",
+                 "line": "intake-services/hygiene", "cadence": "daily",
+                 "jobs": ["hygiene-job"], "due": True,
+                 "basis": "emit_run", "last_run": None, "last_rc": None,
+                 "run_hosts": [], "jobs_seen": 0}]}
+            t2 = _tick("2027-01-02T05:15:00+07:00", [])
+            t2["decision"]["summary"] = {"subline_runs": [
+                {"key": "intake-services/hygiene", "id": "hygiene",
+                 "line": "intake-services/hygiene", "cadence": "daily",
+                 "jobs": ["hygiene-job"], "due": False,
+                 "basis": "emit_run",
+                 "last_run": "2027-01-02T05:12:00+07:00", "last_rc": 0,
+                 "run_hosts": ["idc03", "tony_dell"], "jobs_seen": 1}]}
+            p.write_text("\n".join(json.dumps(r) for r in (t1, t2)))
+            rep = retro.analyze(retro.load_ledger(p))
+        sl = rep["sublines"]["intake-services/hygiene"]
+        self.assertEqual(sl["proposals"], 1)
+        self.assertEqual(sl["ticks_seen"], 2)
+        self.assertEqual(sl["due_ticks"], 1)
+        self.assertEqual(sl["first_due_at"],
+                         "2027-01-02T05:10:00+07:00")
+        self.assertEqual(sl["last_run"], "2027-01-02T05:12:00+07:00")
+        self.assertEqual(sl["last_rc"], 0)
+        self.assertEqual(sl["run_hosts"], ["idc03", "tony_dell"])
+        self.assertEqual(sl["basis"], "emit_run")
+        # render smoke — section present, no crash on None fields
+        text = retro.render(rep)
+        self.assertIn("sub-lines (between-iteration)", text)
+        self.assertIn("intake-services/hygiene", text)
+
 
 if __name__ == "__main__":
     unittest.main()
