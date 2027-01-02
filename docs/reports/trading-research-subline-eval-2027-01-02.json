@@ -1,0 +1,83 @@
+{
+  "report": "trading-research-subline-eval",
+  "ref": "OPS-3954",
+  "status": "interim",
+  "window": {
+    "first_attributed_tick": "2027-01-01T19:58:13+07:00",
+    "last_tick": "2027-01-02T11:10:46+07:00",
+    "hours": 39.2,
+    "ticks_total": 320,
+    "ticks_with_attribution": 183,
+    "ledger": "idc03:~/.local/state/dispatch-iteration/iterations.jsonl",
+    "note": "spec calls for ~7d of ticks; this is the early measurable baseline"
+  },
+  "declaration": {
+    "sub_line": "agent-work/trading-research",
+    "producers_sub_line": "agent-work/trading-research-producers",
+    "ssot": "docs/ssot/infrastructure/ssot.production-lines.yml",
+    "prior_prs": [738, 741, 752, 743],
+    "check_mode_canaries": [
+      "trading-lifecycle-sweep",
+      "trading-catalog-audit",
+      "trading-god-wave"
+    ]
+  },
+  "attribution": {
+    "unique_cards": 28,
+    "item_instances": 4966,
+    "items_per_tick_mean": 27.1,
+    "items_per_tick_min": 26,
+    "items_per_tick_max": 28,
+    "precision_observed": "28/28 in-domain; 2 borderline tag-driven inclusions (tg-market-brief-consolidation, ada-trading-memory-access)",
+    "recall_gap_found": "vi-*/edge-exhaust-*/signal-geom-* prefixes missing vs trl_sweep SCOPE_RE — fixed this dispatch",
+    "recall_fix": {
+      "files": [
+        "scripts/board/dispatch_iteration.py",
+        "docs/ssot/infrastructure/ssot.production-lines.yml",
+        "tests/board/test_dispatch_iteration.py"
+      ],
+      "added_prefixes": ["vi-", "edge-exhaust-", "signal-geom-"],
+      "program_match_added": ["trading"]
+    }
+  },
+  "verdicts": {
+    "would-hold": 3471,
+    "observe": 1492,
+    "would-answer": 3,
+    "would-queue": 0,
+    "would-flag": 0
+  },
+  "gate_evidence": {
+    "true": 1797,
+    "false": 3169,
+    "cards_with_evidence": 12,
+    "cards_without_evidence": 16
+  },
+  "flag_precision": {
+    "status": "unmeasurable",
+    "would_flag_events": 0,
+    "reason": "no trading card reached would-queue — devin lane cap holds all dispatch-candidates at would-hold; pass armed + unit-tested"
+  },
+  "would_run_subline": {
+    "trading-research-producers_proposals": 2,
+    "basis_latest": "emit_run",
+    "jobs_seen": 0,
+    "evidence_gap": "trading-lifecycle-sweep runs 2026-12-20/27 rc=0 but MDDB mirror errored (fleet mddb outage windows); trading-exploration-catalog.timer first fire Sun 2027-01-03 08:15",
+    "expected_self_correction": "2027-01-03 producer runs with healthy MDDB -> last_run lands -> weekly due clears"
+  },
+  "decide_vs_actual": {
+    "divergence": "none observed",
+    "note": "shadow strictly conservative; would-hold matches real lane-cap stall; observe matches in-flight claims"
+  },
+  "cost_mix": {
+    "new_spend": 0,
+    "note": "attributed items ride existing executor lanes; metered_light budget declared but unexercised; canaries are $0 check-mode"
+  },
+  "promotion_read": {
+    "preliminary": "attribution measurable + precise on observed data + recall fixed; enforcement still gated on 7d window, emit_run evidence after Sun runs, and flag precision under real queue flow"
+  },
+  "followups": [
+    "7-day eval checkpoint ~2027-01-08 (attribution drift, flag precision, cost mix, decide() order vs outcomes)",
+    "verify emit_run evidence lands after 2027-01-03 producer runs"
+  ]
+}
