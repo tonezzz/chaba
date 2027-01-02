@@ -1,0 +1,120 @@
+id: canonical-doc-drift-reverify-spec-gap
+title: 'canonical-doc-drift-reverify: spec-gap remainder (3 item(s))'
+column: backlog
+updated: 2027-01-02 09:48
+brief: 'Auto-carded by merge-sweep: dispatch 20270102-093252-goal-ref-docs-that-declare-a-v covered only part of
+  canonical-doc-drift-reverify''s spec — these items were declared not-done/partial in its outcome doc.'
+ansible: 'na: uncategorized — triage on first touch'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of canonical-doc-drift-reverify — spec_coverage gap declared by dispatch 20270102-093252-goal-ref-docs-that-declare-a-v
+  (outcome doc dispatch-outcome-20270102-093252-goal-ref-docs-that-declare-a-v.md).
+
+  Parent card: docs/ssot/kanban/cards/canonical-doc-drift-reverify.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=canonical-doc-drift-reverify sig=0bbc51387f6e6c3e run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Triage the flagged set: re-verify docs whose drift is real (update content + stamp), close false positives (refs
+  that changed cosmetically)
+
+  - Tighten DOC_SCAN_MAX/DOC_LOOKBACK_DAYS or the predicate in scripts/ops/session-hygiene-audit.py if noisy
+
+  - Every doc the audit flags is either re-verified or judged false-positive, and doc-drift signal goes quiet or
+  fires only on genuine drift
+
+
+  --- parent spec (context) ---
+
+  GOAL: ref docs that declare a verified stamp (docs/kb/*.md, docs/bench/*) drift silently when the infra they reference
+  changes — the 2026-12-31 consolidation-doc incident drifted a full day before a manual patch. The session-hygiene-audit
+  job now spot-checks the 40 most-recently-stamped docs: broken repo-path refs, or refs last-committed >24h after
+  the doc''s verified stamp (check_doc_drift, aggregated session-hygiene-doc-drift inbox signal).
+
+
+  SCOPE: first fire 2026-01-02 flagged ~16 docs on idc02 (e.g. docs/kb/stress-episode-replay.md predates experiments/trading-strategy-eval/strategy-registry.json;
+  docs/kb/git-safe-pull-untracked-scan-wedge.md predates scripts/git-safe-pull.sh). Triage the flagged set: re-verify
+  docs whose drift is real (update content + stamp), close false positives (refs that changed cosmetically). If
+  the check proves too noisy, tighten DOC_SCAN_MAX/DOC_LOOKBACK_DAYS or the predicate in scripts/ops/session-hygiene-audit.py.
+
+
+  DONE WHEN: every doc the audit flags is either re-verified (new stamp) or judged false-positive with a note, and
+  the doc-drift signal either goes quiet or fires only on genuine drift.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/bench
+  - docs/kb
+  - docs/kb/git-safe-pull-untracked-scan-wedge.md
+  - docs/kb/stress-episode-replay.md
+  - docs/ssot/kanban/cards/canonical-doc-drift-reverify.yml
+  - experiments/trading-strategy-eval/strategy-registry.json
+  - host:idc02
+  - scripts/git-safe-pull.sh
+  - scripts/ops/session-hygiene-audit.py
+  status: queued
+  queued_at: 1798858078
+  task_class: report_triage
+  executor: antigravity
+  executor_source: queue
+comms:
+- at: 2027-01-02 09:47
+  from: chaba
+  text: auto-routed to executor=antigravity (task_class=report_triage; claude pool unavailable)
+- at: 2027-01-02 09:47
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-02 09:47
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-02 09:47
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-02 09:47
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): conformance-deploy-agy-cli-scope-gate (host:idc02);
+    hermes-lane-host-expansion-install-herme-976b04 (host:idc02); mddb-preupgrade-offsite-copies-no-prune-path (host:idc02);
+    oc-degraded-mode-canary-litellm-spend-20261231 (host:idc02) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-02 09:48
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-02 09:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''canonical-doc-drift-reverify'' (review/done shares canonical, change,
+    reverify, stamp)'
+- at: 2027-01-02 09:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either, scope)'
+- at: 2027-01-02 09:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    24h, already, parent)'
+- at: 2027-01-02 09:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-fwd21-recheck-2027-01-21'' (backlog/idle shares
+    fire, parent)'
+- at: 2027-01-02 09:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares false, spot)'
+- at: 2027-01-02 09:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-preupgrade-offsite-copies-no-prune-path'' (backlog/queued
+    shares scan, they)'
+- at: 2027-01-02 09:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-sweep-worktree-leak'' (backlog/idle shares them, they)'
+- at: 2027-01-02 09:48
+  from: chaba
+  text: auto-carded from canonical-doc-drift-reverify's spec_coverage gap — dispatch 20270102-093252-goal-ref-docs-that-declare-a-v
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20270102-093252-goal-ref-docs-that-declare-a-v.md)
+    carry the context
+ref: OPS-4039
