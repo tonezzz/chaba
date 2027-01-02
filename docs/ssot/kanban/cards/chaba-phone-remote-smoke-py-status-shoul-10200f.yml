@@ -1,0 +1,86 @@
+id: chaba-phone-remote-smoke-py-status-shoul-10200f
+title: 'chaba-phone: remote-smoke.py /status should record enriched debug-plane fields'
+column: backlog
+updated: 2027-01-02 12:40
+brief: remote-smoke.py hits GET /status post-publish but only records version/version_code/ok/persona/ws_state —
+  the enriched fields (agents{}, service_running, voice_active, dcim, control, heartbeat) are not captured, so the
+  standard post-publish smoke cannot prove the chaba-phone-status-signals contract on-device.
+priority: low
+tags:
+- chaba-phone
+- debug-plane
+- verify
+spec: 'Repo ~/CascadeProjects/chaba-phone (manual/session work — NOT in dispatch whitelist; land via the OPS-3754
+  tony-dell session or operator checkout, do NOT publish-apk.sh).
+
+
+  Context: card chaba-phone-status-signals added an enriched GET /status on DebugServer :8001 (agents{} snapshot,
+  control channel, heartbeat last_beat, screen_capture/mic_gated/earpiece, service_running+voice_active, dcim last
+  result, DeviceOps vitals). Job note docs/ssot/jobs/infrastructure/2027-01-02-chaba-phone-status-signals-landed-verify-pending.yml
+  tracks the pending on-device verify.
+
+
+  Change: in scripts/remote-smoke.py, extend the /status capture (~line 103-111) to record presence/values of the
+  enriched keys — e.g. summary["status"]["fields"] = {k: (k in payload) for k in ["agents","control","heartbeat","screen_capture","mic_gated","earpiece","service_running","voice_active","dcim","batt_pct","wifi_rssi"]}
+  plus agents count. Non-fatal: record as info/warn in summary, do not fail the smoke (old builds legitimately lack
+  the fields). Keep it generic — this is post-publish instrumentation, not a per-card assertion.
+
+
+  Done-when: remote-smoke.py --json output includes the enriched-field presence map for /status; script still passes
+  against a pre-enrichment build (fields map all-false, no failure).'
+action:
+  type: manual
+  touched_paths:
+  - docs/ssot/jobs/infrastructure/2027-01-02-chaba-phone-status-signals-landed-verify-pending.yml
+  - host:tony-dell
+  - scripts/remote-smoke.py
+ansible: 'na: uncategorized — triage on first touch'
+ref: AUD-4050
+comms:
+- at: 2027-01-02 12:40
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-02 12:40
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-02 12:40
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-02 12:40
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): aihub-bridge-auth-token-activation (host:tony-dell);
+    aihub-eval-js-wedged-tab-auto-recovery-f-d76-spec-gap-8550b2 (host:tony-dell); conformance-gated-apply-card-asserts-spec-gap
+    (host:tony-dell); kanban-commit-clean-tick-early-exit-skip-ba79d9-spec-gap (host:tony-dell) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2027-01-02 12:40
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-02 12:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-status-signals'' (review/done shares capture, control,
+    dcim, debug, debugserver, deviceop)'
+- at: 2027-01-02 12:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''deploy-phoneapp-py-live-vitals-status-js-092889'' (backlog/idle
+    shares pct, rssi, snapshot, value, vital, wifi)'
+- at: 2027-01-02 12:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-signed-release-migration'' (backlog/queued shares apk,
+    channel, debug)'
+- at: 2027-01-02 12:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    old)'
+- at: 2027-01-02 12:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-node-service-drift-start-all'' (backlog/idle shares dcim,
+    device)'
+- at: 2027-01-02 12:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''settrade-ws-depth-revisit-10-level-book-fdb65a'' (backlog/idle
+    shares capture, prove)'
+- at: 2027-01-02 12:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cf-agents-platform-pilot'' (review/idle shares channel)'
