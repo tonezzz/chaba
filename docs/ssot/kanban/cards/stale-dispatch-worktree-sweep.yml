@@ -1,0 +1,88 @@
+id: stale-dispatch-worktree-sweep
+title: Sweep stale dispatch-wt-* worktrees fleet-wide (unpushed commits + leftover dirt)
+column: backlog
+updated: 2027-01-02 07:36
+spec: 'spec: audit-worktrees (2026-01-02) found dozens of stale dispatch worktrees: con01 ~30 (behind up to 165k
+  commits, several with 1-2 unpushed commits and small dirty files), tony-dell ~15, idc02 ~20, idc03 2, mn01 ~8,
+  tony-omen ~15. Worktree-drift-fix-fleet reclassified their dirty-path findings as [info] (ephemeral) — the sweep
+  itself is still owed.
+
+  Per worktree: (1) if branch merged to master and tree clean -> git worktree remove; (2) if unpushed commits exist
+  -> verify branch tip is merged or cherry-picked, else keep branch and remove worktree (branch retains commits);
+  (3) if dirty files exist -> inspect: dispatch-outcome/scratch -> safe to remove with worktree; real edits -> rescue-commit
+  to the dispatch branch first. Destructive per-item decisions need card comms notes. Finish: git worktree list
+  shows only live worktrees; git worktree prune clean.'
+action:
+  type: dispatch
+  touched_paths:
+  - host:con01
+  - host:idc02
+  - host:idc03
+  - host:mn01
+  - host:tony-dell
+  - host:tony-omen
+  status: queued
+  queued_at: 1798850206
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+ansible: 'na: uncategorized — triage on first touch'
+comms:
+- at: 2027-01-02 07:36
+  from: chaba
+  text: classified as free_lane (kw:audit-ro conf 1.00)
+- at: 2027-01-02 07:36
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2027-01-02 07:36
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-02 07:36
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'spec-refs: 6 refs — 6 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03, host:tony-dell); aihub-bridge-auth-token-activation
+    (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa-spec-gap (host:tony-dell) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares branch,
+    git, prune, remove, worktree)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-vault-git-sync-strategy'' (backlog/queued shares behind,
+    dirty, git)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''checkout-writer-audit-warn-burndown'' (backlog/idle shares behind,
+    branch, unpushed)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/done shares else, list, safe)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares edit,
+    git, safe)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-commit-clean-tick-early-exit-skip-ba79d9'' (review/done
+    shares git, unpushed)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/idle shares ephemeral)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gemini-key-material-exposed-tmp-opencode-20261229'' (backlog/idle
+    shares retain)'
+ref: OPS-4027

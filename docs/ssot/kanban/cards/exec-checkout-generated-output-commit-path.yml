@@ -1,0 +1,83 @@
+id: exec-checkout-generated-output-commit-path
+title: 'Exec checkouts: generated output has no commit path (accumulates untracked forever)'
+column: backlog
+updated: 2027-01-02 07:36
+spec: 'spec: exec-role checkouts cannot commit (pre-commit blocks), and nothing sweeps their generated output, so
+  it piles up untracked: evals/opencode-lane/reports/*promotion-review*, docs/reports/assessments + vi-scoreboard
+  + trading-strategy-eval outputs, docs/ssot/jobs/kanban/*lesson-qc.yml daily trails, experiments/*/out|live|reports,
+  generated/nesttools decls, ssot.health.home.apps.yml regen. worktree-drift-fix-fleet declared these paths as audit
+  noise — the accumulation itself is unresolved and can collide on pull (untracked-collision class).
+
+  Decide: (a) redirect job writers to gitignored reports/ or per-host var dirs; (b) add a served-side sweeper committing
+  generated paths; (c) per-job fixes starting with lesson-qc (docs/ssot/jobs/kanban/*.yml written daily on mn01/tony-omen/etc).
+  Verify: exec checkouts stay clean without audit noise-declarations.'
+action:
+  type: dispatch
+  touched_paths:
+  - docs/reports/assessments
+  - docs/ssot/jobs/kanban
+  - evals/opencode-lane/reports
+  - host:mn01
+  - host:tony-omen
+  status: queued
+  queued_at: 1798850207
+  task_class: report_triage
+  executor: antigravity
+  executor_source: queue
+ansible: 'na: uncategorized — triage on first touch'
+comms:
+- at: 2027-01-02 07:36
+  from: chaba
+  text: auto-routed to executor=antigravity (task_class=report_triage; claude pool unavailable)
+- at: 2027-01-02 07:36
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-02 07:36
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): conformance-deploy-agy-cli-scope-gate (host:mn01,
+    host:tony-omen); conformance-gated-apply-card-asserts-spec-gap (host:mn01, host:tony-omen); hermes-lane-expansion-eval-admit-bounded-e4923a
+    (host:tony-omen); nestcode-p0-followup-tails-spec-gap (host:tony-omen) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-sweep-worktree-leak'' (backlog/idle shares accumulate, dir,
+    forever, served, worktree)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares etc, nothing,
+    written)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares etc, nesttool)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''checkout-writer-audit-warn-burndown'' (backlog/idle shares exec,
+    role, served, writer)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/idle shares block, experiment,
+    pre, side)'
+ref: OPS-4028

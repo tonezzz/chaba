@@ -1,0 +1,81 @@
+id: chaba-vault-git-sync-strategy
+title: 'chaba-vault checkout: git sync strategy (1844 behind, dirty working data)'
+column: backlog
+updated: 2027-01-02 07:36
+spec: 'spec: idc03 ~/CascadeProjects/chaba-vault is a job checkout (role=job) running memory-distill/recall-drift/memory-gap/sync-ada-memory-to-mddb
+  from its own scripts/ tree. It is 1844+ commits behind origin/master and carries ~500-800 dirty paths, ALL under
+  docs/ada-memory/ (its working memory data). git-safe-pull cannot ff while the working data is dirty, so the scripts
+  jobs execute are ~1844 commits stale. obsidian-vault-backup covers data, not git freshness.
+
+  Findings from worktree-drift-fix-fleet (2026-01-02): declared in wt_policy with allowed_dirty docs/ada-memory/
+  + behind_warn override; the underlying sync question remains.
+
+  Decide + implement one: (a) periodic job that commits docs/ada-memory content on a vault branch and ff-pulls master
+  for scripts; (b) run vault jobs from a clean exec checkout instead and keep vault data-only; (c) accept divergence
+  and document vault as data-store-only (then move job exec paths off it). Verify: next audit-worktrees shows vault
+  behind stable or resolved; memory jobs run current scripts.'
+action:
+  type: dispatch
+  touched_paths:
+  - docs/ada-memory
+  - host:idc03
+  status: queued
+  queued_at: 1798850202
+  lane: devin
+  lane_source: fallback
+ansible: 'na: uncategorized — triage on first touch'
+comms:
+- at: 2027-01-02 07:36
+  from: chaba
+  text: classified as devin (fallback conf 0.11)
+- at: 2027-01-02 07:36
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-02 07:36
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); conformance-deploy-agy-cli-scope-gate
+    (host:idc03); conformance-sweep-20270101 (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/queued shares cover,
+    decide)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''checkout-writer-audit-warn-burndown'' (backlog/idle shares behind,
+    branch, exec, role, vault, warn)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    git, pull)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''weaviate-cms-pages-bench-arm-mddb-export'' (review/done shares
+    decide, recall, store)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''deploymap-auto-idc03'' (review/done shares behind, cover)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''session-close-hygiene-audit-job'' (backlog/queued shares periodic,
+    worktree)'
+- at: 2027-01-02 07:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-cand1-breadth-tilt-card'' (backlog/idle shares decide,
+    remain)'
+ref: OPS-4026
