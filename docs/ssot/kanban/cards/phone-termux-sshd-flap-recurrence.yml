@@ -1,7 +1,7 @@
 id: phone-termux-sshd-flap-recurrence
 title: phone Termux sshd flap recurs — phoneapp/MCP down while app healthy (vc123)
 column: doing
-updated: 2027-01-02 08:40
+updated: 2027-01-02 08:42
 brief: '2026-12-30 14:05 +07: phone-watchdog reports ssh=fail (fail_since 1798614347, ~19min at check) while app
   heartbeat fresh (vc123, ws ready, battery 100%). phoneapp GET /apps/phoneapp/ -> 502, MCP endpoint times out.
   Same pattern as phone-termux-issue-2035-triage (closed done) — root cause unresolved; sshd dies <60s after each
@@ -586,6 +586,13 @@ comms:
     that works while Termux sshd is up: ssh idc03 → ss; "chaba-phone deep-freeze signature: ssh TCP accepts but
     banner-stalls AND adb en; "chaba-phone remains tailnet-down/dead (battery 2%, heartbeat stale ~6.8h) — pho;
     "chaba-phone still tailnet-down (ssh fail ~9h, heartbeat stal'
+- at: 2027-01-02 08:42
+  from: devin
+  text: 'dispatch 20270102-084049 evidence run: phone is FULLY dark, not an sshd flap — see trail doc. Watchdog
+    log on idc03: ssh+adb+app-heartbeat all died together at 2027-01-01 21:36:33 +07 (last hb age 35s); tailnet
+    offline 11h, ep=none, poke gaps stretched to 85s, FG escalation fired 21:39 but typeall cannot inject without
+    adb. Last app report: vc137, batt 86% discharging, uptime 8.3h. Earlier same-evening flaps at 20:00/21:02/21:15
+    DID recover via start-all (flap pattern persists), but 21:36 event '
 spec_verified: '2026-12-30'
 ansible: 'na: app/phone-side work, no playbook change'
 action:
