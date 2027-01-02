@@ -1,0 +1,87 @@
+id: remote-session-leftovers-sweep
+title: Remote-side session leftovers — sshd @notty, tmux/screen, transient units, ssh tunnels
+column: backlog
+updated: 2027-01-02 09:31
+priority: low
+tags:
+- hygiene
+- session-close
+- ssh
+- ops
+spec: 'GOAL: sessions that never run finish-and-close leave remote-side processes behind — abandoned SSH sessions/tunnels
+  (sshd @notty), tmux/screen sessions, transient systemd-run units (devin-task-*/runner-*/run-r*), and outbound
+  ssh -N/-L/-R/-D tunnel/master processes. The session-hygiene-audit job now sweeps all four classes per host (check_remote_leftovers;
+  thresholds SSHD_LEFTOVER_HOURS=48, TMUX_LEFTOVER_HOURS=72, SCREEN_LEFTOVER_HOURS=48, TRANSIENT_UNIT_HOURS=24,
+  SSH_TUNNEL_HOURS=24; transient units discriminated by empty FragmentPath so legit units like runner-agent.service
+  never flag).
+
+
+  SCOPE: when session-hygiene-remote-leftovers fires on a host, identify the owning session (unit name / tmux session
+  name / ssh source) and either kill the leftover (it is by definition older than the threshold and unattributed)
+  or document it as declared infra. Complementary to stray-process-reaper (idc02, opencode-pty children only) —
+  this class is SSH/session-spawned, not pty-spawned.
+
+
+  DONE WHEN: each flagged leftover class has a documented kill-or-keep verdict per host, and recurring classes either
+  get a reaper or an accepted-gap note in the audit script/job.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798857089
+  touched_paths:
+  - host:idc02
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2027-01-02 09:31
+  from: chaba
+  text: classified as devin (fallback conf 0.24)
+- at: 2027-01-02 09:31
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-02 09:31
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): canonical-doc-drift-reverify (host:idc02); conformance-deploy-agy-cli-scope-gate
+    (host:idc02); hermes-lane-host-expansion-install-herme-976b04 (host:idc02); mddb-preupgrade-offsite-copies-no-prune-path
+    (host:idc02) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document, either, scope)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''disk-orphan-data-audit-20261222'' (backlog/idle shares flag, owning)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares documented, ssh)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares empty, flag)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-termux-sshd-flap-recurrence'' (review/done shares ssh, sshd)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares side)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''cf-agents-platform-pilot'' (review/idle shares empty)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares tunnel)'
+ref: OPS-4038
