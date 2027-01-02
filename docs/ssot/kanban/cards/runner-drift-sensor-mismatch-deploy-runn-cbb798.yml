@@ -1,7 +1,7 @@
 id: runner-drift-sensor-mismatch-deploy-runn-cbb798
 title: 'runner-drift sensor mismatch: deploy-runner-tools --check clean while bootstrap audit reports violations'
 column: doing
-updated: 2027-01-02 07:00
+updated: 2027-01-02 07:02
 priority: high
 tags:
 - iteration
@@ -600,6 +600,13 @@ comms:
     detectors (stat sha256 pin drift + slurp/ref rev-list staleness — command/shell skip under --check on ansible-core>=2.19);
     dispatch_iteration now checks EVERY matching policy row per runner-auto finding with per-row apply gating; SSOT
     rows added (local-bin apply armed, fleet-repo'
+- at: 2027-01-02 07:02
+  from: devin
+  text: 'DONE — committed b484cc1 on dispatch/20270102-062701-bug-found-2026-01-01-iteration (not pushed, per dispatch
+    rules). Root cause: converge playbooks copied manifest sources from the controller WORKTREE while the bootstrap
+    audit judges installed-vs-origin/master — stale controller checkout => changed=0 on real drift, apply never
+    fired. Fix (both spec options): (1) new scripts/devin/stage-canonical-tooling.py stages manifest+sources at
+    origin/master for deploy-runner-tools + local-bin-repo-converg'
 ref: OPS-3957
 claim:
   since: 2027-01-02 06:26
