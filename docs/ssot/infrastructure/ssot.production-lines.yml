@@ -197,6 +197,31 @@ lines:
         host_scope: card-id        # runner-auto-<host> -> --limit <host>
         max_changes: 50
         apply_env: DISPATCH_ITERATION_APPLY_RUNNER_TOOLS
+      # OPS-3866 sensor-mismatch fix (card
+      # runner-drift-sensor-mismatch-deploy-runn-cbb798): runner-auto-*
+      # bootstrap violations span THREE remediation surfaces — the
+      # pinned `tools` set (deploy-runner-tools), the manifest
+      # `deploys[]` local-bin registry (local-bin-repo-converge), and
+      # checkout sha/staleness (fleet-repo-sync). The actuation pass
+      # now checks EVERY matching row per finding (dispatch_iteration
+      # _policy_rows_for_card), each gated independently — a finding
+      # is clean only when all mapped checks report changed=0.
+      local-bin-repo-converge:
+        playbook: ansible/playbooks/local-bin-repo-converge.yml
+        mode: apply
+        card_classes: ['^runner-auto-', '^runner-tool-drift',
+                       '^ansible-runner-tools-drift']
+        host_scope: card-id
+        max_changes: 50            # copy-only converge; bounded by manifest deploys[] size
+        apply_env: DISPATCH_ITERATION_APPLY_LOCAL_BIN_CONVERGE
+      fleet-repo-sync:
+        playbook: ansible/playbooks/fleet-repo-sync.yml
+        mode: apply               # row declares the capability; stays
+                                  # check-only until apply_env is armed
+        card_classes: ['^runner-auto-']
+        host_scope: card-id
+        max_changes: 10            # detector tasks + one pull per host
+        apply_env: DISPATCH_ITERATION_APPLY_FLEET_REPO_SYNC
       jobs-units-converge:
         playbook: ansible/playbooks/jobs-units-converge.yml
         mode: check

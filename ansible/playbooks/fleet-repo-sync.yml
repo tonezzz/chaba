@@ -7,6 +7,23 @@
 # fleet-level gates: serial:1, any_errors_fatal:false, explicit --limit, and a
 # real --check mode that touches no host.
 #
+# --check drift sensors (card runner-drift-sensor-mismatch-deploy-runn-cbb798):
+# the old check mode only printed a preview and always reported changed=0,
+# so the iteration actuation loop could never see the bootstrap-audit
+# classes this playbook actually remediates. Two read-only detectors now
+# measure them under --check (and report pre-state under apply):
+#   * checkout pin drift — sha256[:16] of each manifest tools source in
+#     ~/CascadeProjects/chaba vs the pin, manifest resolved at
+#     origin/master (runner-fleet-health.py's tool-pin "checkout sha"
+#     class). git-safe-pull restores drifted/missing tracked files.
+#   * clone staleness — `git rev-list --count HEAD..origin/master` vs
+#     RUNNER_FLEET_MAX_BEHIND (default 200, same threshold the audit
+#     uses). Last-fetched basis: --check never fetches (read-only
+#     contract); the apply's git-safe-pull does the real fetch+merge.
+# Classes this playbook cannot fix (clone-missing, git-identity,
+# push-creds, ...) stay invisible here by design — they escalate through
+# the clean-streak path to a human card.
+#
 # Idempotency: the script prints "upstream already in HEAD" when it did no
 # pull; that line marks the task unchanged. A non-zero exit (manual merge
 # needed / fetch failed) is reported as a failed task but does not stop the
@@ -37,6 +54,14 @@
     repo_dir: "{{ ansible_facts.user_dir }}/CascadeProjects/chaba"
     safe_pull_script: "{{ repo_dir }}/scripts/git-safe-pull.sh"
     repo_sync_skip: []
+    # Canonical pins at origin/master — same reference runner-fleet-health
+    # judges the checkout-sha class against (stage-canonical-tooling.py
+    # falls back to the worktree manifest when origin is unavailable).
+    _frs_canonical: >-
+      {{ lookup('pipe', 'python3 ' ~ playbook_dir ~ '/../..'
+         ~ '/scripts/devin/stage-canonical-tooling.py --repo '
+         ~ playbook_dir ~ '/../..' ~ ' --kind pins') | from_json }}
+    _frs_max_behind: 200
 
   tasks:
     - name: Check for git-safe-pull helper
@@ -51,6 +76,118 @@
           {{ inventory_hostname }}: skipped — in repo_sync_skip or no
           git-safe-pull.sh helper present
       when: not safe_pull_check.stat.exists or inventory_hostname in repo_sync_skip
+
+    # --check drift sensors. ansible-core >=2.19 skips command/shell/raw
+    # in check mode, so detectors use check-mode-safe modules only:
+    # stat(checksum_algorithm=sha256) for pin drift, slurp of the
+    # host's .git refs + a controller-side rev-list for staleness.
+    - name: Stat pinned tool sources in chaba checkout
+      ansible.builtin.stat:
+        path: "{{ repo_dir }}/{{ item.value.source }}"
+        checksum_algorithm: sha256
+      loop: "{{ (_frs_canonical.manifest.tools | default({})) | dict2items }}"
+      loop_control:
+        label: "{{ item.key }}"
+      register: frs_tool_stats
+      when:
+        - safe_pull_check.stat.exists
+        - inventory_hostname not in repo_sync_skip
+        - _frs_canonical.ok | default(false) | bool
+
+    - name: Evaluate pinned-source drift in chaba checkout
+      ansible.builtin.set_fact:
+        frs_pin_bad: |-
+          {%- set ns = namespace(bad=[]) -%}
+          {%- for r in frs_tool_stats.results -%}
+          {%- set spec = r.item.value | default({}) -%}
+          {%- set src = spec.source | default('?') -%}
+          {%- if not (r.stat.exists | default(false)) -%}
+          {%- set ns.bad = ns.bad + [r.item.key ~ ':MISSING:' ~ src] -%}
+          {%- elif (r.stat.checksum | default('')) != (spec.sha256 | default('')) -%}
+          {%- set ns.bad = ns.bad + [r.item.key ~ ':DRIFT:' ~ src] -%}
+          {%- endif -%}
+          {%- endfor -%}
+          {{ ns.bad | to_json }}
+      when:
+        - safe_pull_check.stat.exists
+        - inventory_hostname not in repo_sync_skip
+        - _frs_canonical.ok | default(false) | bool
+
+    - name: Report pinned-source drift
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: checkout pin drift =
+          {{ 'none' if not (frs_pin_bad | from_json) else (frs_pin_bad | from_json | join(', ')) }}
+      changed_when: (frs_pin_bad | from_json | length) > 0
+      failed_when: false
+      when:
+        - safe_pull_check.stat.exists
+        - inventory_hostname not in repo_sync_skip
+        - _frs_canonical.ok | default(false) | bool
+
+    - name: Read host origin/master ref (loose)
+      ansible.builtin.slurp:
+        src: "{{ repo_dir }}/.git/refs/remotes/origin/master"
+      register: frs_ref_loose
+      failed_when: false
+      when:
+        - safe_pull_check.stat.exists
+        - inventory_hostname not in repo_sync_skip
+
+    - name: Read host packed-refs (fallback)
+      ansible.builtin.slurp:
+        src: "{{ repo_dir }}/.git/packed-refs"
+      register: frs_ref_packed
+      failed_when: false
+      when:
+        - safe_pull_check.stat.exists
+        - inventory_hostname not in repo_sync_skip
+
+    - name: Resolve host origin/master sha
+      ansible.builtin.set_fact:
+        frs_host_ref: >-
+          {{ (frs_ref_loose.content | default('') | b64decode | trim)
+             if (frs_ref_loose.content | default('') | b64decode | trim)
+             else (((frs_ref_packed.content | default('') | b64decode)
+                    | regex_search('(?m)^([0-9a-f]{40}) refs/remotes/origin/master$', '\\1'))
+                   | default('')) }}
+      when:
+        - safe_pull_check.stat.exists
+        - inventory_hostname not in repo_sync_skip
+
+    - name: Measure chaba checkout staleness vs origin/master
+      ansible.builtin.set_fact:
+        # behind = commits in controller's origin/master not in the
+        # host's last-fetched ref (same object the audit counts via
+        # rev-list HEAD..origin/master, computed controller-side since
+        # command/shell cannot run under --check). -1 = ref unreadable
+        # or unknown to the controller repo -> treated as stale.
+        frs_host_behind: >-
+          {{ 0 if ((frs_host_ref | default('') | trim)
+                    == (_frs_canonical.origin_master | default('')))
+             else ((-1) if not ((frs_host_ref | default('') | trim)
+                                is match('^[0-9a-f]{40}$'))
+                   else ((lookup('pipe', 'git -C ' ~ (playbook_dir ~ '/../..')
+                          ~ ' rev-list --count ' ~ (frs_host_ref | trim)
+                          ~ '..origin/master 2>/dev/null || echo -1')
+                          | trim) | int)) }}
+      when:
+        - safe_pull_check.stat.exists
+        - inventory_hostname not in repo_sync_skip
+
+    - name: Report chaba checkout staleness
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: origin/master ref={{ frs_host_ref | default('') | trim | default('unreadable', true) }}
+          behind={{ frs_host_behind }} (audit limit {{ _frs_max_behind }},
+          last-fetched basis) —
+          {{ 'STALE' if ((frs_host_behind | int) < 0 or (frs_host_behind | int) > _frs_max_behind) else 'fresh' }}
+      changed_when: >-
+        (frs_host_behind | int) < 0 or (frs_host_behind | int) > _frs_max_behind
+      failed_when: false
+      when:
+        - safe_pull_check.stat.exists
+        - inventory_hostname not in repo_sync_skip
 
     - name: Preview convergence (check mode makes no host changes)
       ansible.builtin.debug:

@@ -975,6 +975,156 @@ lines:
             plan["config-drift-custom-foo"]["would_apply"]["playbook"],
             "ansible/playbooks/deploy-runner-tools.yml")
 
+    _MULTI_POLICY = """
+lines:
+  infra-actuation:
+    ansible_actuation:
+      primary-fix:
+        playbook: ansible/playbooks/deploy-runner-tools.yml
+        mode: apply
+        card_classes: ['^runner-auto-']
+        host_scope: card-id
+        max_changes: 50
+        apply_env: DISPATCH_ITERATION_APPLY_RUNNER_TOOLS
+      secondary-fix:
+        playbook: ansible/playbooks/fleet-repo-sync.yml
+        mode: apply
+        card_classes: ['^runner-auto-']
+        host_scope: card-id
+        max_changes: 10
+        apply_env: DISPATCH_ITERATION_APPLY_FLEET_REPO_SYNC
+"""
+
+    def _repo_multi(self, td):
+        repo = self._repo_with_policy(td, self._MULTI_POLICY)
+        (repo / "ansible/playbooks/fleet-repo-sync.yml").write_text("x")
+        return repo
+
+    def test_multi_policy_rows_check_every_mapped_playbook(self):
+        # OPS-3866 sensor-mismatch: a drift finding spanning several
+        # remediation surfaces gets a --check per mapped policy row —
+        # first row stays would_apply, extras land in
+        # would_apply_extra, and every result carries its policy key.
+        drift = card("runner-auto-idc03", column="review",
+                     action={"status": "idle"})
+        fetch = FakeFetch(self._routes(drift))
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo_multi(td)
+            rec = di.run_once("http://test", repo, fetch=fetch,
+                              state_dir=Path(td) / "state",
+                              dry_run=True, dry_runner=self._runner())
+        act = rec["actuation"]
+        pbs = [r["playbook"] for r in act["results"]]
+        self.assertEqual(pbs, [
+            "ansible/playbooks/deploy-runner-tools.yml",
+            "ansible/playbooks/fleet-repo-sync.yml"])
+        self.assertEqual([r["policy"] for r in act["results"]],
+                         ["primary-fix", "secondary-fix"])
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        p = plan["runner-auto-idc03"]
+        self.assertEqual(p["would_apply"]["playbook"], pbs[0])
+        self.assertEqual(
+            [r["playbook"] for r in p["would_apply_extra"]], [pbs[1]])
+
+    def test_multi_row_apply_gated_per_row(self):
+        # Each row's apply_env gates independently: armed primary +
+        # disarmed secondary -> only the primary playbook applies even
+        # though both checks report changed>0.
+        drift = card("runner-auto-idc03", column="review",
+                     action={"status": "idle"})
+        fetch = FakeFetch(self._routes(drift))
+        applies = []
+
+        def apply_runner():
+            import subprocess
+            applies.append(True)
+            return subprocess.CompletedProcess(
+                args=[], returncode=0,
+                stdout="idc03 : ok=7 changed=1 failed=0\n", stderr="")
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo_multi(td)
+            with unittest.mock.patch.dict(
+                    "os.environ",
+                    {di.APPLY_RUNNER_TOOLS_ENV: "1"}):
+                rec = di.run_once("http://test", repo, fetch=fetch,
+                                  state_dir=Path(td) / "state",
+                                  dry_run=True, apply=True,
+                                  dry_runner=self._runner(changed=2),
+                                  apply_runner=apply_runner)
+        # master env armed + primary apply_env armed -> exactly ONE
+        # apply (the secondary row's DISPATCH_ITERATION_APPLY_
+        # FLEET_REPO_SYNC stays unset).
+        self.assertEqual(len(applies), 1)
+        act = rec["actuation"]
+        self.assertEqual(act["results"][0]["applied"]["rc"], 0)
+        self.assertNotIn("applied", act["results"][1])
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        self.assertIn("applied", plan["runner-auto-idc03"])
+        self.assertNotIn("applied_extra",
+                         plan["runner-auto-idc03"])
+
+    def test_multi_row_both_armed_apply_both(self):
+        drift = card("runner-auto-idc03", column="review",
+                     action={"status": "idle"})
+        fetch = FakeFetch(self._routes(drift))
+        applies = []
+
+        def apply_runner():
+            import subprocess
+            applies.append(True)
+            return subprocess.CompletedProcess(
+                args=[], returncode=0,
+                stdout="idc03 : ok=7 changed=1 failed=0\n", stderr="")
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo_multi(td)
+            with unittest.mock.patch.dict(
+                    "os.environ",
+                    {di.APPLY_RUNNER_TOOLS_ENV: "1",
+                     "DISPATCH_ITERATION_APPLY_FLEET_REPO_SYNC": "1"}):
+                rec = di.run_once("http://test", repo, fetch=fetch,
+                                  state_dir=Path(td) / "state",
+                                  dry_run=True, apply=True,
+                                  dry_runner=self._runner(changed=1),
+                                  apply_runner=apply_runner)
+        self.assertEqual(len(applies), 2)
+        act = rec["actuation"]
+        self.assertEqual(act["results"][0]["applied"]["rc"], 0)
+        self.assertEqual(act["results"][1]["applied"]["rc"], 0)
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        p = plan["runner-auto-idc03"]
+        self.assertEqual(len(p["applied_extra"]), 1)
+        self.assertEqual(p["applied_extra"][0]["playbook"],
+                         "ansible/playbooks/fleet-repo-sync.yml")
+
+    def test_multi_row_clean_streak_needs_all_clean(self):
+        # One dirty mapped playbook keeps the finding non-clean even
+        # when the primary check is clean — partial coverage is not
+        # evidence the drift class is invisible.
+        drift = card("runner-auto-idc03", column="review",
+                     action={"status": "idle"})
+        fetch = FakeFetch(self._routes(drift))
+        calls = []
+
+        def runner():
+            import subprocess
+            calls.append(len(calls))
+            # alternate: primary clean, secondary reports drift
+            changed = 0 if len(calls) % 2 == 1 else 4
+            return subprocess.CompletedProcess(
+                args=[], returncode=0,
+                stdout=f"h : ok=1 changed={changed} failed=0\n",
+                stderr="")
+        with tempfile.TemporaryDirectory() as td:
+            repo = self._repo_multi(td)
+            rec = di.run_once("http://test", repo, fetch=fetch,
+                              state_dir=Path(td) / "state",
+                              dry_run=True, dry_runner=runner)
+        plan = {p["id"]: p for p in rec["decision"]["plan"]}
+        p = plan["runner-auto-idc03"]
+        self.assertEqual(p["would_apply"]["changed"], 0)
+        self.assertEqual(p["would_apply_extra"][0]["changed"], 4)
+        self.assertNotIn("apply_blocked", p)
+
     def test_every_ticks_canary_runs_without_card(self):
         # converge playbooks double as drift canaries: iteration 0 of
         # the ledger fires the scheduled --check even with no finding.
@@ -1203,7 +1353,7 @@ lines:
         plan = {p["id"]: p for p in rec["decision"]["plan"]}
         p = plan["runner-auto-idc03"]
         self.assertEqual(p["verdict"], "would-card")
-        self.assertIn("outside this playbook",
+        self.assertIn("outside every mapped playbook",
                       p["reason"])
 
     def test_env_flag_enables_dry_run(self):
