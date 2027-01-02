@@ -1,0 +1,68 @@
+id: 2027-01-02-chaba-phone-status-signals-landed-verify-pending
+title: "chaba-phone — status-signals spec fully landed on main@ba5a9ba; live /status verify pending publish + phone"
+card: chaba-phone-status-signals
+dispatch: 20270102-100012-two-part-signal-upgrade-for-th
+host: idc02 (audit only — no JDK/Android SDK on this host)
+date: 2027-01-02
+status: code-complete on origin/main; published APK predates it; phone tailnet-down
+
+summary: |
+  Re-dispatch of chaba-phone-status-signals after the 2026-12-31
+  request answer confirmed landing. Audit of github
+  tonezzz/chaba-phone origin/main@ba5a9ba shows the ENTIRE spec is
+  merged and test-covered:
+
+  - 6be6864 feat(diagnostics): enrich /status + instrument silent
+    agents — DebugServer.status() merges DeviceOps.statusJson vitals
+    (batt_pct/batt_status/batt_temp_c/wifi_ip/wifi_rssi/uptime/
+    last_gps), agents{} snapshot via Diagnostics.statusSnapshot()
+    emitting {chip,detail,ts,age_s}, control{connected,retries,
+    last_push,last_push_age_s}, heartbeat.last_beat,
+    screen_capture/mic_gated/earpiece, service_running+voice_active
+    (ws_state kept for compat), dcim via DcimSync.status(context).
+  - 6ae16f1 fix(diagnostics): screencap capture-fail emits on all 4
+    failure paths, debugsrv dropped-peer rate-limit (60s window,
+    suppressed count), agents{} raw ts, Recorder minBuf/WavWriter
+    fail emits — equivalent of dispatch-597caff.
+  - ba5a9ba test(integration): DebugServerTest asserts
+    service_running, screen_capture, agents.debugsrv
+    {chip,detail,ts,age_s} — the enriched /status JSON is under test.
+  - Landing session (OPS-3754 thread) verified 140/140 JVM tests +
+    assembleDebug green on the merged tree.
+
+  DiagnosticsScreen rows (voice/ctrl computed, hb/inbox/phonecmd/
+  update/vad pre-existing, dcim/location/wake/rec/screencap/
+  debugsrv/keepalive emitted) all resolve live chips via
+  Diagnostics.statusOf — 14 rows covered.
+
+blocking: |
+  - Publish: fleet channel still serves 0.9.137+bb472ab
+    (version.json builtAt 2027-01-01T03:45Z, gitSha bb472ab — 7
+    commits behind main, predates ALL diagnostics work). Release
+    ownership consolidated to the tony-dell OPS-3754 Devin session
+    (focus-inbox 2026-12-31-175424) — other sessions must not run
+    publish-apk.sh. Next publish from main picks the work up.
+  - Phone reachability: /phone-status shows app heartbeat ~44.8ks
+    stale, watchdog ssh=fail ~12.4h, tailnet_up=no, mode=guard.
+    On-device GET /status verify is blocked until the phone
+    re-tails and a post-ba5a9ba build is installed.
+
+orphan_found: |
+  origin/feat/debug-status-signals@5225cd7 still carries 29b8db4
+  "fix(revive): gate Termux focus-stealing paths on device idle
+  state" — NOT merged to main (main DeviceOps.kt reviveTermux is the
+  unguarded 4-path version). Carded as OPS-4041
+  (chaba-phone-revive-idle-gate-land) so the fix survives branch
+  cleanup; landing also goes through the OPS-3754 session.
+
+verify_hints: |
+  - Code-level: cd chaba-phone clone && git show
+    main:app/src/main/java/dev/chaba/phone/agent/DebugServer.kt —
+    status() emits every spec field; DebugServerTest.kt:98-108
+    asserts them.
+  - Live (when phone returns + new APK published):
+    curl http://<phone>:8001/status on tailnet — expect ok/version/
+    persona/ws_state/service_running/voice_active/batt_*/wifi_*/
+    uptime/last_gps/agents{...}/control/heartbeat/screen_capture/
+    mic_gated/earpiece/dcim/log_tail.
+  - Phone state: GET https://idc03.taila0626a.ts.net:10000/phone-status
