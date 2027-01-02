@@ -1,0 +1,116 @@
+id: iteration-ci-failure-catalog-source-gh-r-c3a4ab-spec-gap
+title: 'iteration-ci-failure-catalog-source-gh-r-c3a4ab: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2027-01-02 13:18
+brief: 'Auto-carded by merge-sweep: dispatch 20270102-125714-ops-3866-follow-up-the-dispatc covered only part of
+  iteration-ci-failure-catalog-source-gh-r-c3a4ab''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+ansible: 'na: uncategorized — triage on first touch'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of iteration-ci-failure-catalog-source-gh-r-c3a4ab — spec_coverage gap declared by dispatch 20270102-125714-ops-3866-follow-up-the-dispatc
+  (outcome doc dispatch-outcome-20270102-125714-ops-3866-follow-up-the-dispatc.md).
+
+  Parent card: docs/ssot/kanban/cards/iteration-ci-failure-catalog-source-gh-r-c3a4ab.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=iteration-ci-failure-catalog-source-gh-r-c3a4ab sig=eab2dc6578e0e409 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - ansible-lint failures could additionally route to would-run-playbook remediation
+
+
+  --- parent spec (context) ---
+
+  OPS-3866 follow-up. The dispatch-iteration catalog has no CI signal: failed GitHub workflow runs (validate, ssot,
+  repo-lint, ansible-lint, mcp-verify, cms-audit, jobs-units, ci-gate) never become ci-finding items, so CI regressions
+  on master are invisible to the loop until a human notices.
+
+
+  DECISION NEEDED — pick the signal source:
+
+  A) gh run list on the exec checkout (tony_dell ~/CascadeProjects/chaba): zero new infra, runs where the iteration
+  job already lives; needs gh auth on that host and per-repo scoping; ~1 API call per tick, free tier rate limits
+  are fine at hourly cadence.
+
+  B) board-api endpoint /ci-failures: centralizes the read, other consumers could use it; requires board-api change
+  + deploy on idc03 before the iteration can consume it.
+
+
+  Either way the consumer side is the same: map failed runs to ci-finding items (workflow, head_sha, conclusion,
+  url) → would-card verdicts; dedupe by run id across ticks; ansible-lint failures could additionally route to would-run-playbook
+  remediation.
+
+
+  Done when: failed master-branch workflow runs appear as ci-finding items in iterations.jsonl within one tick of
+  failing, with a would-card verdict, and no duplicate items across ticks.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/kanban/cards/iteration-ci-failure-catalog-source-gh-r-c3a4ab.yml
+  - host:idc03
+  status: queued
+  queued_at: 1798870728
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2027-01-02 13:18
+  from: chaba
+  text: classified as devin (fallback conf 0.27)
+- at: 2027-01-02 13:18
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-02 13:18
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-02 13:18
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-02 13:18
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); chaba-vault-git-sync-strategy (host:idc03); colab-pack-kanban-triage-scorer (host:idc03); conformance-board-pipeline-converge-card-assert-spec-gap
+    (host:idc03) — auto-extracted hints, verify before parallel dispatch'
+- at: 2027-01-02 13:18
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2027-01-02 13:18
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-02 13:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    side, until, validate)'
+- at: 2027-01-02 13:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''iteration-ci-failure-catalog-source-gh-r-c3a4ab'' (review/done
+    shares c3a4ab, endpoint, list, source)'
+- at: 2027-01-02 13:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares consumer, gen,
+    human)'
+- at: 2027-01-02 13:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either, mcp)'
+- at: 2027-01-02 13:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devjev-colab-t4-sweep'' (backlog/idle shares auth, side)'
+- at: 2027-01-02 13:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    already, parent)'
+- at: 2027-01-02 13:18
+  from: chaba
+  text: auto-carded from iteration-ci-failure-catalog-source-gh-r-c3a4ab's spec_coverage gap — dispatch 20270102-125714-ops-3866-follow-up-the-dispatc
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20270102-125714-ops-3866-follow-up-the-dispatc.md)
+    carry the context
+ref: OPS-4052
