@@ -1,0 +1,88 @@
+title: 'Lab+Colab: thb-news-sentiment-llm-v2 backfill DONE + validated — modest real signal, third-construct proposal to Tony'
+subtitle: >-
+  OPS-2742 / card colab-pack-llm-scored-thb-set-news-senti-6ef514
+  steps 3-5; pack ran clean on T4 (2008/2008, 738d, 670s), validation
+  shows same-day corr -0.105 vs USD/THB (GDELT ~0) — beats
+  context-only but coincident-weighted; adoption decision carded to
+  Tony
+icon: newspaper
+
+decision:
+  summary: >
+    Step 3 (full backfill) landed on its own: the T4 lane arbiter
+    picked up thb-news-sentiment-llm-v2 after the 2027-01-01 submit
+    and ran it clean — 2008/2008 articles scored, 0 failures, 738
+    covered days (2024-01-01 -> 2026-12-31), 669.6s wall on Tesla T4,
+    Qwen3-8B NF4, verdict pass. Outputs pulled from
+    gdrive:ada-nest/packs/thb-news-sentiment-llm-v2/out/.
+
+    Step 4 validation (this session, research/
+    usdthb_sentiment_llm_eval.py — same zigzag/sent_mean/div_flag/
+    lagged-corr math as usdthb_sentiment_legs.py, LLM series as its
+    own construct):
+
+    - Daily corr vs USD/THB log returns, n~790: same-day -0.105
+      (fresh<=5d variant -0.110), lag-1 -0.094, lag+1 -0.044,
+      lag+-2 ~0. GDELT hist on the same script: all lags ~-0.02.
+      ~6.5x magnitude, correct sign (sent+ = baht bull = USD/THB
+      down), t~-3.0 p~0.003 — statistically real, economically ~1%
+      of variance.
+    - Lag asymmetry: returns predict NEXT-day sentiment (-0.094)
+      better than sentiment predicts next-day returns (-0.044) —
+      coincident/nowcast construct, not a predictor.
+    - Per-leg (22 zigzag legs since 2024-01): LLM 13 aligned / 7 DIV
+      / 2 no-signal = 65% correct-direction vs GDELT's 50/50 noise.
+      LLM sent_mean amplitude -0.47..+0.27 vs GDELT hovering ±0.05.
+    - Construct independence: corr(LLM, GDELT hist) = -0.058 on 705
+      shared days — orthogonal information, not a re-measure.
+
+    Verdict: BEATS context-only on the declared metric, modestly.
+    Report: docs/reports/usd-thb-llm-news-sentiment-validation-
+    2027-01-02.md.
+
+  step5: >
+    Spec step 5 reserves the adoption decision for Tony. Proposal
+    raised as a board request on the spec-gap card: adopt as a THIRD
+    construct (land news_sentiment_thb_llm.csv in the canonical
+    experiment data dir + keep the eval script), NOT as live-scorer
+    replacement — the live slot already belongs to the
+    gemini-2.5-flash-lite construct in news_sentiment_thb.csv
+    (OPS-2827) and the Colab path is batch backfill, not a daily
+    collector.
+
+verification:
+  - >-
+    rclone lsf gdrive:ada-nest/packs/thb-news-sentiment-llm-v2/ shows
+    done + out/{report.md,verdict.json,metrics.json,
+    daily_sentiment_thb.csv,article_scores.jsonl}; metrics.json:
+    scored=2008 failed=0 days=738 wall_s=669.6 device=Tesla T4.
+  - >-
+    uv run --with pandas --with numpy python
+    research/usdthb_sentiment_llm_eval.py --data <dir> --since
+    2024-01-01 reproduces the corr table + 22-leg table in the
+    report; baseline research/usdthb_sentiment_legs.py run on the
+    same data dir reproduces the GDELT/live comparison columns.
+  - >-
+    Article-score distribution checked: ternary {-1,0,+1}
+    (573/1104/331) — daily score granularity is coarse but matches
+    the lexicon contract.
+
+followups:
+  - "Tony decision (board request on
+    colab-pack-llm-scored-thb-set-news-senti-6ef514-spec-gap): adopt
+    as third construct / park / reject. If adopted: copy
+    daily_sentiment_thb.csv to experiments/gold-thb-usd-causality/
+    data/news_sentiment_thb_llm.csv on the canonical host (tony-dell
+    exec checkout) — data/ is gitignored and the tier is read-only,
+    so this dispatch could not land it."
+  - "If adopted, wire consumers: usdthb_sentiment_legs.py
+    load_sentiment() reads fixed filenames — add
+    news_sentiment_thb_llm.csv as a third (never-mixed) construct or
+    a --sentiment-file arg; sentiment_overlay_eval.py could then
+    re-test the overlay/gate question on the LLM construct."
+  - "Corpus gap: 358 zero-article days concentrated in early 2024
+    (RSS recall). If leg-level 2024 attribution matters, a second
+    corpus source (GDELT ngrams channel if unblocked, or Thai
+    outlet archives) would be needed — card only if Tony wants it."
+  - "OPS-3896 (validate-thb-news-sentiment-llm-v2-outpu-d54e33) is
+    satisfied by this work — commented on the card; close on review."
