@@ -1,0 +1,72 @@
+id: ada-camera-snapshot-go2rtc-fallback-on-vms-down
+title: 'ada_camera_snapshot: try go2rtc home-cam fallback when vms-snap is unreachable, not only on channel-miss'
+column: backlog
+updated: 2027-01-02 18:17
+brief: While xmeye-vms/vms-snap is archived on mn01 (card mn01-xmeye-vms-archived-2027-01-01), every ada_camera_snapshot
+  call fails 'service unreachable' — including home-cam asks ('coffee corner', 'c201', 'c100') whose go2rtc backend
+  on tony-dell is alive. The _cctv_grab fallback only runs on LookupError (404 channel-miss), never on service-down.
+priority: low
+tags:
+- ada
+- camera
+- resilience
+spec: 'In ada-voice backend/realtime_provider.py _camera_snapshot generic except branch (service unreachable/timeout,
+  NOT LookupError): before/alongside the stale_snapshot fallback, if the resolved channel name matches a known go2rtc/YouTube
+  cam (_CCTV_CAMS/_YT_CAMS keys in tool_runner/screens.py), run the _cctv_grab path — it is independent of vms-snap
+  (go2rtc :1984 on tony-dell via ADA_CCTV_SSH, yt-frame.sh). Do NOT blindly call _cctv_grab for arbitrary names:
+  unknown names fall through to _vms_publish which would hang ~150s on the dead shim''s 75s timeouts. Order suggestion:
+  known-cam -> _cctv_grab; otherwise stale_snapshot as today. Verify: with vms-snap down, ''coffee corner'' returns
+  a live go2rtc frame while ''guard view'' still returns the stale-frame or honest error. Found during audit-fail-ada-camera-snapshot
+  investigation (2027-01-02).'
+ansible: 'na: uncategorized — triage on first touch'
+ref: ADA-4055
+comms:
+- at: 2027-01-02 18:17
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-02 18:17
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-02 18:17
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-02 18:17
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): aihub-bridge-auth-token-activation (host:tony-dell);
+    aihub-eval-js-wedged-tab-auto-recovery-f-d76-spec-gap-8550b2 (host:tony-dell); conformance-board-pipeline-converge-card-assert-spec-gap
+    (host:mn01); kanban-commit-clean-tick-early-exit-skip-ba79d9-spec-gap (host:tony-dell) — auto-extracted hints,
+    verify before parallel dispatch'
+- at: 2027-01-02 18:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mn01-xmeye-vms-archived-2027-01-01'' (backlog/idle shares 2027,
+    archived, shim, snap, snapshot, vms)'
+- at: 2027-01-02 18:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''audit-fail-ada-camera-snapshot'' (doing/running shares 2027, camera,
+    snapshot)'
+- at: 2027-01-02 18:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-preupgrade-offsite-copies-no-prune-path'' (backlog/queued
+    shares 2027, match, snapshot)'
+- at: 2027-01-02 18:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
+    shares unreachable, view, while)'
+- at: 2027-01-02 18:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-macbook-magicdns-wedge-breaks-devin-4690ba'' (backlog/idle
+    shares error, fallback, resolved)'
+- at: 2027-01-02 18:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ai-kraut-8003-text-turns-hang-gemini-8ed72f'' (backlog/idle
+    shares fallback, hang)'
+- at: 2027-01-02 18:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-merge-proposals-cms-publish-hardening'' (backlog/queued
+    shares 404, publish)'
+- at: 2027-01-02 18:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''checkout-writer-audit-warn-burndown'' (backlog/idle shares 150,
+    branch)'
