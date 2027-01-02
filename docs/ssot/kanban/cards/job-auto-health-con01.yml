@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2027-01-02 07:27
+updated: 2027-01-02 09:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -19,11 +19,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: con01.'
 ref: OPS-2002
 comms:
-- at: 2026-12-16 10:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on con01: immich-slip-watch (Immich slip watcher (iPhone photos -> slip
-    classify -> gdrive filing)) — timer-no-next-elapse — journal: 816 attempt(s), 816 success(es), consec-fail=0'
-  req: jhs-con01-immich-slip-watch-new-e3
 - at: 2026-12-16 11:25
   from: chaba
   text: '[job-health-sweep] NEW failure on con01: embed-pool-capacity-con01 (Embed-pool capacity producer (con01
@@ -1121,6 +1116,15 @@ comms:
     consec-fail=1 — last error: ''{"ok": true, "job": "checkout-writer-audit-con01", "service_result": "exit-code",
     "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": "mddb'''
   req: jhs-con01-checkout-writer-audit-con01-new-e1
+- at: 2027-01-02 09:25
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on con01 (2 job(s)):
+
+    - audit-edge-upstreams: consecutive-failures:23 (consec=23, failing since 2027-01-01)
+
+    - checkout-writer-audit-con01: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing
+    since 2027-01-02)'
+  req: jhs-con01-summary-2027-01-02
 action:
   status: done
 spec_verified: '2026-12-29'
