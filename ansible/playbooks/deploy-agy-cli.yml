@@ -1,20 +1,52 @@
 ---
 # deploy-agy-cli.yml — distribute the controller's unmodified `agy` CLI
-# binary to Linux x86_64 runner hosts for AGY_LANES=1.
+# binary to the agy_hosts inventory group (hosts carrying the
+# AGY_LANES=1 runner lane — agy-lane.conf in host_vars
+# runner_lane_dropins; membership mirrors ssot.devnest-lanes.yml
+# lanes.antigravity).
 #
 # Checksum-gated: hosts already at the same binary are no-ops.
+#
+# Gated apply per ssot.ansible-change-procedure var_contract.gated_apply:
+# mutating tasks run only with -e deploy_agy_cli_apply=true plus card
+# traceability (-e card_id=<id> | card_ref=<ref> | agy_cli_card_id=<id>).
+# Plain --check/--limit runs (and any non-apply run) are read-only
+# preflight: controller binary + arch + pclmulqdq asserts only.
+# The pclmulqdq assert stays as a safety net for future agy_hosts
+# members — idc02's QEMU CPU lacks the flag and agy SIGILLs there
+# (docs/ssot/jobs/ops/2026-12-31-idc02-agy-cli-sigill.yml, OPS-3860).
+#
 # Usage (from repo root via scripts/ansible-run.sh):
-#   scripts/ansible-run.sh playbooks/deploy-agy-cli.yml --check --diff --limit con01,idc02
-#   scripts/ansible-run.sh playbooks/deploy-agy-cli.yml --limit con01,idc02
-- name: Deploy unmodified agy CLI binary to Linux x86_64 runners
-  hosts: all:!disabled:!macos:!phones
+#   scripts/ansible-run.sh playbooks/deploy-agy-cli.yml --check --diff
+#   scripts/ansible-run.sh playbooks/deploy-agy-cli.yml --check --diff -e deploy_agy_cli_apply=true
+#   scripts/ansible-run.sh playbooks/deploy-agy-cli.yml -e deploy_agy_cli_apply=true -e card_id=<id>
+#   scripts/ansible-run.sh playbooks/deploy-agy-cli.yml -e deploy_agy_cli_apply=true -e card_id=<id> --limit con01
+- name: Deploy unmodified agy CLI binary to agy_hosts (AGY_LANES=1 runners)
+  hosts: agy_hosts
   gather_facts: true
   become: false
   serial: 1
   any_errors_fatal: false
 
   vars:
+    deploy_agy_cli_apply: false
+    agy_cli_card_id: ""
     agy_src_bin: /home/tony/.local/bin/agy
+
+  pre_tasks:
+    - name: Require card traceability for a gated apply run
+      ansible.builtin.assert:
+        that:
+          - (agy_cli_card_id | default('') | length > 0) or card_id is defined or card_ref is defined
+        fail_msg: >-
+          Gated apply (-e deploy_agy_cli_apply=true) requires
+          traceability: re-run with -e card_id=<card>, -e card_ref=<ref>, or
+          -e agy_cli_card_id=<card> (ssot.ansible-change-procedure
+          gated_apply var contract).
+      when:
+        - deploy_agy_cli_apply | bool
+        - not ansible_check_mode
+      tags: [always]
 
   tasks:
     - name: Verify controller agy binary exists
@@ -47,6 +79,7 @@
         path: "{{ ansible_facts['user_dir'] }}/.local/bin"
         state: directory
         mode: "0755"
+      when: deploy_agy_cli_apply | bool
 
     - name: Deploy unmodified agy binary when drifted
       ansible.builtin.copy:
@@ -54,17 +87,22 @@
         dest: "{{ ansible_facts['user_dir'] }}/.local/bin/agy"
         mode: "0755"
       register: agy_copy
+      when: deploy_agy_cli_apply | bool
 
     - name: Probe installed agy version
       ansible.builtin.command:
         cmd: "{{ ansible_facts['user_dir'] }}/.local/bin/agy --version"
       register: agy_ver
       changed_when: false
-      when: not ansible_check_mode
+      when:
+        - deploy_agy_cli_apply | bool
+        - not ansible_check_mode
 
     - name: Report agy version
       ansible.builtin.debug:
         msg: >-
           {{ inventory_hostname }}: agy {{ agy_ver.stdout | trim }}
           (changed={{ agy_copy.changed }})
-      when: not ansible_check_mode
+      when:
+        - deploy_agy_cli_apply | bool
+        - not ansible_check_mode
