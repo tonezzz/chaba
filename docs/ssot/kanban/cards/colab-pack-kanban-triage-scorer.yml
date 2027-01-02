@@ -1,7 +1,7 @@
 id: colab-pack-kanban-triage-scorer
 title: 'Colab pack: nightly LLM triage-scoring of kanban backlog'
 column: backlog
-updated: 2027-01-02 07:31
+updated: 2027-01-02 10:32
 priority: medium
 spec: 'Wave item under KNB-3724 (colab-pack-wave-backlog-gpu-llm-cards). Idea (Tony 2026-12-31): batch-score the
   ~236-card backlog with an open-weight LLM on the Colab T4 lane — dispatchability/readiness, executor fit, collision
@@ -608,16 +608,23 @@ comms:
 - at: 2027-01-02 07:31
   from: chaba
   text: 'tony-omen retry backoff: fail 2/3 — next claim not before 01-02 08:31'
+- at: 2027-01-02 10:31
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2027-01-02 10:32
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 spec_verified: '2026-12-31'
 action:
   type: dispatch
-  status: failed
-  queued_at: 1798828012
+  status: queued
+  queued_at: 1798860673
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 2
+  attempts: 0
   last_failure: 'exit=1 evin-task-20270102-073053-wave-item-under-knb-3724-colab.service: Failed with result ''exit-code''.
     | devin-task-20270102-073053-wave-item-under-knb-3724-colab.service: Consumed 3.730s CPU time over 3.850s wall
     clock time, 184.3M memory peak.'
@@ -625,10 +632,5 @@ action:
     stale_running: 2027-01-01 06:31
     verify_deferred: 2027-01-01 06:31
   host: tony-omen
-  result: 'exit=1 evin-task-20270102-073053-wave-item-under-knb-3724-colab.service: Failed with result ''exit-code''.
-    | devin-task-20270102-073053-wave-item-under-knb-3724-colab.service: Consumed 3.730s CPU time over 3.850s wall
-    clock time, 184.3M memory peak.'
-  runner: tony-omen
-  task_id: 20270102-073053-wave-item-under-knb-3724-colab
 claim:
   since: 2027-01-02 07:29
