@@ -1,0 +1,91 @@
+title: worktree drift fleet triage — audit-worktrees findings cleaned, codified, escalated
+date: 2027-01-02
+dispatch: 20270102-071745-source-reports-ansible-benchma
+card: worktree-drift-fix-fleet
+ref: AUD-3947
+scope: |
+  Triage of reports/ansible-benchmark/worktrees/<host>.yml from the latest
+  audit-worktrees run (ts 2027-01-01T23:57Z). Spec's worst-offender numbers
+  were partly stale vs the fresh run: idc03 chaba-served dirty was 56 (not
+  619), ada-ocb no longer exists on idc02, idc03 exec WIP was 195 paths.
+
+what_changed: |
+  Remote cleanup (all reversible, nothing pushed):
+  - idc03 ~/CascadeProjects/chaba (exec): 181-file tracked WIP committed to
+    local branch rescue/idc03-exec-wip-1798849588 (commit 81b0f1c0ae1) +
+    thin bundle reports/ansible-benchmark/repo-sync-recover/idc03/
+    rescue-idc03-exec-wip-1798849588.bundle (82K). Push blocked by
+    dispatch-guard — branch stays local for merge-sweep/operator.
+    Untracked junk (.bak/.orig/.local-conflict/editor-backs, dedup-whale
+    55M report dir) moved to ~/var/chaba/quarantine/idc03-exec-20270102/.
+    Remaining dirt: 2 evals/opencode-lane promotion-review files (declared).
+  - idc03 ~/CascadeProjects/chaba-tony-dell (served, THE WRITER): 34
+    untracked paths triaged — backups/asides/stale litellm unit drafts +
+    9 content reports quarantined to ~/var/chaba/quarantine/idc03-served-
+    20270102/ (commit-or-discard card KNB-4029); out/ + .render-state-board2
+    declared as generated noise. install-hooks.sh --role served armed
+    core.hooksPath=.husky (was missing → audit [warn]).
+  - idc03 ~/CascadeProjects/chaba-kanban-sync: editor-backup ~ file removed.
+  - tony-dell ~/CascadeProjects/chaba (exec): role marker restamped
+    branch -> exec via install-hooks.sh --role exec (was [fail]).
+  - tony-dell ~/CascadeProjects/chaba-phone (app repo, remote
+    tony-omen:chaba-phone): ~15 files uncommitted WIP (Kotlin agents +
+    tests, touched 2026-01-01 eve) rescued to local branch
+    rescue/tony-dell-phone-wip-1798849940 (commit db3aeae) + bundle
+    ~/var/chaba/rescue-bundles/chaba-phone-rescue-1798849940.bundle;
+    review card OPS-4030.
+  - con01/tony-omen ada-voice: git pull --ff-only (163 and 22 commits);
+    idc02 ada-voice already current — its 2037-file untracked android/
+    Capacitor scaffold disappeared mid-triage (another session's cleanup;
+    all untracked generated output, no tracked loss).
+  - chaba-repo-sync.service started on con01/idc02/tony-omen: exec
+    checkouts converged 58-60 behind -> 0/0.
+  - tony-dell chaba-tony-dell mirror self-converged to 0 behind.
+  - Stale chaba-phone.yml report (ts 2026-12-27, pre-phones-exclusion)
+    deleted — phone is correctly excluded via !phones + offline_ok.
+
+code_changes: |
+  (this worktree — audit-worktrees.yml + worktree-audit.j2)
+  - probe strip() bug: sh() stdout.strip() ate the leading space of the
+    FIRST `git status --porcelain` line (the XY status field), truncating
+    the first reported path by one char ('docs/...' -> 'ocs/...') and
+    breaking allowed_dirty matching for it. Fixed with keep=True on the
+    status call only.
+  - allowed_dirty per-checkout now EXTENDS allowed_dirty_default instead
+    of replacing it (declared checkouts were silently losing
+    reports//logs//systemd/generated/ noise coverage).
+  - served-ness derived from effective declared_role (per-host via
+    wt_role_overrides) instead of path-global policy flag — tony-dell's
+    chaba-tony-dell is a readonly mirror, idc03's is the writer; the old
+    code [fail]ed the mirror for 2 dirty state.json paths.
+  - dispatch worktrees (dispatch-wt-*, dispatch-scratch, dispatch/*
+    branches) classified ephemeral: significant-dirty reports [info]
+    not [warn] — leftover files are sweep-backlog (card OPS-4027).
+  - per-checkout behind_warn override (chaba-vault = 100000: it is a
+    working memory store 1844 behind whose docs/ada-memory/** dirt is its
+    job; git freshness owned by repo-sync-recover attention — card
+    OPS-4026 for the real sync strategy).
+  - hooks warn scoped to declared_role in exec/served/readonly — job/
+    dispatch checkouts commit freely by design.
+  - wt_policy: chaba-vault + chaba-kanban-sync (role job) and ada-voice
+    (no role, android//ios//node_modules//dist/ allowed) declared;
+    allowed_dirty_default gained generated-output prefixes observed
+    fleet-wide (docs/reports/, evals/opencode-lane/reports/,
+    docs/ssot/jobs/kanban/, experiments/*/out|live|reports, generated/,
+    out/, stacks/web/public/, ssot.health.home.apps.yml).
+
+follow_ups: |
+  - OPS-4026 chaba-vault-git-sync-strategy (queued)
+  - OPS-4027 stale-dispatch-worktree-sweep (queued)
+  - OPS-4028 exec-checkout-generated-output-commit-path (queued)
+  - KNB-4029 served-quarantined-reports-review (triage)
+  - OPS-4030 phone-app-wip-rescue-review (triage)
+  - idc03 chaba-served ahead=11 unpushed: transient kanban-commit churn,
+    self-resolves on next push tick.
+  - Exec-checkout behind warns converged to 0 via repo-sync this session;
+    remaining behind drift is the normal sync cadence.
+
+verification: |
+  Fresh audit-worktrees run required to confirm — expected: no [fail]
+  (served clean, marker fixed, phone report gone), warns only where
+  declared (vault behind suppressed, exec behind <= sync lag).

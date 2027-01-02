@@ -40,11 +40,14 @@
 {%     elif (wt.ahead | default(0)) | int > 0 -%}
 {%       set _ = wf.append('[info] ' ~ wt.ahead ~ ' unpushed commit(s)') -%}
 {%     endif -%}
-{%     if (wt.behind | default(0)) | int > behind_warn -%}
+{%     set cwb = (wt.behind_warn | default(behind_warn, true)) | int -%}
+{%     if (wt.behind | default(0)) | int > cwb -%}
 {%       set lvl = '[info]' if not wt.declared else '[warn]' -%}
 {%       set _ = wf.append(lvl ~ ' ' ~ wt.behind ~ ' commit(s) behind ' ~ wt.upstream) -%}
 {%     endif -%}
-{%     if not wt.hooks and wt.declared -%}
+{# hooks matter where commit-blocking is the enforcement (exec/served/readonly);
+   job/dispatch/branch checkouts commit freely by design. #}
+{%     if not wt.hooks and wt.declared_role in ['exec', 'served', 'readonly'] -%}
 {%       set _ = wf.append('[warn] no core.hooksPath (run scripts/install-hooks.sh)') -%}
 {%     endif -%}
 {%     if wt.inbox_dirty | default(0) > 0 and not wt.served -%}
@@ -53,7 +56,12 @@
 {%     endif -%}
 {%     if wt.significant_count | default(0) > 0 -%}
 {%       set first = (wt.significant[0].path | default('?')) if wt.significant else '?' -%}
-{%       set _ = wf.append('[warn] ' ~ wt.significant_count ~ ' significant dirty path(s), e.g. ' ~ first) -%}
+{# ephemeral dispatch worktrees: leftover files are sweep-backlog, info not warn #}
+{%       if wt.ephemeral -%}
+{%         set _ = wf.append('[info] ' ~ wt.significant_count ~ ' significant dirty path(s) in ephemeral worktree, e.g. ' ~ first) -%}
+{%       else -%}
+{%         set _ = wf.append('[warn] ' ~ wt.significant_count ~ ' significant dirty path(s), e.g. ' ~ first) -%}
+{%       endif -%}
 {%     endif -%}
 {%     if wt.prunable -%}
 {%       set _ = wf.append('[warn] stale worktree registration (prunable) — git worktree prune needed') -%}
@@ -82,6 +90,7 @@
                                 'noise_count': wt.noise_count | default(0),
                                 'inbox_dirty': wt.inbox_dirty | default(0),
                                 'prunable': wt.prunable, 'locked': wt.locked,
+                                'ephemeral': wt.ephemeral | default(false),
                                 'significant': wt.significant | default([]),
                                 'noise': wt.noise | default([]),
                                 'verdict': vns.verdict}) -%}
