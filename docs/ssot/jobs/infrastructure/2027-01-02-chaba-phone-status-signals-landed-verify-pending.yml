@@ -66,3 +66,21 @@ verify_hints: |
     uptime/last_gps/agents{...}/control/heartbeat/screen_capture/
     mic_gated/earpiece/dcim/log_tail.
   - Phone state: GET https://idc03.taila0626a.ts.net:10000/phone-status
+
+reverify_2027-01-02-1238: |
+  Spec-gap dispatch 25700102-123746 (tony-dell) re-checked live state —
+  blockers unchanged:
+  - origin/main moved to 61ae3c5 (adb side-install floor patch, landed
+    ~12:30 via chaba-phone-parallel-session-collisions spec-gap); still
+    contains 6be6864+6ae16f1+ba5a9ba — land-on-main stays DONE.
+  - version.json still 0.9.137+bb472ab (builtAt 2027-01-01T03:45Z) —
+    no post-ba5a9ba publish yet.
+  - /phone-status: app hb ~54ks stale, ssh fail ~54ks, tailnet_up=no.
+  - Direct probes: curl http://100.92.65.6:8001/status times out;
+    LAN sweep of 192.168.2.0/24 :8001 found only unrelated FastAPI
+    "Sensor Reader" services (.84/.86) — phone not on home LAN either.
+  - NOTE: scripts/remote-smoke.py fetches /status post-publish but only
+    records version/version_code/ok/persona/ws_state — it does NOT
+    assert the enriched fields (agents{}/service_running/dcim). The
+    on-device verify still needs a manual payload check (or a
+    remote-smoke extension — carded separately).
