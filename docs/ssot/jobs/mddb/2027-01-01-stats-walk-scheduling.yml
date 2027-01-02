@@ -12,11 +12,11 @@ icon: database-clock
 card: mddb-fork-stats-walk-scheduling
 date: 2027-01-01
 ref: MEM-2941
-status: deployed-verify-in-progress
+status: deployed-verified
 owner: devin
 repo: mddb-fork (github.com/tonezzz/mddb)
 branch: feat/stats-walk-scheduling
-commit: 610733e2
+commit: 9adf97ee  # deployed; same tree as 610733e2 (git-am re-creation, dispatch push-block)
 base: 5bd0ade1 (fork/fix/delete-batch-benchmem3288 tip = deployed
   localhost/mddb:2.19.16-deletebatch on idc03 mddb-cms :11027)
 patch: docs/ssot/jobs/mddb/2027-01-01-stats-walk-scheduling.patch
@@ -104,10 +104,20 @@ deploy_executed_20270102:
     deadline, window still closed) still silent with statsPending=true
     under repeated /v1/stats demand: warmup suppression AND window
     deferral of demand walks both verified live. Under the old image the
-    same demand walked at 11:35:11, ~5.5min post-ready.
+    same demand walked at 11:35:11, ~5.5min post-ready. Window opened
+    17:30: deferred walk fired and completed 17:34:41 took=4m41s
+    nextAfter=24h0m0s (gate-aware statsNextWalkIn; 24h TTL lands inside
+    tomorrow's window so 24h is correct); /v1/stats then served the real
+    snapshot (totalDocuments=1006121).
   verify_phase2_prod_window: >-
-    Restart #2 with MDDB_STATS_WINDOW=02:00-05:00 — pending at time of
-    writing; warmup-silence check + deferred walk armed for 02:00.
+    Restart #2 17:37:08+07 with MDDB_STATS_WINDOW=02:00-05:00 (final
+    prod env, matches canonical stacks quadlet). ready 17:37:09, vector
+    index loaded 17:37:20 (11.5s), /v1/health healthy, /v1/stats
+    statsPending=true. At 18:01:39 (~24.5min post-boot, ~9.5min past the
+    warmup deadline, window closed until 02:00): journal still ZERO
+    stats-walk lines, statsPending still true — warmup suppression and
+    window deferral re-verified on the production config; deferred walk
+    armed for 02:00+07 tonight.
 
 deploy_gate: |
   Deployed 2027-01-02 by spec-gap dispatch (see deploy_executed_20270102).
