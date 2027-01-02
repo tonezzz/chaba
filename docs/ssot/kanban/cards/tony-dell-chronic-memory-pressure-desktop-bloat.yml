@@ -34,10 +34,6 @@ action:
   runner: idc02
   task_id: 20270102-070434-decision-card-for-tony-options
 comms:
-- at: 2027-01-01 02:50
-  from: chaba
-  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-31T20:17:34Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2027-01-01 03:17
   from: chaba
   text: 'tony-macbook defers: staggered release window (~265s left)'
@@ -720,7 +716,40 @@ comms:
     x55. omen already runs chaba-phone builds (JDK17+SDK+gradle caches, last APK 01-01); idc02 is CPU-saturated
     (4c, PSI cpu avg60=9.5) — poor build target. Analysis: docs/reports/2026-01-02-tony-dell-memory-pressure-options.md.
     Raising decision request next.'
+- at: 2027-01-02 07:08
+  from: devin
+  text: 'raised request tony-dell-memory-pressure-is-workload-bo-7cf1cf: tony-dell memory pressure is workload-bound
+    (parent card OPS-3369, you answered close/no-action 12-31). Fresh evidence +'
 ref: OPS-3856
 claim:
   since: 2027-01-02 07:03
   session: 20270102-070434-decision-card-for-tony-options
+requests:
+- id: tony-dell-memory-pressure-is-workload-bo-7cf1cf
+  ask: 'tony-dell memory pressure is workload-bound (parent card OPS-3369, you answered close/no-action 12-31).
+    Fresh evidence + full analysis: docs/reports/2026-01-02-tony-dell-memory-pressure-options.md. Which lever(s)
+    should we pull? Builds are the proven burst driver (load~20/PSI~9 during gradle); stale agy hubs + 33h devin-desktop
+    renderer + 55 chrome are the chronic accumulator; swap config already sane; netdata used_swap warn fires continuously
+    at ~87%.'
+  status: open
+  at: 2027-01-02 07:08
+  from: devin
+  options:
+  - id: a-builds-to-omen
+    label: '(a) Route chaba-phone gradle builds to tony-omen only — toolchain already there (JDK17+SDK+gradle caches,
+      last APK 01-01); dell stays desktop-only. idc02 rejected: 4c, CPU-saturated.'
+  - id: b-hygiene-policy
+    label: '(b) Desktop hygiene policy — you decide what stays resident; then periodic restart of IDEs/renderers
+      + close stale agy hubs (2 found: 67h/39h old, ~340MB). No auto-kill without your list.'
+  - id: c-zram-swap
+    label: (c) zram/zswap tuning or swap file review — config already sane (zram 8G zstd prio100 + nvme 8G, swappiness=10,
+      zswap on); marginal upside only.
+  - id: d-netdata-dell
+    label: (d) Reduce Netdata sensitivity for dell only — /etc/netdata/health.d override raising used_swap warn
+      80->95; oom_kill/ram_in_use stay armed. Noise trim, not pressure relief.
+  - id: a-plus-b
+    label: '(a)+(b) bundle — builds off dell AND hygiene policy for resident desktop procs (recommended: covers
+      both burst and chronic modes)'
+  - id: no-action
+    label: No action — monitor only (echoes your 12-31 answer on the parent card)
+  suggested: a-plus-b
