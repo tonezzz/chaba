@@ -1,0 +1,112 @@
+id: conformance-board-pipeline-converge-card-assert
+title: 'conformance: board-pipeline-converge.yml gated apply lacks card_id/card_ref assert'
+column: backlog
+updated: 2027-01-02 09:53
+tags:
+- conformance
+- ansible
+- gated-apply
+spec: 'Conformance verdict drift on ansible/playbooks/board-pipeline-converge.yml (OPS-3866 companion to audit-board-pipeline.yml;
+  verdict docs/reports/conformance/verdicts/ansible-playbooks-board-pipeline-converge-yml.json).
+
+
+  Finding: the playbook gates all mutations on board_pipeline_apply=true (default false, detect-only) — good — but
+  the gated apply has NO card-traceability assert. ssot.ansible-change-procedure.yml var_contract.gated_apply requires
+  [card_id, card_ref, ''<playbook>_approved''] and prep_plan_apply_verify stage apply lists ''card_id or card_ref
+  (traceability)'' as required; the header even documents card_id as ''Optional''. A gated run restarts chaba-board-api.service
+  and kicks kanban-commit.service — real git mutations on the idc03 served checkout (single-writer path) — with
+  zero board traceability.
+
+
+  Fix (mirror chrome-memory-saver.yml commit ebcb81fbad3 / mn01-base.yml):
+
+  1. Add vars board_pipeline_card_id: "" alongside board_pipeline_apply.
+
+  2. Add pre_tasks assert ''Require card traceability for a gated apply run'': that card_id is defined or card_ref
+  is defined or board_pipeline_card_id | length > 0; when: board_pipeline_apply|bool and not ansible_check_mode;
+  tags [always].
+
+  3. Update usage header: -e board_pipeline_apply=true -e card_id=<card> (drop ''Optional'').
+
+  4. Optionally register both board-pipeline playbooks in playbook_registry.
+
+
+  Verify: ansible-playbook --syntax-check --check playbooks/board-pipeline-converge.yml rc=0 from ansible/ on the
+  controller; --check -e board_pipeline_apply=true (no card) still previews; apply without card vars fails the assert.'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798858408
+  touched_paths:
+  - ansible/playbooks/board-pipeline-converge.yml
+  - docs/reports/conformance/verdicts/ansible-playbooks-board-pipeline-converge-yml.json
+  - host:idc03
+  - host:mn01
+  - playbooks/board-pipeline-converge.yml
+  executor: antigravity
+  executor_source: queue
+comms:
+- at: 2027-01-02 09:53
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2027-01-02 09:53
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=antigravity
+- at: 2027-01-02 09:53
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-02 09:53
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-02 09:53
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-02 09:53
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-02 09:53
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); chaba-vault-git-sync-strategy (host:idc03);
+    conformance-deploy-agy-cli-scope-gate (host:idc03, host:mn01) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2027-01-02 09:53
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-02 09:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares alway,
+    mode, mutation, writer)'
+- at: 2027-01-02 09:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-host-roles-missing-fleet-servers-20261230'' (backlog/idle
+    shares alway, preview)'
+- at: 2027-01-02 09:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-gated-apply-card-asserts-spec-gap'' (backlog/queued
+    shares apply, assert, verdict)'
+- at: 2027-01-02 09:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-lib-bench-ungated-staging'' (backlog/idle shares controller,
+    default, task)'
+- at: 2027-01-02 09:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares document,
+    procedure, require)'
+- at: 2027-01-02 09:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-gated-apply-card-asserts'' (review/done shares apply,
+    assert)'
+- at: 2027-01-02 09:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lane-env-lint-required-var-schema-reacha-1f2efe'' (backlog/idle
+    shares required, var)'
+- at: 2027-01-02 09:53
+  from: chaba
+  text: 'idc03 defers: executor=antigravity declared but this runner can''t serve it (AGY_LANES=0) — the card stays
+    queued for an Antigravity-capable runner; it will never silently fall back to devin'
+ref: KNB-4040
