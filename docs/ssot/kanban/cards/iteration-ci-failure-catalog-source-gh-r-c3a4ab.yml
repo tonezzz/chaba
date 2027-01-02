@@ -1,7 +1,7 @@
 id: iteration-ci-failure-catalog-source-gh-r-c3a4ab
 title: 'iteration: CI-failure catalog source — gh run list vs board-api endpoint'
 column: doing
-updated: 2027-01-02 12:57
+updated: 2027-01-02 13:06
 priority: medium
 tags:
 - iteration
@@ -735,6 +735,13 @@ comms:
     is served from idc02 web-srv, which rsyncs the idc03 SE; The job''s exec checkout (~/CascadeProjects/chaba)
     lags origin/master between rep; mn01''s github_deploy key is chaba-scoped (push to tonezzz/mddb denied); mddb-for;
     A dispatch card whose spec ends with ''deploy after merge'' but'
+- at: 2027-01-02 13:06
+  from: devin
+  text: 'attempt 2: root-caused why ci-finding never fired on the canonical ledger — gh was user-local at ~/.local/bin/gh
+    on idc03 but systemd user PATH lacks ~/.local/bin, so every shadow tick degraded ci_failures=missing binary.
+    Fixed via env PATH pin in ssot.jobs.yml (same class as chaba-audit node PATH pin; %h does NOT expand in Environment=
+    — literal /home/tony used). Unit installed live on idc03; tick 343 ci_failures ok:true rc=0. Also widened collect:
+    unfiltered --limit 30 only reached ~1-2h of ru'
 ref: OPS-3930
 spec_verified: '2027-01-01'
 claim:
