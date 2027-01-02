@@ -47,6 +47,7 @@
   hosts: devin_desktop_hosts
   gather_facts: true
   become: false
+  ignore_unreachable: true
   vars:
     triage_apply: false
     report_root: "{{ playbook_dir }}/../../reports/ansible-benchmark/devin-desktop-triage"
@@ -67,6 +68,10 @@
       changed_when: false
       check_mode: false
       failed_when: "'TRIAGE_JSON:' not in (triage_raw.stdout | default(''))"
+
+    - name: Skip unreachable hosts
+      ansible.builtin.meta: end_host
+      when: triage_raw is unreachable
 
     - name: Parse the verdict
       ansible.builtin.set_fact:
