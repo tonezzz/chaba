@@ -52,7 +52,12 @@ decision:
     spec-gap (base origin/main 61254b7), delivered as format-patch
     docs/reports/2027-01-01-chaba-phone-parallel-collisions-floor.patch
     — pending operator `git am` + push (dispatch cannot push
-    chaba-phone).
+    chaba-phone). APPLIED 2027-01-02: spec-gap dispatch 20270102-122729
+    ran `git am` on tony-dell's chaba-phone checkout and pushed —
+    chaba-phone main is now 61ae3c5 (origin/main verified), per Tony's
+    answered request 'Apply: git am the patch on chaba-phone main +
+    push' (2026-01-01). publish-apk.sh was untouched upstream since the
+    patch base so it applied clean on ba5a9ba.
   rejected:
     - "Doing nothing beyond publish-apk.sh monotonicity: monotonic vc
       prevents VERSION_DOWNGRADE but does not stop push rejections or
@@ -95,11 +100,12 @@ verification:
     overlap). Live channel verified: version.json vc134 served at
     :8447; floor.json lands in the same served dir on idc03.
   pending: >-
-    Operator apply: `git am` the patch on chaba-phone main (or cherry-
-    pick 733f083 from the dispatch scratch clone), push, then first
-    real adb-install.sh run writes floor.json. Until applied, bare
-    `adb install -r` side-installs still leave the heartbeat blind
-    window — convention is procedural only.
+    First real `scripts/adb-install.sh` run writes floor.json on idc03
+    (chaba-phone main 61ae3c5, pushed 2027-01-02); next publish-apk.sh
+    then floors at max(version.json, floor.json, phone-reality
+    heartbeat). Until a side-install goes through the wrapper, bare
+    `adb install -r` still leaves the heartbeat blind window —
+    convention is procedural until the release session adopts it.
 
 re_enable_runbook: >-
   If collisions recur despite serialization: (1) check whether the two
