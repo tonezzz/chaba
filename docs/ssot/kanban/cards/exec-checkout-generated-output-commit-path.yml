@@ -1,7 +1,7 @@
 id: exec-checkout-generated-output-commit-path
 title: 'Exec checkouts: generated output has no commit path (accumulates untracked forever)'
-column: backlog
-updated: 2027-01-02 07:36
+column: doing
+updated: 2027-01-02 07:37
 spec: 'spec: exec-role checkouts cannot commit (pre-commit blocks), and nothing sweeps their generated output, so
   it piles up untracked: evals/opencode-lane/reports/*promotion-review*, docs/reports/assessments + vi-scoreboard
   + trading-strategy-eval outputs, docs/ssot/jobs/kanban/*lesson-qc.yml daily trails, experiments/*/out|live|reports,
@@ -19,11 +19,14 @@ action:
   - evals/opencode-lane/reports
   - host:mn01
   - host:tony-omen
-  status: queued
+  status: running
   queued_at: 1798850207
   task_class: report_triage
   executor: antigravity
   executor_source: queue
+  runner: con01
+  repo: chaba
+  attempts: 1
 ansible: 'na: uncategorized — triage on first touch'
 comms:
 - at: 2027-01-02 07:36
@@ -84,5 +87,13 @@ comms:
   from: tony
   text: 'card stamped: spec_verified=2027-01-02 by tony: all referenced paths verified live during worktree-drift-fix-fleet
     triage'
+- at: 2027-01-02 07:37
+  from: con01
+  text: claimed
+- at: 2027-01-02 07:37
+  from: chaba
+  text: 'tony-dell defers: {"error": "not claimable (status=running)"}'
 ref: OPS-4028
 spec_verified: '2027-01-02'
+claim:
+  since: 2027-01-02 07:37
