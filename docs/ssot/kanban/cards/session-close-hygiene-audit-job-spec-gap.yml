@@ -1,0 +1,122 @@
+id: session-close-hygiene-audit-job-spec-gap
+title: 'session-close-hygiene-audit-job: spec-gap remainder (2 item(s))'
+column: backlog
+updated: 2027-01-02 10:04
+brief: 'Auto-carded by merge-sweep: dispatch 20270102-085847-goal-finish-and-close-tidy-up- covered only part of
+  session-close-hygiene-audit-job''s spec — these items were declared not-done/partial in its outcome doc.'
+ansible: 'na: uncategorized — triage on first touch'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of session-close-hygiene-audit-job — spec_coverage gap declared by dispatch 20270102-085847-goal-finish-and-close-tidy-up-
+  (outcome doc dispatch-outcome-20270102-085847-goal-finish-and-close-tidy-up-.md).
+
+  Parent card: docs/ssot/kanban/cards/session-close-hygiene-audit-job.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=session-close-hygiene-audit-job sig=42593ab83ea8c75a run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - DONE WHEN: reuse git-worktree-gc.sh --report-mode, worktree-prune-audit.timer pattern, board-api /inbox
+
+  - Job-card install evidence (auto_done_when: committed timer + service_active)
+
+
+  --- parent spec (context) ---
+
+  GOAL: finish-and-close tidy-up (PRs #683/#691/#695) only runs when a session closes properly — crashed/context-limited/abandoned
+  sessions leave worktrees, stashes, .local-conflict-* artifacts, exec-checkout strays, and stale canonical docs
+  invisible. Build a periodic audit that sweeps for exactly that litter and cards anomalies.
+
+
+  SCOPE (from 2027-01-01 weak-point audit):
+
+  1. Per-host sweep (tony_dell, idc03, tony_omen, mn01, kk_macbook): git stash list count + age, .local-conflict-*
+  file count, untracked non-job files in exec checkouts, worktree count vs live-session guard.
+
+  2. worktree-gc coverage holes: repos NOT in WT_GC_REPOS static list and worktrees outside ~/CascadeProjects/ escape
+  GC — extend discovery or audit-report the gap. WT_GC_LIVE_HOURS=24 means sessions idle >24h lose cwd protection.
+
+  3. Canonical-doc drift: spot-check that benchnest/SSOT ref docs match latest merged PRs (the consolidation doc
+  drifted a day before manual patch).
+
+  4. Remote-side leftovers: SSH-spawned processes/tunnels/tmux/systemd-run units started by sessions.
+
+
+  DONE WHEN: a declared ssot.jobs.yml job (daily or weekly, zero-cost deterministic) runs the audit on all session-capable
+  hosts, emits focus-inbox/card only on anomalies (noise policy — silence when clean), and a card exists for each
+  recurring finding class. Reuse git-worktree-gc.sh --report-mode, worktree-prune-audit.timer pattern, and board-api
+  /inbox for signals.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/kanban/cards/session-close-hygiene-audit-job.yml
+  - host:idc03
+  - host:mn01
+  status: queued
+  queued_at: 1798859061
+  task_class: verify_only
+  executor: antigravity
+  executor_source: queue
+comms:
+- at: 2027-01-02 10:04
+  from: chaba
+  text: auto-routed to executor=antigravity (task_class=verify_only; claude pool unavailable)
+- at: 2027-01-02 10:04
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-02 10:04
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-02 10:04
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-02 10:04
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); chaba-vault-git-sync-strategy (host:idc03);
+    conformance-deploy-agy-cli-scope-gate (host:idc03, host:mn01) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2027-01-02 10:04
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-02 10:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''remote-session-leftovers-sweep'' (backlog/queued shares leftover,
+    remote, side, ssh, tmux, tunnel)'
+- at: 2027-01-02 10:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''session-close-hygiene-audit-job'' (review/done shares finish, litter,
+    periodic, worktree)'
+- at: 2027-01-02 10:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    pattern, side)'
+- at: 2027-01-02 10:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''checkout-untracked-artifact-hygiene'' (backlog/idle shares litter,
+    prs, untracked)'
+- at: 2027-01-02 10:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''session-stash-litter-cleanup'' (backlog/queued shares exec, litter,
+    stash)'
+- at: 2027-01-02 10:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares outside, scope)'
+- at: 2027-01-02 10:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-app-output-keyword-selfmatch'' (backlog/idle shares
+    match, noise)'
+- at: 2027-01-02 10:04
+  from: chaba
+  text: auto-carded from session-close-hygiene-audit-job's spec_coverage gap — dispatch 20270102-085847-goal-finish-and-close-tidy-up-
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20270102-085847-goal-finish-and-close-tidy-up-.md)
+    carry the context
+ref: OPS-4042
