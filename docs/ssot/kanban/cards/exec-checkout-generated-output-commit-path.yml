@@ -1,7 +1,7 @@
 id: exec-checkout-generated-output-commit-path
 title: 'Exec checkouts: generated output has no commit path (accumulates untracked forever)'
-column: doing
-updated: 2027-01-02 07:39
+column: review
+updated: 2027-01-02 07:46
 spec: 'spec: exec-role checkouts cannot commit (pre-commit blocks), and nothing sweeps their generated output, so
   it piles up untracked: evals/opencode-lane/reports/*promotion-review*, docs/reports/assessments + vi-scoreboard
   + trading-strategy-eval outputs, docs/ssot/jobs/kanban/*lesson-qc.yml daily trails, experiments/*/out|live|reports,
@@ -19,7 +19,7 @@ action:
   - evals/opencode-lane/reports
   - host:mn01
   - host:tony-omen
-  status: running
+  status: done
   queued_at: 1798850207
   task_class: report_triage
   executor: antigravity
@@ -28,6 +28,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20270102-073809-spec-exec-role-checkouts-canno
+  result: 'exit=0 15147,"num_turns":1,"usage":{"input_tokens":69169,"output_tokens":7728,"thinking_tokens":3161,"cache_read_tokens":488888,"total_tokens":76897}}}
+    | devin-task-20270102-073809-spec-exec-role-checkouts-canno.service: Consumed 15.575s CPU time.'
+  verified: true
 ansible: 'na: uncategorized — triage on first touch'
 comms:
 - at: 2027-01-02 07:36
@@ -114,8 +117,14 @@ comms:
     to check <gitdir>/chaba-role and write reports/lesson-qc-<date>.yml on exec/readonly/job checkouts (6/6 tests
     pass). Outcome in dispatch-outcome-20270102-073809-spec-exec-role-checkouts-canno.md; remaining writers marked
     not-done in spec_coverage.'
+- at: 2027-01-02 07:46
+  from: con01
+  text: 'finished (ok): exit=0 15147,"num_turns":1,"usage":{"input_tokens":69169,"output_tokens":7728,"thinking_tokens":3161,"cache_read_tokens"'
+- at: 2027-01-02 07:46
+  from: chaba
+  text: ran under executor=antigravity model=gemini-4-hydrogen-low
 ref: OPS-4028
 spec_verified: '2027-01-02'
 claim:
   since: 2027-01-02 07:37
-  session: 20270102-073809-spec-exec-role-checkouts-canno
+review_kind: verify
