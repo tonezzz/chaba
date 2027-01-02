@@ -1,0 +1,88 @@
+id: 2026-01-02-phone-termux-sshd-flap-evidence
+title: chaba-phone — 2026-12-30 sshd-flap evidence run; phone went fully dark 2027-01-01 21:36 +07 (whole-device event, not a Termux flap)
+date: 2027-01-02
+card: phone-termux-sshd-flap-recurrence
+dispatch: 20270102-084049-evidence-2026-12-30-phone-stat
+status: blocked-on-device — no remote recovery path exists while tailnet+adb+app heartbeat are all dead
+
+evidence: |
+  Live probes ~08:40 +07 (dispatch host idc02, watchdog status via
+  board-api /phone-status written by idc03 phone-watchdog v3.12):
+
+  - watchdog: mode=guard locked=no ssh=fail ssh_fail_age_s=39687
+    tailnet_up=no adb_endpoint="" app_heartbeat_age_s=39931 stale=true
+    outage_active=false (alert path requires tailnet_up=yes — see gap note)
+  - app last report (mtime ~21:35 +07): version 0.9.137+bb472ab vc137,
+    ws_state=down, battery 86% discharging, battery_exempt=true,
+    net=wifi, uptime_s=29938 (~8.3h)
+  - tailscale status: chaba-phone 100.92.65.6 "offline, last seen 11h
+    ago", tx 35256 rx 0; tailscale ping and ping 100% loss
+  - direct curl from idc02: http://100.92.65.6:8000/health,
+    /apps/phoneapp/, :8001/selftest — all connect-timeout (000, 6s)
+
+  idc03 phone-watchdog.log timeline (all +07):
+
+  - 20:00:28 ssh ok->fail -> 20:01:23 recovered, start-all.sh ran,
+    phoneapp consumer proof ok  (known flap pattern)
+  - 21:02:15 ssh ok->fail -> 21:03:24 recovered via start-all
+  - 21:14:47 adb endpoint dead -> 21:14:56 adb back, wake sequence
+  - 21:14:58 ssh ok->fail -> 21:15:36 recovered via start-all
+  - 21:36:08 last healthy heartbeat tick (app_hb_age=35)
+  - 21:36:33 ssh ok->fail AND 21:36:39 "adb endpoint 100.92.65.6:33677
+    dead" — adb, tailnet, app FGS and Termux sshd all died within ~10s
+  - 21:36:42..21:37:41 poke gaps grow 30s->85s (adb calls timing out)
+  - 21:39:05 "ssh fail 120s - enabling Termux foreground escalation"
+    — escalation is an adb `am start`, useless with ep=none
+  - 22:00 onward: heartbeat ticks every ~29min show ep=none,
+    app_hb_age climbing 1494s -> 39434s; typeall inject cannot fire
+    without an adb endpoint (v3.11 gate)
+
+analysis: |
+  This is NOT the recurring sshd-flap signature from the card spec.
+  The card's pattern is: sshd dies <60s after revive while the app FGS,
+  tailnet and adb stay alive — blast radius limited to /apps/phoneapp/*.
+  Tonight's 21:36 event is qualitatively different: tailnet (Tailscale
+  app), wireless adb, the Chaba app heartbeat FGS, and Termux sshd all
+  went silent in the same ~10s window, and stayed dead 11h+. With
+  battery 86% "discharging" and uptime only 8.3h at last report, the
+  plausible causes are: device powered off (manual or battery-cutoff
+  after a drain bug), or a MagicOS whole-device freeze/power event —
+  CachedFreezer cgroup freezes are per-UID and cannot explain the
+  simultaneous death of the Tailscale app, the Chaba app FGS, AND
+  adbd/wireless-debugging at once.
+
+  Implication for spec direction (a) root-cause sshd death: logcat/
+  sshd -d forensics are impossible while the device is dark, and the
+  earlier same-evening flaps (20:00, 21:02, 21:15) already recovered
+  cleanly via watchdog start-all — sshd flap remains a live but
+  secondary issue. Direction (b) blast radius: debug-plane-v2 shipped
+  vc127 (DebugServer serves tailnet CGNAT peers directly on :8001 with
+  token auth), but tonight even that path is dark because tailscale
+  itself is offline; and the MCP /mcp surface is served BY phoneapp.py
+  inside Termux, so no Termux-side fix can keep it alive — surviving
+  sshd death requires moving the server off-device or into the app
+  FGS process.
+
+gaps_noted: |
+  - phone-watchdog outage alerting requires tailnet_up=yes; tonight
+    tailnet is down so maybe_outage_alert stayed silent and no board
+    alert was posted for an 11h+ full outage. The only signal is the
+    stale app heartbeat + /phone-status. Follow-up candidate: alert on
+    app_heartbeat_age_s > N regardless of tailnet state.
+  - phoneapp.py MCP tools (phone_debug_status, phone_cmd, phone_logs,
+    phone_screenshot) still route through APP_DEBUG=127.0.0.1:8001 via
+    the local /app proxy — they die with Termux even though vc127+
+    serves :8001 to tailnet peers directly. phoneapp.py itself could
+    try http://100.92.65.6:8001 (tailnet hairpin won't work from the
+    phone; but a LAN/tailnet peer could) — actually the correct fix is
+    for REMOTE MCP clients to hit :8001 directly; phoneapp.py is
+    inherently Termux-bound. Documented as residual gap, card
+    chaba-phone-debug-plane-v2 closed by Tony 2026-12-30.
+
+verify_status: |
+  Spec verify "ssh sustained >1h, phoneapp 200, MCP tools/call ok"
+  CANNOT be evaluated — every phone surface is unreachable. Recovery
+  requires physical access (power on / charge / unlock). Once the phone
+  is back, first actions: confirm whether it was powered off vs froze;
+  check `dumpsys power`/`logcat -b crash` for the 21:36 window if the
+  device was merely asleep; re-run this card's verify.
