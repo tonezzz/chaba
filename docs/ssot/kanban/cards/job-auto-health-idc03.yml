@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2027-01-02 06:24
+updated: 2027-01-02 07:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,40 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-29 01:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: backlog-spec-enrich (Backlog spec enrichment (thin cards -> drafted
-    spec | owner ask)) — timer-no-next-elapse — journal: 6 attempt(s), 6 success(es), consec-fail=0'
-  req: jhs-idc03-backlog-spec-enrich-new-e16
-- at: 2026-12-29 01:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: chaba-education-report (Education consolidated maintenance report
-    (audit+drift+due+trend)) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s),
-    0 success(es), consec-fail=1 — last error: ''{"ok": true, "job": "chaba-education-report", "service_result":
-    "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mdd'''
-  req: jhs-idc03-chaba-education-report-new-e5
-- at: 2026-12-29 01:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: chaba-starboard-tracker (Starboard catalogs tracker -> CMS page)
-    — consecutive-failures:3 — journal: 80 attempt(s), 11 success(es), consec-fail=3 — last error: ''{"ok": true,
-    "job": "chaba-starboard-tracker", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "md'''
-  req: jhs-idc03-chaba-starboard-tracker-new-e18
-- at: 2026-12-29 01:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: market-news-refresh (Hourly market-report news block refresh (:10))
-    — consecutive-failures:3 — journal: 40 attempt(s), 11 success(es), consec-fail=3 — last error: ''{"ok": true,
-    "job": "market-news-refresh", "service_result": "exit-code", "rc": 2, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb_e'''
-  req: jhs-idc03-market-news-refresh-new-e8
-- at: 2026-12-29 01:28
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: chaba-nag — was failing (consecutive-failures:5), now green.'
-  req: jhs-idc03-chaba-nag-rec-e15
-- at: 2026-12-29 01:28
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: deploy-preflight — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-deploy-preflight-rec-e42
 - at: 2026-12-29 02:27
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: backlog-spec-enrich — was failing (timer-no-next-elapse), now green.'
@@ -1012,6 +978,36 @@ comms:
   text: '[job-health-sweep] NEW failure on idc03: wp-news-digest (Hourly WP news digest (:20)) — timer-no-next-elapse
     — journal: 14 attempt(s), 10 success(es), consec-fail=0'
   req: jhs-idc03-wp-news-digest-new-e28
+- at: 2027-01-02 07:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: checkout-writer-audit-idc03 (Checkout single-writer lint (daily
+    06:50)) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es),
+    consec-fail=1 — last error: ''{"ok": true, "job": "checkout-writer-audit-idc03", "service_result": "exit-code",
+    "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": "mddb'''
+  req: jhs-idc03-checkout-writer-audit-idc03-new-e1
+- at: 2027-01-02 07:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: lane-reclass-sweep (Lane re-class sweep — non-devin pool drain
+    (hourly)) — timer-no-next-elapse — journal: 20 attempt(s), 20 success(es), consec-fail=0'
+  req: jhs-idc03-lane-reclass-sweep-new-e3
+- at: 2027-01-02 07:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: or-credits-poll (Hourly OpenRouter credits snapshot) — consecutive-failures:3
+    — journal: 27 attempt(s), 24 success(es), consec-fail=3 — last error: ''urllib.error.HTTPError: HTTP Error 401:
+    Unauthorized'''
+  req: jhs-idc03-or-credits-poll-new-e1
+- at: 2027-01-02 07:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: ada-memory-sync — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-ada-memory-sync-rec-e2
+- at: 2027-01-02 07:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-fleet-vitals — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-chaba-fleet-vitals-rec-e2
+- at: 2027-01-02 07:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: wp-news-digest — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-wp-news-digest-rec-e29
 action:
   status: done
 spec_verified: '2026-12-29'
