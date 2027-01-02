@@ -20,7 +20,9 @@ runner_lane_dropins:
   # wikitext re-files enabled (seed-file cards stay forced to 0).
   # Env-only rollback: set HERMES_LIVE_UPSERT=0 and re-run runner-lane.yml.
   # (agy-lane.conf intentionally absent — idc02 QEMU CPU lacks
-  # pclmulqdq, agy SIGILLs; see deploy-agy-cli.yml assert)
+  # pclmulqdq, agy SIGILLs; idc02 is also outside the agy_hosts
+  # inventory group, and deploy-agy-cli.yml keeps the pclmulqdq
+  # assert as a safety net for future members)
   hermes-lane.conf:
   - HERMES_LANES=1
   - HERMES_LIVE_UPSERT=1
