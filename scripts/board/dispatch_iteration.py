@@ -99,8 +99,14 @@ TRADING_RESEARCH_TAGS = {"trading", "strategy-eval", "trl",
 TRADING_RESEARCH_PROGRAMS = {"trading-lifecycle",
                              "trading-strategy-evaluation-program",
                              "trading"}
+# Prefixes mirror trl_sweep.py SCOPE_RE (the TRL lifecycle's own card
+# population) plus the god/pead/set research families — a card inside
+# TRL scope must never fall outside sub-line attribution (OPS-3954
+# eval finding 2027-01-02: vi-*/edge-exhaust-*/signal-geom-* cards
+# were unattributed).
 TRADING_RESEARCH_ID_PREFIXES = ("trading-", "trl-", "god-", "pead-",
-                                "set-")
+                                "set-", "vi-", "edge-exhaust-",
+                                "signal-geom-")
 # TRL gate evidence markers scanned in spec/brief (graveyard search is
 # the IDEA-stage entry gate; scorecard/holdout mark later stages).
 TRL_GATE_RE = re.compile(

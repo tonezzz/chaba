@@ -473,6 +473,18 @@ class Decide(unittest.TestCase):
         self.assertEqual(plan["trl-sector-mom12-s4-d19648"]["sub_line"],
                          "trading-research")
 
+    def test_trl_scope_prefixes_attribute_sub_line(self):
+        # OPS-3954 eval finding: vi-*/edge-exhaust-*/signal-geom-*
+        # cards are inside trl_sweep SCOPE_RE — they must attribute.
+        for cid in ("vi-bank-scorecard", "edge-exhaust-mom6-pit-verify",
+                    "signal-geom-foo"):
+            c = card(cid)
+            p = payloads(cards={"cards": [c]})
+            items = di.catalog(p, NOW)
+            plan = {x["id"]: x for x in self._plan(items, p)}
+            self.assertEqual(plan[cid]["sub_line"], "trading-research",
+                             cid)
+
     def test_non_trading_card_has_no_sub_line(self):
         c = card("ada-voice-thing", tags=["voice"])
         p = payloads(cards={"cards": [c]})
