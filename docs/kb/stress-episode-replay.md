@@ -119,7 +119,7 @@ missing from a breakdown; an `ok` episode lacks numeric
 (tape has no regime-label column → whipsaw uncountable — the meta-policy
 tape MUST carry one); or no breakdown is found at all. `no-coverage`/
 `partial` episodes and honest nulls (turnover, bench_corr pearson on a
-flat book) are warnings, not failures. Verified 2026-12-25: sector-mom12
+flat book) are warnings, not failures. Verified 2027-01-02 (re-verified; `strategy-registry.json` wave-3 additions do not affect replay): sector-mom12
 ledger (has `regime_up`) passes all 6 episodes; the MAI ledger (no
 regime column) fails with per-episode `regime_flips` violations.
 

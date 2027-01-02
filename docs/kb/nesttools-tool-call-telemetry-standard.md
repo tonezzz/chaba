@@ -114,7 +114,7 @@ rows (`data.type=="tool"`, fields `tool`/`callID`/`state.{status,time.
 state:{status,input,error{type,message}}, time:{created,ran,completed}}`,
 all ms epochs). Migrated sessions can carry the same call in both
 tables with identical call ids — `event_id` dedupe collapses the
-overlap (verified on tony-dell 2026-12-09: 1236 rows scanned → 964
+overlap (verified on tony-dell 2027-01-02: 1236 rows scanned → 964
 unique events). `latency_ms` is real (`end-start` / `completed-ran`,
 falling back to `completed-created`); `ok` is `status=="completed"`;
 `error` maps `permission.*`/deny-signature → `denied`, else
