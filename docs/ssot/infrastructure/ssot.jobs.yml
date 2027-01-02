@@ -5946,9 +5946,10 @@ jobs:
     Runs the SERVED checkout like auto-dispatch; same cadence family
     as the dry-run tick so plan-vs-actual diffs line up tick-for-tick.
     Cadence raised 15min->5min 2026-01-01: GET-only collect is cheap
-    (~7 board-api reads + 1 gh call) and streak signals
-    (PIPELINE_STALL_TICKS) fire 3x faster; lanes are unaffected —
-    proposals never claim.
+    (~7 board-api reads + 3 gh calls — one per bad conclusion,
+    server-side --status/--created filtered since 2026-01-02) and
+    streak signals (PIPELINE_STALL_TICKS) fire 3x faster; lanes are
+    unaffected — proposals never claim.
     PATH env added 2026-01-02 (OPS-3930 follow-up): gh lives at
     ~/.local/bin/gh on idc03 (user-local install, authed via
     ~/.config/gh) but the systemd user default PATH lacks
