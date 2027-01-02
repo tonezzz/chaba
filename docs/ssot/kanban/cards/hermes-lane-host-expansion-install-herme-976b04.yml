@@ -1,0 +1,129 @@
+id: hermes-lane-host-expansion-install-herme-976b04
+title: 'hermes lane host expansion: install hermes + enable bounded classes on con01/tony-omen'
+column: backlog
+updated: 2027-01-02 07:59
+priority: medium
+tags:
+- hermes
+- executor-lane
+- ansible
+- OPS-3866-followup
+spec: 'Follow-up to hermes-lane-expansion-eval-admit-bounded-e4923a (idc02-only admission done: PRs #742/#747, eval
+  25/25, live canary OPS-3996).
+
+
+  CURRENT STATE (verified 2026-01-02): executor=hermes live on idc02 only via ansible-managed drop-in hermes-lane.conf
+  (HERMES_LANES=1 + HERMES_LIVE_UPSERT=1, ansible/inventory/host_vars/idc02/vars.yml). HERMES_TASK_CLASSES={lesson_polish,summary,structured_extract}
+  admitted fleet-wide in board-api validation. con01 and tony-omen have runner-agent.timer active but NO hermes
+  binary (~/.local/bin/hermes absent, not on PATH — verified via ssh).
+
+
+  WORK per host (con01, tony-omen):
+
+  1. Install hermes CLI to ~/.local/bin/hermes (same version line as idc02 — check `hermes --version` on idc02 first;
+  install method per host norms, no sudo).
+
+  2. Provision LiteLLM key material: runner resolves keys from ~/.config/secrets/litellm-probe.env / litellm-chaba.env
+  / mddb-gemini.env (scripts/bench/hermes-lesson-polish-pilot.py resolve_working_key) against LITELLM_BASE http://100.123.163.11:4000/v1
+  — copy the litellm-chaba.env slot from idc02 via the secrets_slots mechanism or host-appropriate secret path;
+  never commit secrets.
+
+  3. Add hermes-lane.conf drop-in to ansible/inventory/host_vars/<host>/vars.yml under runner_lane_dropins with
+  Environment=HERMES_LANES=1. HERMES_LIVE_UPSERT=1 only if the host should also serve live lesson_polish upserts
+  — bounded classes (summary/structured_extract) are live-admitted regardless; lesson_polish cards currently pin
+  target_host=idc02 so default to HERMES_LANES=1 only unless Tony wants lesson_polish fan-out too (note it in the
+  card if so).
+
+  4. Apply: scripts/ansible-run.sh playbooks/runner-lane.yml --limit <host> -e runner_lane_only=hermes-lane.conf
+  (runner_lane_only scoping required — other dropins on the host would otherwise gate the run).
+
+  5. First bounded canary per host: file/queue a card {type:dispatch, repo:chaba, executor:hermes, task_class:summary,
+  target_host:<host>, action.prompt:<small summary ask>} and verify verdict.json mode=bounded-live pass=1 + response
+  posted to card comms.
+
+
+  Done when: a bounded summary card passes on EACH of con01 and tony-omen (verdict + card comms evidence), or a
+  documented per-host blocker (e.g. hermes install impossible on host).
+
+
+  RISK/NOTES: bounded classes are zero-toolset read-only (hermes -z -t "") — no mutation surface; the only new capability
+  per host is the hermes binary + litellm key. If a host fails the runner-lane.yml hermes preflight after step 3,
+  the drop-in must be reverted same-session (host hygiene: no declared-but-dead units).'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - ansible/inventory/host_vars
+  - ansible/inventory/host_vars/idc02/vars.yml
+  - host:con01
+  - host:idc02
+  - host:tony-omen
+  - playbooks/runner-lane.yml
+  - scripts/ansible-run.sh
+  - scripts/bench/hermes-lesson-polish-pilot.py
+  status: queued
+  queued_at: 1798851565
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+ansible: 'na: uncategorized — triage on first touch'
+comms:
+- at: 2027-01-02 07:59
+  from: chaba
+  text: classified as free_lane (kw:install conf 1.00)
+- at: 2027-01-02 07:59
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2027-01-02 07:59
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-02 07:59
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-02 07:59
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-02 07:59
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-02 07:59
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): conformance-deploy-agy-cli-scope-gate (host:con01,
+    host:idc02, host:tony-omen); conformance-gated-apply-card-asserts-spec-gap (host:tony-omen); hermes-lane-expansion-eval-admit-bounded-e4923a
+    (host:con01, host:idc02, host:tony-omen); job-mddb-follower-con01-bind-addr-spec-gap (host:con01) — auto-extracted
+    hints, verify before parallel dispatch'
+- at: 2027-01-02 07:59
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''geopolitical_risk'' (verdict/NULL owned by geopolitical-risk-phase3-event-study)'
+- at: 2027-01-02 07:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hermes-lane-expansion-eval-admit-bounded-e4923a'' (doing/running
+    shares admit, bounded, e4923a, expansion, extract, herme)'
+- at: 2027-01-02 07:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares lesson,
+    mode, mutation, risk)'
+- at: 2027-01-02 07:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gemini-key-material-exposed-tmp-opencode-20261229'' (backlog/idle
+    shares config, gemini, material, secret)'
+- at: 2027-01-02 07:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hermes-bounded-canary-20270101'' (review/done shares 742, bounded,
+    canary, herme)'
+- at: 2027-01-02 07:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares 100, documented,
+    ssh)'
+- at: 2027-01-02 07:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lane-env-lint-required-var-schema-reacha-1f2efe'' (backlog/idle
+    shares env, required, var)'
+- at: 2027-01-02 07:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-termux-sshd-flap-recurrence'' (backlog/queued shares 100,
+    posted, ssh)'
+ref: SYS-4032
