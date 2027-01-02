@@ -1,7 +1,7 @@
 id: phone-termux-sshd-flap-recurrence
 title: phone Termux sshd flap recurs — phoneapp/MCP down while app healthy (vc123)
 column: doing
-updated: 2027-01-02 08:42
+updated: 2027-01-02 08:51
 brief: '2026-12-30 14:05 +07: phone-watchdog reports ssh=fail (fail_since 1798614347, ~19min at check) while app
   heartbeat fresh (vc123, ws ready, battery 100%). phoneapp GET /apps/phoneapp/ -> 502, MCP endpoint times out.
   Same pattern as phone-termux-issue-2035-triage (closed done) — root cause unresolved; sshd dies <60s after each
@@ -597,6 +597,13 @@ comms:
   from: devin
   text: 'raised request chaba-phone-went-fully-dark-at-2027-01-0-3a31b8: chaba-phone went fully dark at 2027-01-01
     21:36 +07 — tailnet, adb, app heartbeat and sshd all died within ~10s and have'
+- at: 2027-01-02 08:51
+  from: devin
+  text: 'dispatch outcome: evidence gathered + trail doc committed (docs/ssot/jobs/infrastructure/2026-01-02-phone-termux-sshd-flap-evidence.yml,
+    dispatch branch 8fd981da99e + outcome 5d2a14fec8f). Finding: phone fully dark since 2027-01-01 21:36 +07 — tailnet+adb+app-FGS+sshd
+    died together (~10s), silent ~11h; NOT the sshd-flap pattern, likely power-off or whole-device MagicOS event.
+    Spec verify blocked: needs physical power-on. Board request raised asking Tony whether phone was off/dead. Residual
+    gaps '
 spec_verified: '2026-12-30'
 ansible: 'na: app/phone-side work, no playbook change'
 action:
