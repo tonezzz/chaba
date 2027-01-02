@@ -9,7 +9,7 @@ Window: transcripts on the Ada hosts with mtime > the last-run marker
 The marker advances after a successful run — "since last check" stays true.
 
 Sources (all over ssh, BatchMode):
-  <host>:~/.local/share/ada/transcripts/2026-*.md   per-turn User/Ada text
+  <host>:~/.local/share/ada/transcripts/<YYYY-MM-DD>-*.md   per-turn text
   <host>: journalctl --user -u ada-ha-tony          function_call pairs
   mddb-ops ada-ha-events-tony kind=ops-event        containment events
   (post-migration the live unit is on idc03; idc01 keeps the archive —
@@ -365,8 +365,14 @@ def bump_marker() -> None:
 
 def fetch_transcripts(host: str, since_epoch: float) -> dict[str, dict]:
     """session_id -> {file, host, turns:[{role, sec, text}], mtime}"""
+    # Year-agnostic date prefix — a hardcoded '2026-*.md' went blind on
+    # 2027-01-01 (audit/session-2027-01-01 reported sessions:0 with every
+    # journal finding tagged "no transcript in window"; card
+    # audit-fail-ada-camera-snapshot). Bracket classes keep the same
+    # YYYY-MM-DD-<sid>.md contract parse_transcript expects.
     remote = (
-        f"find {TRANSCRIPT_DIR} -name '2026-*.md' "
+        f"find {TRANSCRIPT_DIR} "
+        f"-name '20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*.md' "
         f"-newermt @{int(since_epoch)} -type f 2>/dev/null | sort | "
         "while read -r f; do echo \"@@FILE@@ $f\"; cat \"$f\"; done")
     rc, out = ssh(host, remote)
