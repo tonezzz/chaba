@@ -1,0 +1,71 @@
+id: worktree-gc-coverage-gaps
+title: worktree-gc coverage gaps — repos/session dirs invisible to git-worktree-gc.sh
+column: backlog
+updated: 2027-01-02 09:31
+priority: low
+tags:
+- hygiene
+- worktree
+- git
+spec: 'GOAL: git-worktree-gc.sh (4h timer, dispatch-wt-clean) discovers repos via a static WT_GC_REPOS list + ~/CascadeProjects/dispatch-wt-*
+  owners. Repos outside ~/CascadeProjects with no dispatch-wt-* owner escape GC entirely, and WT_GC_LIVE_HOURS=24
+  means sessions idle >24h lose cwd protection. The session-hygiene-audit job now audit-reports both classes (check_gc_coverage:
+  uncovered session repos, clean worktrees >7d that survived GC, gauge of resumable session cwds in worktrees).
+
+
+  SCOPE: (a) when session-hygiene-gc-coverage fires, either extend GC discovery (e.g. WT_GC_REPOS env in the job
+  unit, or a worktree-registry file sessions append to) or document the accepted gap; (b) evaluate raising WT_GC_LIVE_HOURS
+  or adding a session-cwd registry so resumable sessions keep protection; (c) the gauge finding session-hygiene-gc-livegap
+  quantifies the at-risk set — decide if the count justifies action.
+
+
+  DONE WHEN: every repo class the audit flags is either GC-covered or explicitly accepted in the job note/card,
+  and the livegap gauge has a recorded verdict.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798857074
+  task_class: report_triage
+  executor: antigravity
+  executor_source: queue
+comms:
+- at: 2027-01-02 09:31
+  from: chaba
+  text: auto-routed to executor=antigravity (task_class=report_triage; claude pool unavailable)
+- at: 2027-01-02 09:31
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-02 09:31
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''geopolitical_risk'' (verdict/NULL owned by geopolitical-risk-phase3-event-study)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document, either, outside, scope)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-cand1-breadth-tilt-card'' (backlog/idle shares decide,
+    justify)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    24h, count, recorded)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares dir, document,
+    worktree)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''disk-orphan-data-audit-20261222'' (backlog/idle shares dir, flag)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-sweep-worktree-leak'' (backlog/idle shares dir, worktree)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''radar-v2-extend-sector-radar-beyond-56-n-15033c'' (review/idle
+    shares extend, outside)'
+ref: OPS-4036
