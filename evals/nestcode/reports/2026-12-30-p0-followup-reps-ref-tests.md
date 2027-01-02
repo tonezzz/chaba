@@ -103,26 +103,28 @@ task again) and `rust-g-scalar-string` pct once. Per-tier pct:
 golden 3/4, hard 2/3, adversarial 4/4.
 
 omen ollama screen (`results-stage1-screen-omen.jsonl`, updated
-2026-12-31 under card `nestcode-p0-followup-tails`, 63/110 rows, 0
-transport errors):
+2026-12-31 under card `nestcode-p0-followup-tails`, **COMPLETE
+110/110 rows, 0 transport errors** — remaining 47 rows finished
+2026-01-02 under `nestcode-p0-followup-tails-spec-gap` when omen
+load dropped below the ~10 gate):
 
-| model | pc | pct | total | lat_mean (pc / pct) | gate (>=80%) |
+| model | pc | pct | total | lat_mean | gate (>=80%) |
 |---|---|---|---|---|---|
-| `qwen3:14b` | 9/11 (82%) | 9/11 (82%) | **18/22 (82%)** | 570s / 374s | **PASS** |
-| `hermes3:8b` | 8/11 (73%) | 1/1 (100%, 10 pending) | 9/12 (75% partial) | 201s / 210s | pending |
-| `qwen3:0.6b` | 3/11 (27%) | 6/11 (55%) | **9/22 (41%)** | 37s / 21s | **FAIL** |
-| `hermes3:3b` | 0/7 (0%, 4 pending) | 0/0 (11 pending) | 0/7 (0% partial) | 86s / - | failing |
-| `phi3` | 0/0 | 0/0 | 0/22 (not reached) | - | pending |
+| `qwen3:14b` | 9/11 (82%) | 9/11 (82%) | **18/22 (82%)** | 472s | **PASS** |
+| `hermes3:8b` | 8/11 (73%) | 9/11 (82%) | 17/22 (77%) | 173s | **FAIL** |
+| `qwen3:0.6b` | 3/11 (27%) | 6/11 (55%) | **9/22 (41%)** | 29s | **FAIL** |
+| `phi3` | 1/11 (9%) | 4/11 (36%) | 5/22 (23%) | 179s | **FAIL** |
+| `hermes3:3b` | 0/11 (0%) | 0/11 (0%) | **0/22 (0%)** | 74s | **FAIL** |
 
 vs pilot / sibling screens: llama3.2:3b ~8%, qwen3:0.6b 41%,
-qwen2.5-coder:7b 59%, hermes3:8b 73% (pc), qwen3:14b 82%,
-or-free-gemma31b 86%, gemini-3.5-flash-lite-free 100%. **Local open
-models CAN clear the 80% JSON gate** (`qwen3:14b` 18/22 = 82%), while
-sub-4B models (`llama3.2:3b`, `qwen3:0.6b`, `hermes3:3b` 0/7 so far)
-fail format adherence decisively. Remaining omen rows (47/110:
-`hermes3:8b` pct 10, `hermes3:3b` 15, `phi3` 22) hit the 30m dispatch
-cap while `tony-omen` load averaged 12.1–18.3 (> ~10 spec gate, shared
-with `bge-m3` / `lesson_qc`).
+qwen2.5-coder:7b 59%, hermes3:8b 77% (omen, complete), hermes3:3b
+0%, phi3 23%, qwen3:14b 82%, or-free-gemma31b 86%,
+gemini-3.5-flash-lite-free 100%. **Only `qwen3:14b` clears the 80%
+JSON gate among local open models** — every sub-8B model fails
+decisively (hermes3:8b misses by 3pp at 77%; hermes3:3b scores
+literal 0/22). Note omen is a GTX 1650 4GB — the 14b/8b rows ran
+mostly on CPU (~170-470s/row), which is why the screen took two
+dispatches to finish.
 
 ### 4. Weaker stage-2 arms
 
@@ -148,9 +150,15 @@ with `bge-m3` / `lesson_qc`).
   absent from `/v1/models`). Thus whether **`pc` specifically** holds its
   edge on a weaker stage-2 remains directly untested on `gemma31b`.
 - `llama3.2:3b @ omen` stage-2 (`results-rust-p3-llama32.jsonl`):
-  **NOT RUN** — blocked by `tony-omen` load 12.1–18.3 (> ~10 gate) and
-  30m dispatch cap spent on stage-1 screen (`stage1_screen.py` must
-  not contend with `run_eval.py` on the single omen GPU).
+  **IN FLIGHT 2026-01-02** — launched 15:24 +07 on tony-dell as a
+  detached chain (`~/nestcode-eval-results/run-p3-chain.sh`, log
+  `chain-20270102.log`) once the omen screen freed the GPU lane.
+  Arms `direct,pct` per spec (44 rows) **plus `pc`** (the report's
+  own follow-up asked for it — +22 rows, runs last so spec rows
+  complete first); stage-1 `gemini-3.5-flash-lite-free` via litellm,
+  stage-2 `llama3.2:3b` via omen ollama, `--fix-iters 3 --reps 2
+  --store-raw`, heldout-score chained after. Results land in
+  `tony-dell:~/nestcode-eval-results/` (gitignored locally).
 
 ## Verdict vs P0 gate — REVISED
 
@@ -167,8 +175,10 @@ gain may partly be self-decomposition; (b) wall-time +28% per cell;
 (c) weak-stage-2 verdict is **inconclusive for `pc`** — `or-free-gemma31b`
 `pct` (44/44 complete + held-out) failed to beat `direct` on held-out
 (64% vs 68% despite 77% vs 68% self-pass), `or-free-gemma31b` is now
-retired from LiteLLM (HTTP 400), and `llama3.2:3b @ omen` remains
-unrun (`tony-omen` load >10); testing `pc` directly on a live weak
+retired from LiteLLM (HTTP 400), and `llama3.2:3b @ omen` was still
+unrun at report time (`tony-omen` load >10) — it is IN FLIGHT since
+2026-01-02 15:24 +07 (detached chain on tony-dell, arms direct,pct+pc,
+heldout chained); testing `pc` directly on a live weak
 stage-2 (`cf-gemma4-26b` or `llama3.2:3b` @ omen when idle) is needed
 before claiming weak-stage-2 lift; (d) n=33 still modest for tier-level
 claims (adversarial n=12).
@@ -182,19 +192,21 @@ claims (adversarial n=12).
 - `evals/nestcode/results-rust-p1-gemini-reps3{,-heldout}.jsonl` (99 rows)
 - `evals/nestcode/results-rust-p2-gemma31b{,-heldout}.jsonl` (44 rows, complete)
 - `evals/nestcode/results-stage1-screen-litellm.jsonl` (22 rows, complete)
-- `evals/nestcode/results-stage1-screen-omen.jsonl` (63/110 rows; qwen3:14b & qwen3:0.6b complete, hermes3:8b/3b partial, phi3 pending)
-- `evals/nestcode/results-rust-p3-llama32.jsonl` (pending)
+- `evals/nestcode/results-stage1-screen-omen.jsonl` (110/110 rows, COMPLETE — only qwen3:14b clears the 80% gate)
+- `evals/nestcode/results-rust-p3-llama32.jsonl` (in flight 2026-01-02 — detached chain on tony-dell)
 - Remote crates & backed-up JSONLs on tony-dell: `~/nestcode-eval{,-gemma,-llama,-ho,-gold}`, `~/nestcode-eval-results/`
 
 ## Follow-ups
 
-- Finish remaining 47/110 omen stage-1 screen rows (`hermes3:8b` pct 10,
-  `hermes3:3b` 15, `phi3` 22) when `tony-omen` load < ~10.
-- Run weak stage-2 `direct,pc,pct` (include `pc`, not just `pct`) on a
-  live weak model (`llama3.2:3b` @ omen when idle, and/or `cf-gemma4-26b`
-  via LiteLLM since `or-free-gemma31b` is retired), then `heldout_rust.py
-  score`.
+- ~~Finish remaining 47/110 omen stage-1 screen rows~~ — DONE
+  2026-01-02 (110/110 complete; only `qwen3:14b` clears the gate).
+- `llama3.2:3b @ omen` weak stage-2 is RUNNING (detached chain on
+  tony-dell since 2026-01-02 15:24 +07, arms direct,pct + bonus pc,
+  heldout-score chained). When it lands: verify
+  `~/nestcode-eval-results/results-rust-p3-llama32{,-heldout}.jsonl`
+  on tony-dell, then fill in the §4 table + weak-stage-2 verdict.
 - If `pc`'s edge holds under a WEAK stage-2, the infra revisit
   (bitnet.cpp unit, Qwen3-Coder-8B) is better motivated than the
-  pilot suggested — note `pc` needs a JSON-emitting stage-1 (`qwen3:14b`
-  cleared 82%, while sub-4B models failed).
+  pilot suggested — note `pc` needs a JSON-emitting stage-1 and the
+  omen screen now shows `qwen3:14b` (82%) is the ONLY local model
+  clearing the gate; every sub-8B stage-1 candidate failed.
