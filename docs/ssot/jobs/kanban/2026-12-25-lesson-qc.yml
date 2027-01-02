@@ -1,0 +1,131 @@
+title: lesson-qc sweep 2026-12-25 — 146 flags (133 dup, 13 stale, 0 contradiction)
+subtitle: advisory QC over the self-reported lesson corpus — report-only damping layer, never deletes
+icon: 🧹
+id: 2026-12-25-lesson-qc
+status: done
+owner: lesson-qc
+project: chaba
+card: lesson-qc-sweep
+started: '2026-12-25'
+completed: '2026-12-25'
+corpus:
+  outcome:
+    docs: 471
+    docs_with_lessons: 416
+    docs_since_seed_rule: 471
+    docs_seeded_since_rule: 416
+    lines: 1529
+  jobs:
+    docs: 1640
+    lines: 562
+  comms:
+    docs: 627
+    lines: 1741
+  total_lines: 3832
+growth:
+  delta: 0
+  prev: 3832
+findings:
+  dup_clusters: 133
+  dup_cluster_top:
+  - count: 195
+    representative: '[mddb-market-sentiment-doc-is-rolling-1-d-c5888d-spec-gap-spe] merge-sweep: spec
+      coverage gap on mddb-market-sentiment-doc-is-rolling-1-d-c5888d-spec-gap-spe — auto-card mddb-market-sentiment-doc-is-rolling-1-d-c5888d-spec-gap-spe
+      failed (…'
+  - count: 194
+    representative: '[mddb-embed-throughput-idc03-spec-gap-spec-gap-spec-gap-spec-] merge-sweep: spec
+      coverage gap on mddb-embed-throughput-idc03-spec-gap-spec-gap-spec-gap-spec- — auto-card mddb-embed-throughput-idc03-spec-gap-spec-gap-spec-gap-spec-
+      failed (…'
+  - count: 194
+    representative: '[ops-report-distill-flaky-mdbl-timeouts-spec-gap-spec-gap-spe] merge-sweep: spec
+      coverage gap on ops-report-distill-flaky-mdbl-timeouts-spec-gap-spec-gap-spe — auto-card ops-report-distill-flaky-mdbl-timeouts-spec-gap-spec-gap-spe
+      failed (…'
+  - count: 37
+    representative: '[ada-hub-persona-media-pwa-spec-gap] merge-sweep: spec coverage gap on ada-hub-persona-media-pwa-spec-gap
+      — auto-card ada-hub-persona-media-pwa-spec-gap-spec-gap failed (HTTPError: HTTP Error 400: Bad Request);
+      card the remainder by hand'
+  - count: 28
+    representative: '[devin-lane-rate-limit-governance] idc03 defers: executor=opencode declared but this
+      runner can''t serve it (OPENCODE_LANES=0) — the card stays queued for an OpenCode-capable runner;
+      it will never silently fall back to devin'
+  - count: 25
+    representative: '[board-api-outbox-sweep-json-error-spam] merge-sweep: spec coverage gap on board-api-outbox-sweep-json-error-spam
+      — auto-card board-api-outbox-sweep-json-error-spam-spec-gap failed (HTTPError: HTTP Error 400: Bad
+      Request); card the remaind…'
+  - count: 22
+    representative: '[backup-auto-freshness] [backup-freshness-watch] RECOVERED: restic-idc03-sdb — was
+      failing (no-heartbeat — producer never reported (dead timer/host or heartbeat hook not installed)),
+      now green.'
+  - count: 22
+    representative: '[opencode-pilot-20261220-dryrun2] finished (failed): exit=1 Main process exited,
+      code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-dryrun2-1797920365.servi — attempt
+      cap 1 reached; moved doing -> backlog, a manual retry re…'
+  - count: 19
+    representative: '[timer-alert-idc03-chaba-bge-education-shadow] merge-sweep: verified gate failed
+      — no delivered work — branch head == base tip — nothing committed; unit: exit_code=2; retry hint:
+      land a deliverable, or post ''no-op: <reason>'' to card comms …'
+  - count: 16
+    representative: '[conformance-gated-apply-card-id-missing-1d21da] primer injected 8 lesson(s): [conformance-gated-apply-card-id-missing-1d21da]
+      primer injected 8 lesson(s): Mu; Mutating ansible playbooks in this repo converge on a gated-apply
+      pattern (`*_a…'
+  stale_lines: 13
+  stale_sample:
+  - src: dispatch-outcome-20261219-115025-investigate-the-failure-of-jev.md
+    hits:
+    - retired-ref:idc01
+    text: '`jev-retrain` fails in deploy, not train: `ckpt.tgz` in `/tmp/jev-retrain-*` proves the checkpoint
+      was produced before the retired `idc01` target killed the run'
+  - src: dispatch-outcome-20261220-213850-ssot-conformance-sweep-analyze.md
+    hits:
+    - missing-path:reports/conformance/frontier.json
+    text: frontier.json lives at repo-root `reports/conformance/frontier.json` (gitignored), NOT `docs/reports/conformance/frontier.json`
+      — don't confuse the two when ver
+  - src: dispatch-outcome-20261223-111025-evidence-gmail-2026-12-06-acti.md
+    hits:
+    - missing-path:data/lane-budget.json
+    text: '"lane_budget latch fp = sha256(api_key)[:10]; it auto-clears on env key change, so a backend.env
+      key swap unblocks voice without touching data/lane-budget.json.'
+  - src: dispatch-outcome-20261225-025209-if-mid-cap-expansion-is-ever-r.md
+    hits:
+    - missing-path:data/vi-paper/owner-snapshot.json
+    text: '"vi-paper-replay needs the host-local data/vi-paper/owner-snapshot.json (gitignored) — dispatch
+      worktrees can still rescore with owners={} (ins_s=0.3 neutral), '
+  - src: dispatch-outcome-25691219-015832-phases-a-strategy-research-bac.md
+    hits:
+    - missing-path:data/set_backtest_results.json
+    text: '`set_backtest.py` console prints only y10+cov windows; the `full` window lives only in `data/set_backtest_results.json`
+      — read the JSON for full-history numbers'
+  - src: dispatch-outcome-25691219-164621-follow-up-to-lab-data-asset-ca.md
+    hits:
+    - retired-ref:idc01
+    text: idc01 is fully unreachable (ssh+tcp timeout) — treat open-notebook/surreal/mddb-follower as
+      down, not just retired.
+  - src: dispatch-outcome-25691219-173543-tony-approved-design-chat-2026.md
+    hits:
+    - missing-path:research/event_calendar.py
+    text: Dense scheduled event classes (monthly/quarterly/clustered) leave zero clean placebo anchors
+      under a ±60td exclusion — use an all-days pool (contamination biase
+  - src: dispatch-outcome-25691221-111631-goal-run-the-full-ada-transcri.md
+    hits:
+    - retired-ref:idc01
+    text: idc01 is offline; Ada transcripts/journal live on idc03 — verify the real host before following
+      stale card host pins.
+  - src: dispatch-outcome-25691224-192223-ssot-conformance-sweep-analyze.md
+    hits:
+    - missing-path:reports/conformance/frontier.json
+    text: '`conformance-frontier.py record` emits `verdict_file: null` when the agent pre-writes the verdict
+      JSON (known pitfall) — frontier entry + remote cv| comm still '
+  - src: dispatch-outcome-25691224-203528-backend-half-of-card-chaba-pho.md
+    hits:
+    - missing-path:scripts/ada/memory-pending.py
+    text: Guest-lane memory writes stage through the memory_pending approval lane — smoke 'recall' returns
+      0 hits until `scripts/ada/memory-pending.py approve <mp-id>`.
+  contradiction_pairs: 0
+  contradiction_sample: []
+flag_count: 146
+flag_fingerprint: f764db99822e8493
+ops_event_threshold: 10
+report: reports/lesson-qc-2026-12-25.md
+invocation: best-effort tail of devin-dispatch-watch.sh — same mechanism render-handoff-inbox.py uses;
+  chosen over a standalone timer because the corpus grows exactly when dispatches land, which is what
+  the watcher already polls
