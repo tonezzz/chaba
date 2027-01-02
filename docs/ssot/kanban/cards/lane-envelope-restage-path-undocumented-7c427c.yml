@@ -1,6 +1,6 @@
 id: lane-envelope-restage-path-undocumented-7c427c
 title: lane-envelope-restage-path-undocumented-hold-queue-only
-column: doing
+column: backlog
 updated: 2027-01-02 13:35
 brief: Re-staging a lane_envelope on an already-queued card requires do=hold then do=queue — do=retry skips _apply_classify_at_queue
   and do=queue short-circuits 'already queued'. Document it or add a do=restage verb.
@@ -546,21 +546,29 @@ comms:
     primer injected 8 lesson(s): [; [lane-envelope-restage-path-undocumented-7c427c] primer injected 8 lesson(s):
     [l; "lane_gate.admit treats envelope.stage as a FLOOR vs the lane''s CURRENT stage — ; [lane-envelope-restage-path-undocumented-7c427c]
     finished (fa'
+- at: 2027-01-02 13:35
+  from: tony-omen
+  text: 'finished (failed): exit=1 evin-task-20270102-133502-found-2026-12-31-during-ops-38.service: Failed with
+    result ''exit-code''. | devin-task-20 — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2027-01-02 13:35
+  from: chaba
+  text: 'tony-omen retry cap: 3 consecutive failures — held on this host; a manual ↺ retry re-arms (RUNNER_RETRY_MAX)'
 action:
   type: dispatch
-  status: running
-  queued_at: 1798839041
+  status: queued
+  queued_at: 1798871717
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
   attempts: 1
-  last_failure: 'exit=1 evin-task-20270102-012415-found-2026-12-31-during-ops-38.service: Failed with result ''exit-code''.
-    | devin-task-20270102-012415-found-2026-12-31-during-ops-38.service: Consumed 4.903s CPU time over 5.611s wall
-    clock time, 284.6M memory peak.'
+  last_failure: 'exit=1 evin-task-20270102-133502-found-2026-12-31-during-ops-38.service: Failed with result ''exit-code''.
+    | devin-task-20270102-133502-found-2026-12-31-during-ops-38.service: Consumed 3.355s CPU time over 3.790s wall
+    clock time, 179.2M memory peak.'
   host: tony-omen
-  runner: tony-omen
-  task_id: 20270102-133502-found-2026-12-31-during-ops-38
+  result: 'exit=1 evin-task-20270102-133502-found-2026-12-31-during-ops-38.service: Failed with result ''exit-code''.
+    | devin-task-20270102-133502-found-2026-12-31-during-ops-38.service: Consumed 3.355s CPU time over 3.790s wall
+    clock time, 179.2M memory peak.'
 claim:
   since: 2027-01-02 13:33
-  session: 20270102-133502-found-2026-12-31-during-ops-38
+awaiting_action: true
