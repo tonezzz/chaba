@@ -1,7 +1,7 @@
 id: conformance-deploy-agy-cli-scope-gate
 title: 'conformance: scope deploy-agy-cli.yml to AGY_LANES hosts + add apply gate'
 column: doing
-updated: 2027-01-02 12:00
+updated: 2027-01-02 12:01
 priority: medium
 tags:
 - conformance
@@ -392,6 +392,13 @@ comms:
     + card assert, registered in playbook_registry. Verified on tony-dell controller: --syntax-check --check rc=0,
     --check --limit agy_hosts resolves exactly tony-dell/tony-omen/con01/tony-macbook/mn01 (tony-macbook unreachable=asleep,
     mn01 rc=0 individually). Committing.'
+- at: 2027-01-02 12:01
+  from: devin
+  text: 'done: commits 591e004f8d6 + 7c4a1e5a266 on dispatch/20270102-115625-conformance-verdict-docs-repor. agy_hosts
+    group added (exactly the 5 AGY_LANES=1 hosts), deploy-agy-cli.yml retargeted + gated behind deploy_agy_cli_apply
+    + card_id/card_ref assert (check-mode exempt), registered in playbook_registry, ssot.devnest-lanes.yml target_host
+    now names agy_hosts, idc02 host_vars comment updated. Verified on tony-dell: syntax-check --check rc=0; --check
+    --limit resolves only the 5 hosts; gated preview -'
 ref: DEV-4001
 claim:
   since: 2027-01-02 11:55
