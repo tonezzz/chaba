@@ -1,0 +1,127 @@
+id: conformance-board-pipeline-converge-card-assert-spec-gap
+title: 'conformance-board-pipeline-converge-card-assert: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2027-01-02 10:18
+brief: 'Auto-carded by merge-sweep: dispatch 20270102-095726-conformance-verdict-drift-on-a covered only part of
+  conformance-board-pipeline-converge-card-assert''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+ansible: 'na: uncategorized — triage on first touch'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of conformance-board-pipeline-converge-card-assert — spec_coverage gap declared by dispatch 20270102-095726-conformance-verdict-drift-on-a
+  (outcome doc dispatch-outcome-20270102-095726-conformance-verdict-drift-on-a.md).
+
+  Parent card: docs/ssot/kanban/cards/conformance-board-pipeline-converge-card-assert.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=conformance-board-pipeline-converge-card-assert sig=36939f2a9e321bc8 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Verify: ansible-playbook --syntax-check --check playbooks/board-pipeline-converge.yml rc=0 from ansible/ on
+  the controller
+
+
+  --- parent spec (context) ---
+
+  Conformance verdict drift on ansible/playbooks/board-pipeline-converge.yml (OPS-3866 companion to audit-board-pipeline.yml;
+  verdict docs/reports/conformance/verdicts/ansible-playbooks-board-pipeline-converge-yml.json).
+
+
+  Finding: the playbook gates all mutations on board_pipeline_apply=true (default false, detect-only) — good — but
+  the gated apply has NO card-traceability assert. ssot.ansible-change-procedure.yml var_contract.gated_apply requires
+  [card_id, card_ref, ''<playbook>_approved''] and prep_plan_apply_verify stage apply lists ''card_id or card_ref
+  (traceability)'' as required; the header even documents card_id as ''Optional''. A gated run restarts chaba-board-api.service
+  and kicks kanban-commit.service — real git mutations on the idc03 served checkout (single-writer path) — with
+  zero board traceability.
+
+
+  Fix (mirror chrome-memory-saver.yml commit ebcb81fbad3 / mn01-base.yml):
+
+  1. Add vars board_pipeline_card_id: "" alongside board_pipeline_apply.
+
+  2. Add pre_tasks assert ''Require card traceability for a gated apply run'': that card_id is defined or card_ref
+  is defined or board_pipeline_card_id | length > 0; when: board_pipeline_apply|bool and not ansible_check_mode;
+  tags [always].
+
+  3. Update usage header: -e board_pipeline_apply=true -e card_id=<card> (drop ''Optional'').
+
+  4. Optionally register both board-pipeline playbooks in playbook_registry.
+
+
+  Verify: ansible-playbook --syntax-check --check playbooks/board-pipeline-converge.yml rc=0 from ansible/ on the
+  controller; --check -e board_pipeline_apply=true (no card) still previews; apply without card vars fails the assert.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - ansible/playbooks/board-pipeline-converge.yml
+  - docs/reports/conformance/verdicts/ansible-playbooks-board-pipeline-converge-yml.json
+  - docs/ssot/kanban/cards/conformance-board-pipeline-converge-card-assert.yml
+  - host:idc03
+  - host:mn01
+  - playbooks/board-pipeline-converge.yml
+  status: queued
+  queued_at: 1798859912
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2027-01-02 10:18
+  from: chaba
+  text: classified as devin (kw:pipeline* conf 1.00)
+- at: 2027-01-02 10:18
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-02 10:18
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-02 10:18
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-02 10:18
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); chaba-vault-git-sync-strategy (host:idc03);
+    conformance-deploy-agy-cli-scope-gate (host:idc03, host:mn01) — auto-extracted hints, verify before parallel
+    dispatch'
+- at: 2027-01-02 10:18
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-02 10:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares alway,
+    mode, mutation, writer)'
+- at: 2027-01-02 10:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-host-roles-missing-fleet-servers-20261230'' (backlog/idle
+    shares alway, preview)'
+- at: 2027-01-02 10:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-gated-apply-card-asserts-spec-gap'' (backlog/queued
+    shares 20270102, assert, verdict)'
+- at: 2027-01-02 10:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-lib-bench-ungated-staging'' (backlog/idle shares controller,
+    default, task)'
+- at: 2027-01-02 10:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares document,
+    procedure, require)'
+- at: 2027-01-02 10:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-persona-gated-claim-human-check'' (backlog/idle shares
+    already, required)'
+- at: 2027-01-02 10:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''crd-session-restart-wrapper'' (backlog/idle shares chain, procedure)'
+- at: 2027-01-02 10:18
+  from: chaba
+  text: auto-carded from conformance-board-pipeline-converge-card-assert's spec_coverage gap — dispatch 20270102-095726-conformance-verdict-drift-on-a
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20270102-095726-conformance-verdict-drift-on-a.md)
+    carry the context
+ref: OPS-4044
