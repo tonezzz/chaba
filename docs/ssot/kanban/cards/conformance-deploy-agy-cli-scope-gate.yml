@@ -1,7 +1,7 @@
 id: conformance-deploy-agy-cli-scope-gate
 title: 'conformance: scope deploy-agy-cli.yml to AGY_LANES hosts + add apply gate'
 column: doing
-updated: 2027-01-02 12:01
+updated: 2027-01-02 12:03
 priority: medium
 tags:
 - conformance
@@ -58,6 +58,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20270102-115625-conformance-verdict-docs-repor
+  sweep:
+    stale_running: 2027-01-02 12:03
 comms:
 - at: 2027-01-01 23:36
   from: chaba
@@ -399,6 +401,10 @@ comms:
     + card_id/card_ref assert (check-mode exempt), registered in playbook_registry, ssot.devnest-lanes.yml target_host
     now names agy_hosts, idc02 host_vars comment updated. Verified on tony-dell: syntax-check --check rc=0; --check
     --limit resolves only the 5 hosts; gated preview -'
+- at: 2027-01-02 12:03
+  from: chaba
+  text: 'merge-sweep: devin-task-20270102-115625-conformance-verdict-docs-repor no longer active on mn01 but card
+    still says running — sweeping its branch'
 ref: DEV-4001
 claim:
   since: 2027-01-02 11:55
