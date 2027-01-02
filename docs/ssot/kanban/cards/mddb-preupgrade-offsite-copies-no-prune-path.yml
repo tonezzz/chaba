@@ -1,6 +1,6 @@
 id: mddb-preupgrade-offsite-copies-no-prune-path
 title: mddb *-pre-* upgrade snapshots offloaded to idc02 have no prune path
-column: doing
+column: backlog
 updated: 2027-01-02 12:48
 brief: 'Found during idc02 disk cleanup 2027-01-01: ~/mddb-backups-idc03 on idc02 held ~4G of *-pre-2.19.14* snapshots
   (Dec 6) that nothing would ever delete. mddb-backup-remote-retention.sh explicitly EXCLUDES *-pre-* files (''they
@@ -18,20 +18,24 @@ spec: 'Give offsite *-pre-* copies a prune path. Options: (a) extend mddb-backup
   with a dry-run report.'
 action:
   type: dispatch
-  status: running
-  queued_at: 1798787478
+  status: queued
+  queued_at: 1798868935
   touched_paths:
   - host:idc02
   - host:idc03
   target_host: idc03
   lane: devin
   lane_source: fallback
-  runner: idc03
   repo: chaba
   attempts: 1
-  task_id: 20270102-124746-give-offsite-pre-copies-a-prun
   sweep:
     stale_running: 2027-01-02 12:48
+    zero_commit: 2027-01-02 12:48
+    zero_commit_streak: 1
+  verified: false
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: unit ExecMainStatus=0 Result=success;
+    retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced
+    nothing'
 comms:
 - at: 2027-01-01 14:11
   from: chaba
@@ -261,8 +265,12 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20270102-124746-give-offsite-pre-copies-a-prun no longer active on idc03 but card
     still says running — sweeping its branch'
+- at: 2027-01-02 12:48
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: unit ExecMainStatus=0 Result=success; retry hint: land a deliverable, or post ''no-op:
+    <reason>'' to card comms when the session le (column -> backlog)'
 ref: MEM-3958
 spec_verified: '2027-01-01'
 claim:
   since: 2027-01-02 12:46
-  session: 20270102-124746-give-offsite-pre-copies-a-prun
