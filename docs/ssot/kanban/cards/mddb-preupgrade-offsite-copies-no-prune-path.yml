@@ -1,7 +1,7 @@
 id: mddb-preupgrade-offsite-copies-no-prune-path
 title: mddb *-pre-* upgrade snapshots offloaded to idc02 have no prune path
 column: doing
-updated: 2027-01-02 12:46
+updated: 2027-01-02 12:48
 brief: 'Found during idc02 disk cleanup 2027-01-01: ~/mddb-backups-idc03 on idc02 held ~4G of *-pre-2.19.14* snapshots
   (Dec 6) that nothing would ever delete. mddb-backup-remote-retention.sh explicitly EXCLUDES *-pre-* files (''they
   die via mddb-pre-upgrade-prune.py soak lifecycle'') — but that job runs on idc03 and scans only idc03''s local
@@ -29,6 +29,7 @@ action:
   runner: idc03
   repo: chaba
   attempts: 1
+  task_id: 20270102-124746-give-offsite-pre-copies-a-prun
 comms:
 - at: 2027-01-01 14:11
   from: chaba
@@ -240,7 +241,18 @@ comms:
 - at: 2027-01-02 12:46
   from: idc03
   text: claimed
+- at: 2027-01-02 12:48
+  from: chaba
+  text: started devin-task-20270102-124746-give-offsite-pre-copies-a-prun on idc03 (dispatch)
+- at: 2027-01-02 12:48
+  from: chaba
+  text: 'primer injected 8 lesson(s): "Shadow rollout ≠ soak data: gates armed on 5 sessions produced ZERO frames
+    beca; [idc02-reclaim-plan-86-248g-290g-42g-free-14bd39] Re-measured inline 2026-12-23 ; "Post-MEM-1879 litellm
+    migration: mddb-gemini.env LITELLM_KEY lacks chat-local m; "The mddb-embed-verify-gated job''s ExecStart points
+    at the idc03 exec checkout, ; "litellm-probe.env exists ONLY on idc02; --dry-run on consumer hosts still falls;
+    Bootstrap copies of repo scripts (embed-verify-gated-post.py)'
 ref: MEM-3958
 spec_verified: '2027-01-01'
 claim:
   since: 2027-01-02 12:46
+  session: 20270102-124746-give-offsite-pre-copies-a-prun
