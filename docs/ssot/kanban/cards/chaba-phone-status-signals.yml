@@ -1,7 +1,7 @@
 id: chaba-phone-status-signals
 title: 'Chaba App: enrich debug /status + instrument silent agents'
 column: doing
-updated: 2027-01-02 10:00
+updated: 2027-01-02 10:03
 brief: Debug /status emits only version/persona/ws_state/log_tail while the app knows far more. Merge DeviceOps.statusJson
   fields, expose per-agent Diagnostics chips, control/hb/screen-capture/dcim state; add Diagnostics.status emitters
   to agents that report nothing (dcim, location, wakeword, recorder, screencapture, debugserver).
@@ -43,11 +43,6 @@ action:
   runner: idc02
   task_id: 20270102-100012-two-part-signal-upgrade-for-th
 comms:
-- at: 2026-12-31 10:52
-  from: chaba
-  text: 'tony-omen defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
-    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
-    an unpinned source (runner-tooling.manifest.json), not a missing scp'
 - at: 2026-12-31 10:53
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 0.82 > 0.7)'
@@ -749,6 +744,13 @@ comms:
     split: the APP heartbeat (tailnet→idc03) can be fresh ; "chaba-phone still tailnet-down (ssh fail ~9h, heartbeat
     stale) — phone-dependen; "phone-app-heartbeat.json is last-write-wins, but idc03 chaba-board-api journal ; "phone-app-heartbeat.json
     ws_state=down does NOT mean beats s'
+- at: 2027-01-02 10:03
+  from: devin
+  text: 'dispatch 20270102-100012 (idc02): audited chaba-phone origin/main@ba5a9ba — full spec confirmed landed
+    (6be6864 enrich+/status + agents snapshot, 6ae16f1 screencap-fail/drop-rate-limit/agents-ts, ba5a9ba enriched-/status
+    test asserts). DebugServerTest asserts service_running/screen_capture/agents.debugsrv{chip,detail,ts,age_s};
+    landing session verified 140/140 tests + assembleDebug. Live on-device verify still blocked: published APK is
+    0.9.137+bb472ab (predates work; publish owned by OPS-3754 to'
 note: Repo ~/CascadeProjects/chaba-phone. Follow-up to OPS-3760 debug server. Manual/session work — repo not in
   dispatch whitelist.
 ref: OPS-3775
@@ -783,3 +785,4 @@ requests:
   answer: Landed directly on chaba-phone origin/main (6be6864, 6ae16f1 + ba5a9ba); verified 140/140 tests + assembleDebug
     green. Not published (OPS-3754 release ownership).
 review_kind: verify
+awaiting_action: true
