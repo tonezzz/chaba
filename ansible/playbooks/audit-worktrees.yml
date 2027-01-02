@@ -85,6 +85,21 @@
         - reports/
         - logs/
         - systemd/generated/
+        # Generated/job-output paths observed fleet-wide (worktree-drift-fix-fleet,
+        # 2027-01-02): eval promotion reviews, committed-report outputs that
+        # exec checkouts cannot commit, job-trail drops under docs/ssot/jobs/kanban/,
+        # the per-host generated health-apps file, instrument-state/gold-thb
+        # experiment outputs, nesttools decls, out/ job dirs, web state churn.
+        - generated/
+        - out/
+        - docs/reports/
+        - evals/opencode-lane/reports/
+        - docs/ssot/jobs/kanban/
+        - docs/ssot/infrastructure/ssot.health.home.apps.yml
+        - experiments/instrument-state/out/
+        - experiments/gold-thb-usd-causality/live/
+        - experiments/gold-thb-usd-causality/reports/
+        - stacks/web/public/
       # Exclude nested eval/shadow sandboxes — they are real worktrees but
       # not chaba checkouts and would swamp the report with stale noise.
       exclude_path_contains:
@@ -113,6 +128,33 @@
           role: dispatch
           served: false
           allowed_dirty: []
+        - name: chaba-vault
+          path: "$HOME/CascadeProjects/chaba-vault"
+          role: job
+          served: false
+          # The vault IS a working memory store — docs/ada-memory/** is its
+          # operational data (memory-distill/sync jobs write it constantly).
+          allowed_dirty:
+            - docs/ada-memory/
+          # Vault is 1844+ behind and cannot ff-pull while its working data
+          # is dirty; git freshness is owned by repo-sync-recover's attention
+          # channel, not this audit. Sync strategy carded separately.
+          behind_warn: 100000
+        - name: chaba-kanban-sync
+          path: "$HOME/CascadeProjects/chaba-kanban-sync"
+          role: job
+          served: false
+          allowed_dirty: []
+        - name: ada-voice
+          path: "$HOME/CascadeProjects/ada-voice"
+          # Separate repo (origin/main) — no chaba-role marker, no hooks.
+          # android//ios/ are Capacitor scaffold WIP on idc02; node_modules/
+          # and dist/ are build output.
+          allowed_dirty:
+            - android/
+            - ios/
+            - node_modules/
+            - dist/
     # chaba-tony-dell is the readonly mirror on tony-dell but the served
     # writer on idc03 (install-hooks.sh writes the matching chaba-role
     # marker). Expecting readonly everywhere makes idc03 a false positive.
@@ -146,11 +188,16 @@
         HOST = os.environ.get("WT_HOST", "")
         HOME = os.path.expanduser("~")
 
-        def sh(cmd, cwd=None, timeout=15):
+        def sh(cmd, cwd=None, timeout=15, keep=False):
             try:
                 p = subprocess.run(["bash", "-c", cmd], cwd=cwd,
                                    capture_output=True, text=True, timeout=timeout)
-                return p.returncode, p.stdout.strip(), p.stderr.strip()
+                # keep=True preserves leading whitespace — required for
+                # git status --porcelain output whose first line leading
+                # space is part of the XY status field (strip() ate it and
+                # truncated the first reported path by one char).
+                out = p.stdout if keep else p.stdout.strip()
+                return p.returncode, out, p.stderr.strip()
             except Exception as exc:
                 return 99, "", str(exc)
 
@@ -229,10 +276,24 @@
             behind = int(bits[0]) if len(bits) == 2 and bits[0].isdigit() else None
             ahead = int(bits[1]) if len(bits) == 2 and bits[1].isdigit() else None
 
-            rc, st, _ = sh("git -C %s status --porcelain=v1 -uall" % q(p))
+            rc, st, _ = sh("git -C %s status --porcelain=v1 -uall" % q(p), keep=True)
+            st = st.rstrip()
             sig, noise, inbox = [], [], 0
             pol = policy_by_path.get(p, {})
-            allow = pol.get("allowed_dirty", allowed_default) or []
+            # Per-checkout allowed_dirty EXTENDS the defaults — replacing
+            # them silently dropped reports//logs//systemd/generated/
+            # noise coverage on every declared checkout.
+            allow = allowed_default + (pol.get("allowed_dirty") or [])
+            declared_role = role_overrides.get(p, pol.get("role", ""))
+            # served-ness is per-host: chaba-tony-dell is the writer on
+            # idc03 (declared_role served via wt_role_overrides) but a
+            # readonly mirror on tony-dell. Deriving from declared_role
+            # keeps the served/live-deploy [fail] rule honest per host.
+            served = declared_role == "served"
+            # Ephemeral dispatch worktrees accumulate real leftover files
+            # by design; their dirt is sweep-backlog, not checkout drift.
+            ephemeral = (os.path.basename(p).startswith(("dispatch-wt-", "dispatch-scratch"))
+                         or branch.startswith("dispatch/"))
             for raw in st.splitlines():
                 if len(raw) < 4:
                     continue
@@ -259,8 +320,10 @@
                 "detached": detached,
                 "head": head,
                 "role": role,
-                "declared_role": role_overrides.get(p, pol.get("role", "")),
-                "served": bool(pol.get("served", False)),
+                "declared_role": declared_role,
+                "served": served,
+                "ephemeral": ephemeral,
+                "behind_warn": pol.get("behind_warn"),
                 "hooks": hooks,
                 "upstream": up,
                 "ahead": ahead,
