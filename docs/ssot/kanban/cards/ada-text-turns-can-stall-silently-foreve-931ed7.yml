@@ -8,11 +8,11 @@ tags:
 - reliability
 - telegram
 - pwa
-note: 'Observed 3x on 2027-01-01: turn starts, tools run, model never emits -> session idle-closes at 10min, user
-  sees NOTHING (no error, no reply, no alert). Cases: ada-ha-ada:8006 missing ADA_TEXT_MODEL (literal model=chat),
-  ada-ai-kraut:8003 gemini fail->openrouter silent stall (ADA-3975), ada-ha-tony:8002 telegram turn ~10min hang.
-  FIX: (a) per-turn deadline in tg_relay ChatSession.send_turn and/or pwa_server text path (~120s) -> on expiry
-  send honest reply (still thinking / failed, try again) i...'
+note: 'Observed 3x on 2027-01-01: turn starts, tools run, model never emits -> session idle-closes at
+  10min, user sees NOTHING (no error, no reply, no alert). Cases: ada-ha-ada:8006 missing ADA_TEXT_MODEL
+  (literal model=chat), ada-ai-kraut:8003 gemini fail->openrouter silent stall (ADA-3975), ada-ha-tony:8002
+  telegram turn ~10min hang. FIX: (a) per-turn deadline in tg_relay ChatSession.send_turn and/or pwa_server
+  text path (~120s) -> on expiry send honest reply (still thinking / failed, try again) i...'
 ref: ADA-3982
 comms:
 - at: 2027-01-01 19:39
@@ -27,20 +27,31 @@ comms:
     shares telegram, text, turn)'
 - at: 2027-01-01 19:39
   from: chaba
-  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares pwa, silently)'
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares
+    pwa, silently)'
 - at: 2027-01-01 19:39
   from: chaba
   text: 'possible duplicate/overlap: live card ''navidrome-guard-against-mass-missing-fla-f41729'' (backlog/idle
     shares stall)'
 - at: 2027-01-01 19:39
   from: chaba
-  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (review/done shares turn)'
+  text: 'possible duplicate/overlap: live card ''network-cable-speed-bench-tool'' (review/done shares
+    turn)'
 - at: 2027-01-01 19:39
   from: chaba
   text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares stall)'
 - at: 2027-01-01 20:40
   from: devin
-  text: 'Partial fix in flight: ada-voice PR #34 adds stall-visibility to tg_relay — last_turn_stalled flag, TG_TURN_DEADLINE_S
-    env (default 180s), stall warning log, honest timeout reply on all 3 turn paths. Remaining from spec: pwa_server-side
-    turn deadline + stall telemetry into job-health (the WS/backend side can still hang independently of the relay
-    deadline). CI running.'
+  text: 'Partial fix in flight: ada-voice PR #34 adds stall-visibility to tg_relay — last_turn_stalled
+    flag, TG_TURN_DEADLINE_S env (default 180s), stall warning log, honest timeout reply on all 3 turn
+    paths. Remaining from spec: pwa_server-side turn deadline + stall telemetry into job-health (the WS/backend
+    side can still hang independently of the relay deadline). CI running.'
+- at: 2027-01-02 13:20
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
+spec: 'Goal: add per-turn deadline and stall telemetry to the pwa_server text path alongside the partial
+  fix in ada-voice. Host: tony-dell, repo: ada-voice. Constraints: implement a turn deadline (~120-180s)
+  on the backend/WS side, emit stall telemetry into job-health, and ensure an honest timeout reply is
+  returned to the user when a turn stalls. Testable done-condition: simulated stalled model turns trigger
+  the deadline timer, log a stall warning, send an honest timeout reply to the client, and report telemetry
+  without hanging indefinitely.'

@@ -10,8 +10,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: '`aihub-credit-usage-sweep.timer` on `tony-dell` is enabled+active but has NO next elapse on either clock
-  (active-elapsed / Trigger:n/a) — last trigger 12-28 08:43. Fix: `systemctl --user restart aihub-credit-usage-sweep.timer`
+note: '`aihub-credit-usage-sweep.timer` on `tony-dell` is enabled+active but has NO next elapse on either
+  clock (active-elapsed / Trigger:n/a) — last trigger 12-28 08:43. Fix: `systemctl --user restart aihub-credit-usage-sweep.timer`
   on the host (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-tony-dell`.'
 ref: OPS-3513
 comms:
@@ -20,8 +20,8 @@ comms:
   text: card captured via board-api
 - at: 2026-12-28 08:59
   from: chaba
-  text: 'possible duplicate/overlap: live card ''fleet-chronic-job-failures-triage'' (backlog/idle shares aihub,
-    credit, usage)'
+  text: 'possible duplicate/overlap: live card ''fleet-chronic-job-failures-triage'' (backlog/idle shares
+    aihub, credit, usage)'
 - at: 2026-12-28 08:59
   from: chaba
   text: 'possible duplicate/overlap: live card ''claude-api-access-turned-off-credit-bala-0fe27a'' (backlog/idle
@@ -37,16 +37,28 @@ comms:
   text: moved done -> backlog
 - at: 2026-12-29 21:00
   from: devin
-  text: '[still suspicious] Last run (12-29 14:43) of `aihub-credit-usage-sweep.service` on `tony-dell` result=exit-code
-    — investigate journal: `journalctl --user -u aihub-credit-usage-sweep.service` on the host. See CMS `timer-timeline-tony-dell`.'
+  text: '[still suspicious] Last run (12-29 14:43) of `aihub-credit-usage-sweep.service` on `tony-dell`
+    result=exit-code — investigate journal: `journalctl --user -u aihub-credit-usage-sweep.service` on
+    the host. See CMS `timer-timeline-tony-dell`.'
 - at: 2026-12-29 21:10
   from: devin
-  text: '[auto-resolved] last run contractual alert-exit (exit 1) at 12-29 20:47 — closing (timer-sentinel KNB-0577)'
+  text: '[auto-resolved] last run contractual alert-exit (exit 1) at 12-29 20:47 — closing (timer-sentinel
+    KNB-0577)'
 - at: 2026-12-29 21:10
   from: tony
   text: closed by tony
 - at: 2027-01-01 15:04
   from: tony
   text: moved done -> backlog
+- at: 2027-01-02 13:20
+  from: backlog-spec-enrich
+  text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
 action:
   status: done
+spec: The goal is to fix the disarmed `aihub-credit-usage-sweep.timer` on host `tony-dell` which currently
+  has no next elapse. Target host is `tony-dell` and the matching repository for fleet ops, systemd timers,
+  and host services is `chaba`. Constraints are to execute the fix by restarting the timer via `systemctl
+  --user restart aihub-credit-usage-sweep.timer` on the host, letting `jobs-units-converge` re-arm it
+  on the next apply, and inspecting the journal if failures persist. The verifiable done-condition is
+  that `systemctl --user status aihub-credit-usage-sweep.timer` on `tony-dell` shows an active state with
+  a valid next elapse time.
