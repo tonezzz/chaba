@@ -1,0 +1,99 @@
+id: phone-termux-sshd-flap-recurrence-spec-gap
+title: 'phone-termux-sshd-flap-recurrence: spec-gap remainder (3 item(s))'
+column: backlog
+updated: 2027-01-02 09:03
+brief: 'Auto-carded by merge-sweep: dispatch 20270102-084049-evidence-2026-12-30-phone-stat covered only part of
+  phone-termux-sshd-flap-recurrence''s spec — these items were declared not-done/partial in its outcome doc.'
+ansible: 'na: app/phone-side work, no playbook change'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of phone-termux-sshd-flap-recurrence — spec_coverage gap declared by dispatch 20270102-084049-evidence-2026-12-30-phone-stat
+  (outcome doc dispatch-outcome-20270102-084049-evidence-2026-12-30-phone-stat.md).
+
+  Parent card: docs/ssot/kanban/cards/phone-termux-sshd-flap-recurrence.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=phone-termux-sshd-flap-recurrence sig=3de174e4808442f9 run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - (a) root-cause sshd death — logcat/Termux wake-lock, sshd -d logging
+
+  - (b) reduce blast radius — chaba-phone-debug-plane-v2 tailnet-direct debug server
+
+  - Verify: ssh sustained >1h, phoneapp 200, MCP tools/call ok
+
+
+  --- parent spec (context) ---
+
+  Evidence 2026-12-30: /phone-status watchdog ssh=fail ssh_fail_age_s=1144, app_heartbeat_age_s=273 stale=false,
+  phoneapp_post_recovery=ok (stale). phoneapp.py lives in Termux -> every sshd flap takes down /apps/phoneapp/*
+  incl. /mcp (14 tools) and /app/* debug proxy, even though the app FGS + debug plane (127.0.0.1:8001) stay alive.
+  Fix directions: (a) root-cause sshd death — check logcat/Termux wake-lock, battery exemption already set, try
+  sshd -d logging or termux-wake-lock persistence; (b) reduce blast radius — see chaba-phone-debug-plane-v2 card
+  (tailnet-direct debug server). Verify: ssh sustained >1h, phoneapp 200, MCP tools/call ok.'
+action:
+  type: dispatch
+  repo: chaba
+  touched_paths:
+  - docs/ssot/kanban/cards/phone-termux-sshd-flap-recurrence.yml
+  - tools/call
+  status: queued
+  queued_at: 1798855402
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2027-01-02 09:03
+  from: chaba
+  text: classified as devin (fallback conf 0.21)
+- at: 2027-01-02 09:03
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-02 09:03
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-02 09:03
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-02 09:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-termux-sshd-flap-recurrence'' (review/done shares cause,
+    flap, heartbeat, mcp, phoneapp, recurrence)'
+- at: 2027-01-02 09:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares age,
+    chain, death)'
+- at: 2027-01-02 09:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-chronic-memory-pressure-desktop-bloat'' (review/done
+    shares death, sustained)'
+- at: 2027-01-02 09:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    already, parent)'
+- at: 2027-01-02 09:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''post-nvidia-driver-update-regenerate-roo-7241ee'' (backlog/idle
+    shares recurrence, stat)'
+- at: 2027-01-02 09:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''bank-momfit-cluster-fwd21-recheck-2027-01-21'' (backlog/idle shares
+    parent)'
+- at: 2027-01-02 09:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-gated-apply-card-asserts-spec-gap'' (backlog/queued
+    shares 20270102)'
+- at: 2027-01-02 09:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares gen)'
+- at: 2027-01-02 09:03
+  from: chaba
+  text: auto-carded from phone-termux-sshd-flap-recurrence's spec_coverage gap — dispatch 20270102-084049-evidence-2026-12-30-phone-stat
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20270102-084049-evidence-2026-12-30-phone-stat.md)
+    carry the context
+ref: OPS-4034
