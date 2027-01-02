@@ -1,7 +1,7 @@
 id: conformance-deploy-agy-cli-scope-gate
 title: 'conformance: scope deploy-agy-cli.yml to AGY_LANES hosts + add apply gate'
 column: doing
-updated: 2027-01-02 11:56
+updated: 2027-01-02 12:00
 priority: medium
 tags:
 - conformance
@@ -386,6 +386,12 @@ comms:
     bare `ansible-playbook`; `--syntax-check --check -i invent; kk-mac IS in audit-runner-tools.yml scope (macos
     group, not disabled/phones) but; Dispatch host mn01 has no ansible-playbook; tony-dell is the working controller
     ; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classe'
+- at: 2027-01-02 12:00
+  from: devin
+  text: 'progress: agy_hosts group added (5 AGY_LANES=1 hosts), playbook retargeted + gated behind deploy_agy_cli_apply
+    + card assert, registered in playbook_registry. Verified on tony-dell controller: --syntax-check --check rc=0,
+    --check --limit agy_hosts resolves exactly tony-dell/tony-omen/con01/tony-macbook/mn01 (tony-macbook unreachable=asleep,
+    mn01 rc=0 individually). Committing.'
 ref: DEV-4001
 claim:
   since: 2027-01-02 11:55
