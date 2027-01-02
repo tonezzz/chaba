@@ -1,0 +1,33 @@
+{
+  "unit": "ansible/playbooks/board-pipeline-converge.yml",
+  "purpose": "Gated remediation companion to audit-board-pipeline.yml (OPS-3866): reuses the same probe, then under board_pipeline_apply=true restarts chaba-board-api.service, ensures/kicks chaba-board-render.timer+service, kanban-commit.timer+service, dispatch-iteration-shadow.timer on idc03; re-probes post-apply.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Apply gate present and correct shape: board_pipeline_apply=false default; every mutating task carries `when: board_pipeline_apply | bool`; detect-only default run is fully read-only (probe + uri GET + debug).",
+    "Remediation is narrow and idempotent: systemd_service state restarted/started/enabled on user scope for exactly the broken surfaces; no file edits, no deletes, no package changes.",
+    "Check-mode sane: probes carry check_mode:false so --check --diff still detects real state; systemd tasks preview under --check when apply=true is passed.",
+    "Post-apply re-probe gives producer proof inside the same run; declared units only (same ssot.audit.hosts.yml/ssot.jobs.yml declarations as the audit playbook).",
+    "Explicit hosts: idc03, become:false, gather_facts:false; ansible_user=tony resolves the served checkout correctly.",
+    "ansible-playbook --syntax-check --check rc=0; yaml.safe_load OK."
+  ],
+  "drift_or_risk": [
+    "Missing card-traceability assert on gated apply — the exact defect class fixed across mn01-base/memory-prepare/netdata-*/immich-*/chrome-memory-saver during the 2026-12-29/30/2027-01-02 conformance pass. var_contract.gated_apply is [card_id, card_ref, '<playbook>_approved'] and prep_plan_apply_verify stage apply lists 'card_id or card_ref (traceability)' as a required var; this playbook's header explicitly calls card_id 'Optional -e card_id=<id>' and there is no pre_tasks assert. A gated run that restarts board-api and kicks the single-writer kanban-commit.service (real git mutations on the served checkout) can fire with zero board traceability.",
+    "board_pipeline_apply naming is fine (playbook-specific *_apply precedent: memory_prepare_apply, immich_converge_apply, chrome_mem_saver_apply) — the gap is the missing assert, not the var name.",
+    "Not registered in playbook_registry (curated — informational; companion audit-board-pipeline.yml likewise unregistered).",
+    "Kick kanban-commit.service performs git commit/push-adjacent work on the served checkout — gated and intentional, but worth noting the blast radius is the single-writer path; the card_id assert would bind that run to a card."
+  ],
+  "verdict": "drift",
+  "followups": [
+    {
+      "kind": "card",
+      "ref": "see card filed via board-api POST /card (conformance-board-pipeline-converge-card-assert)",
+      "note": "Add 'Require card traceability for a gated apply run' pre_tasks assert (card_id or card_ref, when board_pipeline_apply|bool and not ansible_check_mode) mirroring chrome-memory-saver.yml/mn01-base.yml; optionally register both board-pipeline playbooks in playbook_registry."
+    }
+  ],
+  "children": [],
+  "evidence": "read of playbook + companion audit-board-pipeline.yml + ansible-change-procedure var_contract.gated_apply/prep_plan_apply_verify + precedent gated playbooks (chrome-memory-saver.yml assert added ebcb81fbad3); yaml.safe_load OK; ansible-playbook --syntax-check --check rc=0"
+}
