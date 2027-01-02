@@ -1,7 +1,7 @@
 id: conformance-sweep-20270101
 title: 'conformance-sweep 20270101: 5 units vs SSOT (auto-queued)'
-column: doing
-updated: 2027-01-02 09:53
+column: review
+updated: 2027-01-02 09:59
 brief: Nightly SSOT-vs-code conformance slice — analyze the listed units against their mapped ssot.*.yml rubrics,
   record verdicts via conformance-frontier.py, card drift.
 priority: medium
@@ -53,11 +53,14 @@ action:
   - docs/ssot/infrastructure/ssot.host-software.yml
   - host:idc03
   - scripts/ops/conformance-frontier.py
-  status: running
+  status: done
   queued_at: 1798814035
   runner: idc02
   attempts: 1
   task_id: 20270102-095032-ssot-conformance-sweep-analyze
+  result: 'exit=0 ispatch branch. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20270102-095032-ssot-conformance-sweep-analyze/transcript.json
+    | devin-task-20270102-095032-ssot-conformance-sweep-analyze.service: Consumed 1min 31.083s CPU time.'
+  verified: true
 ansible: 'na: uncategorized — triage on first touch'
 ref: AUD-3998
 comms:
@@ -419,6 +422,32 @@ comms:
     (missing card_id assert on gated apply -> KNB-4040 queued); chrome-memory-saver re-audited CONFORMANT (prior
     drift stale after ebcb81fbad3 gate fix); deploy-agy-cli + devin-desktop-health drift verdicts confirmed current.
     Verdicts in docs/reports/conformance/verdicts/, frontier recorded, outcome doc committed on dispatch branch.
+- at: 2027-01-02 09:59
+  from: idc02
+  text: 'finished (ok): exit=0 ispatch branch. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20270102-095032-ssot-conformance-swe'
+- at: 2027-01-02 09:59
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2027-01-02 09:59
+  from: chaba
+  text: pushed dispatch/20270102-095032-ssot-conformance-sweep-analyze to origin
+- at: 2027-01-02 09:59
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2027-01-02 09:59
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2027-01-02 09:59
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2027-01-02 09:59
+  from: chaba
+  text: auto-merged e1e9d05f (dispatch/20270102-095032-ssot-conformance-sweep-analyze) → origin/master
+- at: 2027-01-02 09:59
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20270102-095032-ssot-conformance-sweep-analyze,
+    branch dispatch/20270102-095032-ssot-conformance-sweep-analyze'
 claim:
   since: 2027-01-02 09:49
-  session: 20270102-095032-ssot-conformance-sweep-analyze
+review_kind: verify
