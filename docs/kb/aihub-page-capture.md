@@ -93,6 +93,27 @@ NOT a permission loss (observed 2026-12-30 ~10:36 ICT on the wma1 tab).
   before manifest 0.4.10 — the unpacked extension needs a manual reload in
   `chrome://extensions` to pick up `background.js` changes.
 
+## Extension-silent failure mode (2026-01-02, manifest 0.4.11)
+
+Distinct from the wedged-tab error: the whole extension can stop polling —
+`pollCommands` early-returns forever if a command handler promise never
+settles (`commandBusy` stuck `true`). Observed 2026-01-01 08:58 ICT →
+2026-01-02: Chrome restarted, last `/config` poll 08:58:09, then ZERO
+extension signals for ~27h while the bridge stayed healthy — every
+eval_js producer timed out. The bridge watchdog logs `chrome up but
+extension silent` hourly but cannot fix it (needs `chrome://extensions`
+reload or Chrome restart on the host).
+
+- manifest 0.4.11: `pollCommands` races each handler against
+  `COMMAND_TIMEOUT_MS` (default 120s, per-command `timeout_ms` override
+  clamped 10–240s) — a hung handler now acks an error result and the loop
+  keeps draining instead of dying silently.
+- Diagnose: `journalctl --user -u ai-hub-page-dump.service | grep watchdog`
+  and check `/status` → `watchdog.lastExtensionPoll`/`extensionAlive`.
+  Real extension signals are `GET /config`, `POST /commands/ack`,
+  `POST /page-dump` — bare `GET /commands` polls are NOT proof of life
+  (the credit-usage sweep also calls it).
+
 ## Usage
 
 ```bash

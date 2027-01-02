@@ -27,6 +27,7 @@ SWEEP = REPO / "scripts" / "ops" / "aihub-credit-usage-sweep.py"
 AICMD = REPO / "scripts" / "ops" / "aihub-cmd.py"
 CAPTURE = REPO / "infra" / "scripts" / "devin" / "capture_aihub_dump.py"
 SETTRADE = REPO / "scripts" / "trading" / "set" / "settrade_aihub_portfolio.py"
+FLOWCAP = REPO / "scripts" / "ops" / "settrade-flow-capture.py"
 PLAYBOOK = REPO / "ansible" / "playbooks" / "aihub-bridge.yml"
 
 
@@ -95,7 +96,16 @@ class TestExtensionSource(unittest.TestCase):
         self.assertIn("bridgeToken", SIDEPANEL_JS.read_text())
 
     def test_manifest_bumped(self):
-        self.assertEqual(json.loads(MANIFEST.read_text())["version"], "0.4.10")
+        self.assertEqual(json.loads(MANIFEST.read_text())["version"], "0.4.11")
+
+    def test_command_handler_timeout(self):
+        # 2026-01-02 extension-silent outage: a handler promise that never
+        # settles (wedged renderer) pinned commandBusy and killed the poll
+        # loop — every producer timed out for ~27h. pollCommands must race
+        # each handler against a timeout so the loop always drains.
+        self.assertIn("COMMAND_TIMEOUT_MS", self.bg)
+        self.assertIn("withCommandTimeout", self.bg)
+        self.assertIn("commandTimeoutMs", self.bg)
 
 
 class TestProducers(unittest.TestCase):
@@ -271,6 +281,47 @@ class TestWedgedTabRetryFunctional(unittest.TestCase):
 
         with mock.patch("sys.stdout"):
             rc = mod.cmd_command(A())
+        self.assertEqual(rc, 1)
+        self.assertEqual(len(sent), 1)
+
+
+class TestFlowCaptureWedgedRetryFunctional(unittest.TestCase):
+    """settrade-flow-capture main() retries once with reload:true on the
+    wedged-renderer error — mocked enqueue/wait_result, tmp --out dir."""
+
+    WEDGED = ("Cannot access contents of the page. Extension manifest "
+              "must request permission to access the respective host.")
+    GOOD = {"t": "2027-01-02T00:00:00Z", "snap": {}, "vbp": {}, "errs": {}}
+
+    def _run(self, wait_fn):
+        mod = _load("flow_capture_wedged", FLOWCAP)
+        sent = []
+        mod.enqueue = lambda cmd: sent.append(cmd)
+        mod.wait_result = wait_fn
+        with tempfile.TemporaryDirectory() as td, \
+                mock.patch.object(sys, "argv",
+                                  ["flowcap", "--out", td, "--tag", "t",
+                                   "--timeout", "5"]), \
+                mock.patch("sys.stdout"):
+            rc = mod.main()
+        return rc, sent
+
+    def test_retries_once_with_reload_and_fresh_id(self):
+        def wait(cid, timeout):
+            if cid.endswith("-reload"):
+                return {"id": cid, "ok": True, "data": dict(self.GOOD)}
+            return {"id": cid, "ok": False, "error": self.WEDGED}
+
+        rc, sent = self._run(wait)
+        self.assertEqual(rc, 0)
+        self.assertEqual(len(sent), 2)
+        self.assertNotIn("reload", sent[0])
+        self.assertEqual(sent[1]["reload"], True)
+        self.assertEqual(sent[1]["id"], f"{sent[0]['id']}-reload")
+
+    def test_non_wedged_error_does_not_retry(self):
+        rc, sent = self._run(
+            lambda cid, timeout=5: {"id": cid, "ok": False, "error": "boom"})
         self.assertEqual(rc, 1)
         self.assertEqual(len(sent), 1)
 

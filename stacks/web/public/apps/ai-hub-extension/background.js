@@ -1127,6 +1127,24 @@ const COMMAND_ACTIONS = {
 };
 
 let commandBusy = false;
+// A handler that never settles must not pin commandBusy — a wedged or
+// crashed renderer can leave chrome.scripting.executeScript pending
+// forever, which silently killed the whole poll loop for ~27h on
+// 2026-01-01/02 (extension silent, every producer timing out). Race each
+// command against a timeout; the losing promise is simply ignored.
+const COMMAND_TIMEOUT_MS = 120000;
+function commandTimeoutMs(cmd) {
+  const v = Number(cmd && cmd.timeout_ms);
+  if (!Number.isFinite(v) || v <= 0) return COMMAND_TIMEOUT_MS;
+  return Math.max(10000, Math.min(v, 240000));
+}
+function withCommandTimeout(promise, ms) {
+  let t;
+  const timeout = new Promise((_, reject) => {
+    t = setTimeout(() => reject(new Error(`handler timeout after ${ms}ms`)), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(t));
+}
 async function pollCommands() {
   if (commandBusy) return;
   commandBusy = true;
@@ -1143,7 +1161,7 @@ async function pollCommands() {
       let result = { ok: false, error: handler ? "not run" : `unknown action: ${cmd.action}` };
       if (handler) {
         try {
-          result = await handler(cmd);
+          result = await withCommandTimeout(handler(cmd), commandTimeoutMs(cmd));
         } catch (e) {
           result = { ok: false, error: String((e && e.message) || e).slice(0, 200) };
         }
