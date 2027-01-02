@@ -1,7 +1,7 @@
 id: ada-voice-chaba-mode-session-summary-wri-1c17d7
 title: 'ada-voice: CHABA_MODE session summary writes hit missing personal bank (KeyError spam)'
 column: doing
-updated: 2027-01-02 12:07
+updated: 2027-01-02 12:08
 spec: 'Found 2026-12-24 provisioning ada-guest (OPS-3126): in CHABA_MEMORY=1 guest mode, ConversationMemory._update_summary()
   (backend/conversation_memory.py ~line 961) still tries to write the session summary to bank personal and raises
   KeyError unknown-or-unassigned memory bank as an unretrieved task exception at every session end. Non-fatal but
@@ -9,12 +9,6 @@ spec: 'Found 2026-12-24 provisioning ada-guest (OPS-3126): in CHABA_MEMORY=1 gue
   (edit on tony-dell, push origin main). Evidence: journalctl --user -u ada-guest.service on idc03.'
 ref: ADA-3238
 comms:
-- at: 2027-01-01 04:21
-  from: chaba
-  text: 'tony-macbook defers: staggered release window (~229s left)'
-- at: 2027-01-01 04:21
-  from: chaba
-  text: 'mn01 defers: fleet devin daily completed cap reached (~1178m until ICT reset)'
 - at: 2027-01-01 04:22
   from: chaba
   text: 'con01 defers: fleet devin daily completed cap reached (~1177m until ICT reset)'
@@ -684,6 +678,16 @@ comms:
 - at: 2027-01-02 12:07
   from: mn01
   text: claimed
+- at: 2027-01-02 12:08
+  from: chaba
+  text: started devin-task-20270102-120813-found-2026-12-24-provisioning- on mn01 (dispatch executor=devin)
+- at: 2027-01-02 12:08
+  from: chaba
+  text: 'primer injected 8 lesson(s): `journalctl --user -u <unit>` on idc03 only retains recent boots — verify
+    "every; [ada-voice-land-chaba-mode-summary-deploy] primer injected 8 lesson(s): [ada-voi; "Dispatch cards whose
+    work lives in a DIFFERENT repo (chaba-phone vs chaba workt; wp-lane-timeline on idc03 writes items=0 every 15min
+    — local journal has no ada-; [ada-voice-land-chaba-mode-summary-deploy] merge-sweep: no session/worktree foun;
+    [eval-blood-browser] NOTE: possible file/host overlap with ac'
 ansible: 'na: predates OPS-3150 gate — triaged on next touch'
 spec_verified: '2026-12-29'
 action:
@@ -703,8 +707,10 @@ action:
   lane_source: kw
   executor: devin
   runner: mn01
+  task_id: 20270102-120813-found-2026-12-24-provisioning-
 claim:
   since: 2027-01-02 12:07
+  session: 20270102-120813-found-2026-12-24-provisioning-
 requests:
 - id: fix-is-committed-on-tony-dell-ada-voice-a6593c
   ask: Fix is committed on tony-dell ada-voice branch dispatch/20261229-203200-chaba-mode-session-summary (bfe62e5b,
