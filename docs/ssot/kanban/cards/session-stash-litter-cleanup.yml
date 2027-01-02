@@ -1,0 +1,91 @@
+id: session-stash-litter-cleanup
+title: Session stash litter — aged git stashes in exec/session checkouts fleet-wide
+column: backlog
+updated: 2027-01-02 09:31
+priority: medium
+tags:
+- hygiene
+- session-close
+- git
+spec: 'GOAL: sessions that never run finish-and-close leave git stashes behind. The session-hygiene-audit job (ssot.jobs.yml,
+  scripts/ops/session-hygiene-audit.py check_stashes) flags any checkout under ~/CascadeProjects with stash(es)
+  older than STASH_AGE_DAYS=14 — first fires 2026-01-02: tony-omen chaba 12 stashes oldest 2026-09-28, tony-omen
+  trade 1 stash oldest 2026-08-27.
+
+
+  SCOPE: per session-capable host (tony_dell, idc03, tony_omen, mn01, macbook, idc02): for each repo with aged stashes,
+  inspect `git stash list` + `git stash show -p` content; if the stash duplicates committed work or is junk -> `git
+  stash drop`; if it carries unmerged work -> leave it and comment the finding on this card. Never drop blindly
+  — a stash is the only copy of uncommitted work.
+
+
+  DONE WHEN: every flagged stash is either dropped-with-evidence or documented as keep, and the audit''s session-hygiene-stashes
+  signal goes quiet (or only fires on stashes <14d old).'
+ansible: 'na: uncategorized — triage on first touch'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798857065
+  touched_paths:
+  - host:idc02
+  - host:idc03
+  - host:mn01
+  - host:tony-omen
+  - scripts/ops/session-hygiene-audit.py
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2027-01-02 09:31
+  from: chaba
+  text: classified as devin (fallback conf 0.23)
+- at: 2027-01-02 09:31
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-02 09:31
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); chaba-vault-git-sync-strategy (host:idc03);
+    conformance-deploy-agy-cli-scope-gate (host:idc02, host:idc03, host:mn01) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either, scope)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    git, old)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''checkout-writer-audit-warn-burndown'' (backlog/idle shares behind,
+    exec, litter)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-key-rotation-jan21-ada-ha-tony'' (backlog/idle shares 14d, fire)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''radar-sector-source-switch-from-stale-le-dc4de7'' (review/idle
+    shares dropped, show)'
+- at: 2027-01-02 09:31
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''session-close-hygiene-audit-job'' (doing/running shares finish,
+    litter)'
+ref: OPS-4035
