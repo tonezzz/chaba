@@ -1,7 +1,7 @@
 id: session-close-hygiene-audit-job
 title: Periodic session-hygiene audit job — catch litter from sessions that never run finish-and-close
-column: backlog
-updated: 2027-01-02 07:05
+column: doing
+updated: 2027-01-02 08:57
 priority: medium
 tags:
 - hygiene
@@ -34,13 +34,16 @@ spec: 'GOAL: finish-and-close tidy-up (PRs #683/#691/#695) only runs when a sess
 ansible: 'na: uncategorized — triage on first touch'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798783354
   touched_paths:
   - host:idc03
   - host:mn01
   lane: devin
   lane_source: fallback
+  runner: idc02
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2027-01-01 13:02
   from: chaba
@@ -589,5 +592,10 @@ comms:
 - at: 2027-01-02 07:05
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 0.98 > 0.7)'
+- at: 2027-01-02 08:57
+  from: idc02
+  text: claimed
 ref: OPS-3935
 spec_verified: '2027-01-01'
+claim:
+  since: 2027-01-02 08:57
