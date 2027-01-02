@@ -1,7 +1,7 @@
 id: tony-dell-chronic-memory-pressure-desktop-bloat
 title: tony-dell chronic memory pressure — swap 92%+ and PSI memory ~9% sustained under desktop+build load
 column: doing
-updated: 2027-01-02 07:04
+updated: 2027-01-02 07:08
 brief: 'Found during OPS-3369 netdata-alert-flood investigation (2026-12-31): tony-dell is the only host with LIVE
   memory PSI (some avg60=4.5, avg300=8.7; full avg60=3.2). Swap 15.5G/16G (~95%) used, MemAvailable ~2.1G of 15.3G.
   Load ~20 sustained. Drivers: gradle/kotlin daemon building chaba-phone (141%+35% CPU), TWO antigravity IDE instances
@@ -34,10 +34,6 @@ action:
   runner: idc02
   task_id: 20270102-070434-decision-card-for-tony-options
 comms:
-- at: 2027-01-01 02:49
-  from: chaba
-  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-31T20:17:34Z)
-    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
 - at: 2027-01-01 02:50
   from: chaba
   text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-dell expires=2026-12-31T20:17:34Z)
@@ -717,6 +713,13 @@ comms:
     repo-sync-recover RECOVER: classes fp=idc02:chaba=di; [ansible-repo-sync-recover] repo-sync-recover RECOVER:
     classes fp=idc03:chaba-to; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=idc03:chaba-to;
     [ansible-repo-sync-recover] repo-sync-recover REPORT: classes'
+- at: 2027-01-02 07:08
+  from: devin
+  text: 'Evidence gathered live (07:05 ICT): dell calm post-build (load 2.4, PSI mem ~0.05) but swap still ~87%
+    stale; accumulators = 2 stale agy hubs (67h/39h ~340MB), devin-desktop renderer 825MB/33h, agy-IDE 39h, chrome
+    x55. omen already runs chaba-phone builds (JDK17+SDK+gradle caches, last APK 01-01); idc02 is CPU-saturated
+    (4c, PSI cpu avg60=9.5) — poor build target. Analysis: docs/reports/2026-01-02-tony-dell-memory-pressure-options.md.
+    Raising decision request next.'
 ref: OPS-3856
 claim:
   since: 2027-01-02 07:03
