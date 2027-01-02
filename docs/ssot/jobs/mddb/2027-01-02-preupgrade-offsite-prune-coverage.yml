@@ -1,0 +1,79 @@
+title: mddb *-pre-* offsite copies on idc02 already have a declared prune path — verified, no change needed
+subtitle: card mddb-preupgrade-offsite-copies-no-prune-path resolved as already-covered; idc02 leg of mddb-pre-upgrade-prune scans ~/mddb-backups-idc03 under the same ssot.mddb-retention.yml gates
+icon: database
+job: mddb-pre-upgrade-prune (idc02 leg)
+card: mddb-preupgrade-offsite-copies-no-prune-path
+ref: MEM-3958
+date: 2027-01-02
+host: idc03 dispatch worktree; verification ran live on idc02
+actor: devin (dispatch worktree dispatch-wt-20270102-124746-give-offsite-pre-copies-a-prun)
+status: verified-no-change — spec satisfied by infra declared 2026-12-06 (commit 492f396d62e); dry-run + synthetic gate proof below
+
+context: |
+  Card brief (filed 2027-01-01 during idc02 disk cleanup) claimed the
+  offloaded *-pre-* snapshots in idc02:~/mddb-backups-idc03 "match
+  neither prune glob" because "mddb-pre-upgrade-prune.py runs on idc03
+  and scans only idc03's local ~/mddb-backups". That premise is stale:
+  the SAME 2026-12-06 change that created the prune job declared a
+  second leg on idc02 (*-*-* 05:10, ssot.jobs.yml) whose
+  dirs_by_host.idc02 = ["~/mddb-backups", "~/mddb-backups-idc03"] —
+  the offload dir has been in policy scope since day one. This is
+  spec option (b) already deployed; options (a)/(c) would have put a
+  second, divergent policy in mddb-backup-remote-retention.sh.
+
+verified_live: |
+  - idc02 `systemctl --user list-timers mddb-pre-upgrade-prune.timer`:
+    active, last run 2027-01-02 05:11 +07 rc=0, next 2027-01-03 05:10.
+  - journalctl --user -u mddb-pre-upgrade-prune.service on idc02 shows
+    the job scanning BOTH declared dirs daily; 2026-12-31 and
+    2027-01-01 runs found the three *-pre-2.19.14* offsite files
+    (~4.3G: mddb-leader 3.42G, mddb-cms 0.54G, mddb-ops 0.37G) and
+    correctly kept each as "newest pre-upgrade backup for bank".
+  - Those three files were removed manually during the 2027-01-01 disk
+    cleanup (dir mtime 2027-01-01 18:45; the 2027-01-02 05:11 run
+    reported "no *-pre-* backup files found"). ~/mddb-backups-idc03
+    now holds only the 3 dated hot-tier snapshots (9.4G total).
+  - idc03 ~/mddb-backups holds zero *-pre-* files: mddb-backup-offload's
+    find glob '*-2*.db.gz' matches pre-upgrade names (the '-2' in
+    '-pre-2.19.14' / the date stamp), and per-instance KEEP globs
+    ('$c'-2*.db.gz) never match them, so every pre-upgrade snapshot is
+    offloaded to idc02 and deleted locally after size-verify. The idc02
+    copy is the ONLY rollback snapshot — which is exactly why the
+    newest-per-bank keep gate matters there.
+
+dry_run_report: |
+  Real dirs (declared policy, no --apply), idc02 2027-01-02 12:50 +07:
+    "no *-pre-* backup files found — nothing to do"  (rc=0)
+  Synthetic gate proof, deployed script + real card corpus, temp dir
+  with mddb-ops-pre-2.19.14-{20261201,20261220}-0000.db.gz (mtime
+  backdated 2026-12-10):
+    soak=7d : older file keep — "soak: eligible 2027-01-08 09:53"
+              (card-close gate PASSED — all 21914 rollout cards done;
+              soak correctly anchors to newest matched card `updated`
+              2027-01-01 09:53 on mddb-21914-fleet-rollout); newer
+              file keep — "newest pre-upgrade backup for bank".
+    soak=0  : older file PRUNE — "card(s) done + soak elapsed";
+              newer file still keep (newest-per-bank).
+  => the full prune decision path fires correctly for the offsite dir
+     class; nothing eligible right now only because the dir is empty
+     of *-pre-* files.
+
+residual_design_note: |
+  keep_newest_per_bank retains the newest pre-upgrade snapshot per
+  bank per dir indefinitely (until a newer upgrade supersedes it) —
+  deliberate rollback retention, bounded at one set (~4-7G) per bank.
+  After the NEXT mddb upgrade, the previous set becomes non-newest and
+  is pruned once its rollout cards are done + 7d soak elapses — the
+  card's done-when. If Tony wants even the newest offsite copy
+  age-capped, that is a one-line policy change (keep_newest_per_bank
+  or a per-dir max-age in ssot.mddb-retention.yml backup_files.
+  pre_upgrade) — NOT done here because it would weaken declared
+  rollback retention without an explicit decision.
+
+spec_coverage_note: |
+  Card spec offered options (a) extend remote-retention, (b) idc02 ssh
+  scan from idc03's job, (c) unconditional age prune. Reality: option
+  (b)'s outcome is already live — the idc02-local leg (better than
+  ssh: no remote dependency, card corpus is the local exec checkout).
+  No commits required; verification evidence above + dispatch outcome
+  doc dispatch-outcome-20270102-124746-give-offsite-pre-copies-a-prun.md.
