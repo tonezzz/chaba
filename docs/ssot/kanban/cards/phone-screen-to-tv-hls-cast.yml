@@ -109,9 +109,6 @@ action:
   runner: con01
   task_id: 20270102-105545-goal-live-phone-screen-chromec
 comms:
-- at: 2026-12-31 08:52
-  from: chaba
-  text: 'kk-mac defers: host overloaded (5m load/core 1.98 > 1.2)'
 - at: 2026-12-31 09:39
   from: chaba
   text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
@@ -822,6 +819,10 @@ comms:
     (ssh ok, start-all.sh ran, phoneapp proof ok, adb ep up, locked=yes) then went FULLY dark at 21:36:33. Now:
     tailnet offline ~13h, DebugServer :8001 dead, native app heartbeat stopped (app_hb_age >13h), adb_endpoint=none,
     ssh :8022 timeout via idc03, zero :8022 answers on full 192.168.2.'
+- at: 2027-01-02 11:01
+  from: devin
+  text: 'raised request phone-went-fully-dark-again-off-the-tail-61b8a8: Phone went fully dark AGAIN — off the tailnet
+    ~13h (last seen 2027-01-01 21:36, right after last nights unlock window), '
 ref: MED-3756
 spec_verified: '2026-12-30'
 ansible: 'na: phone app/Termux code + on-device APK install, no playbook'
@@ -875,4 +876,17 @@ requests:
   escalated_at: 2027-01-01 13:01
   answer: answer — Answer — reply in chat
   executed: 2027-01-01 none
+- id: phone-went-fully-dark-again-off-the-tail-61b8a8
+  ask: Phone went fully dark AGAIN — off the tailnet ~13h (last seen 2027-01-01 21:36, right after last nights unlock
+    window), DebugServer+app-heartbeat+adb all dead, zero :8022 on the home-LAN sweep. Deeper than the Termux freeze
+    — looks powered off, dead battery, or off-site. Cast code is fully merged; only physical bring-up remains (power
+    on -> unlock -> Shizuku+rish -> deploy-stack -> cast-tv.sh start). How should we proceed?
+  status: open
+  at: 2027-01-02 11:01
+  from: devin
+  options:
+  - Phone is home — I will power it on now; re-dispatch after ~10min uptime
+  - Phone is off-site or dead — defer bring-up, keep card open
+  - Auto-retry — re-dispatch on a timer until the phone comes back
+  suggested: Phone is home — I will power it on now; re-dispatch after ~10min uptime
 review_kind: verify
