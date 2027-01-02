@@ -5,7 +5,7 @@ After=network-online.target
 
 [Container]
 Environment=MDDB_FREELIST_SYNC=true
-Image=localhost/mddb:2.19.16-deletebatch
+Image=localhost/mddb:2.19.17-statsched
 ContainerName=mddb-cms
 Network=host
 Volume=/home/tony/.config/containers/mddb-cms/data:/app/data:U
@@ -33,6 +33,11 @@ Environment=MDDB_EMBEDDING_QUEUE_WAIT=2s
 Environment=MDDB_SEARCH_MAX_CONCURRENT=4
 Environment=MDDB_VERIFY_TIMEOUT=6h
 Environment=MDDB_STATS_TTL=86400
+# Stats-walk scheduling (fork feat/stats-walk-scheduling, MEM-2941): hold
+# whole-database walks out of the post-boot warmup/vector-load window and
+# prefer the 02:00-05:00 low-traffic window (Asia/Bangkok via TZ below).
+Environment=MDDB_STATS_WARMUP_S=900
+Environment=MDDB_STATS_WINDOW=02:00-05:00
 # job-runs is embed-skipped AND vector-index-skipped (fork MEM-2939): the
 # skip list is honored at vector load too, so its ~330k legacy vectors no
 # longer cost a bbolt scan on every boot. Requires the image built from
