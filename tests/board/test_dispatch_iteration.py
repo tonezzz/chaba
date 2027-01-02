@@ -2133,6 +2133,51 @@ class CiFindings(unittest.TestCase):
         # 333=older than CI_MAX_AGE_H, 444=in_progress)
         self.assertEqual([r["databaseId"] for r in out["runs"]], [111])
 
+    def test_collect_per_status_calls_merge_and_dedupe(self):
+        # One gh run list per bad conclusion; runs merge by
+        # databaseId and sort newest-first.
+        import unittest.mock
+        payloads_by_status = {
+            "failure": [{"databaseId": 111, "workflowName": "ci-gate",
+                         "headSha": "a", "headBranch": "master",
+                         "status": "completed", "conclusion": "failure",
+                         "url": "u1", "createdAt": "2026-12-31T10:00:00Z",
+                         "displayTitle": "f"}],
+            "timed_out": [{"databaseId": 222, "workflowName": "ssot",
+                           "headSha": "b", "headBranch": "master",
+                           "status": "completed", "conclusion": "timed_out",
+                           "url": "u2", "createdAt": "2026-12-31T12:00:00Z",
+                           "displayTitle": "t"},
+                          {"databaseId": 111, "workflowName": "ci-gate",
+                           "headSha": "a", "headBranch": "master",
+                           "status": "completed", "conclusion": "failure",
+                           "url": "u1", "createdAt": "2026-12-31T10:00:00Z",
+                           "displayTitle": "f"}],
+            "startup_failure": [],
+        }
+        seen = []
+
+        def fake(argv, **kw):
+            if "remote" in argv:
+                return _Proc(stdout="git@github.com:t/c.git\n")
+            if "run" in argv and "list" in argv:
+                seen.append(argv)
+                status = argv[argv.index("--status") + 1]
+                return _Proc(stdout=json.dumps(
+                    payloads_by_status.get(status, [])))
+            raise AssertionError(f"unexpected argv {argv}")
+
+        with unittest.mock.patch.dict(
+                os.environ, {"ITERATION_CI_REPO": "t/c"}):
+            out = di._collect_ci_failures(Path("/x"), run=fake)
+        self.assertTrue(out["ok"])
+        self.assertEqual(
+            sorted(a[a.index("--status") + 1] for a in seen),
+            ["failure", "startup_failure", "timed_out"])
+        self.assertTrue(all("--created" in a for a in seen))
+        ids = [r["databaseId"] for r in out["runs"]]
+        self.assertEqual(ids, [222, 111])  # deduped, newest first
+
     def test_collect_gh_error_is_ok_false(self):
         import unittest.mock
         def bad(argv, **kw):

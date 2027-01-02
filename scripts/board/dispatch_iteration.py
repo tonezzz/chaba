@@ -143,13 +143,15 @@ AGE_CAP_SCORE = 30          # backlog age contributes up to +30
 
 # CI-failure signal (OPS-3930 option A): `gh run list` against this
 # checkout's origin repo — failed master-branch workflow runs become
-# ci-finding items. Read-only, ~1 API call/tick; gh missing or
+# ci-finding items. Read-only, ~3 API calls/tick (one per bad
+# conclusion, server-side --status/--created filtered); gh missing or
 # unauthenticated is a recorded degradation, never fatal. The shadow
-# idc03 tick degrades the same way until gh auth exists there.
-CI_RUN_LIMIT = 30
+# idc03 tick needs PATH to include ~/.local/bin (job env pin,
+# 2026-01-02) — gh is a user-local install there.
+CI_RUN_LIMIT = 50           # per conclusion status
 CI_GH_TIMEOUT = 25
 CI_MAX_AGE_H = 72           # older failures are archaeology, not signal
-CI_BAD_CONCLUSIONS = {"failure", "timed_out", "startup_failure"}
+CI_BAD_CONCLUSIONS = ("failure", "timed_out", "startup_failure")
 FAILED_BONUS = 15           # last action failed -> retry candidate
 ATTEMPT_ESCALATION = 5      # +5 per prior attempt on failed cards (cap 15)
 BLOCKED_BONUS = 10          # open requests/awaiting -> someone must act
@@ -916,10 +918,16 @@ def _get(fetch, api: str, path: str, out: dict, key: str) -> dict | None:
 def _collect_ci_failures(repo: Path, run=subprocess.run) -> dict:
     """OPS-3930-A: failed master workflow runs via `gh run list`.
 
+    One call per bad conclusion with server-side --status/--created
+    filters. An unfiltered `--limit N` window only reaches ~1-2h of
+    runs at current CI volume (~20 runs/h on master), so failures
+    would age out of the listing long before CI_MAX_AGE_H — per-status
+    queries keep the full 72h window for the signal we actually want.
     Returns {"ok": True, "repo": slug, "runs": [...]} on success,
     {"ok": True, "skipped": reason} when no GitHub origin remote exists
     (structural absence, e.g. test fixtures), or {"ok": False,
-    "error": ...} on any gh/git failure. Never raises."""
+    "error": ...} when every gh call fails. Partial call failures
+    still return ok with "error" summarizing them. Never raises."""
     try:
         slug = os.environ.get("ITERATION_CI_REPO", "").strip()
         if not slug:
@@ -947,21 +955,37 @@ def _collect_ci_failures(repo: Path, run=subprocess.run) -> dict:
         if not slug:
             return {"ok": True, "skipped": "no github origin remote",
                     "runs": []}
-        proc = run(
-            ["gh", "run", "list", "--repo", slug, "--branch", "master",
-             "--limit", str(CI_RUN_LIMIT),
-             "--json", "databaseId,workflowName,headSha,headBranch,"
-                       "status,conclusion,url,createdAt,displayTitle"],
-            capture_output=True, text=True, timeout=CI_GH_TIMEOUT)
-        if proc.returncode != 0:
-            return {"ok": False,
-                    "error": ((proc.stderr or "").strip()[:200]
-                              or f"gh exit {proc.returncode}")}
         cutoff = time.time() - CI_MAX_AGE_H * 3600
-        runs = []
-        for r in json.loads(proc.stdout or "[]"):
-            if not isinstance(r, dict):
+        cutoff_iso = datetime.fromtimestamp(
+            cutoff, tz=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        merged: dict = {}
+        errors = []
+        for conclusion in CI_BAD_CONCLUSIONS:
+            proc = run(
+                ["gh", "run", "list", "--repo", slug, "--branch", "master",
+                 "--status", conclusion,
+                 "--created", f">={cutoff_iso}",
+                 "--limit", str(CI_RUN_LIMIT),
+                 "--json", "databaseId,workflowName,headSha,headBranch,"
+                           "status,conclusion,url,createdAt,displayTitle"],
+                capture_output=True, text=True, timeout=CI_GH_TIMEOUT)
+            if proc.returncode != 0:
+                errors.append(((proc.stderr or "").strip()[:200]
+                                or f"gh exit {proc.returncode}"))
                 continue
+            try:
+                rows = json.loads(proc.stdout or "[]")
+            except Exception:
+                rows = []
+            for r in rows:
+                if isinstance(r, dict) and r.get("databaseId") is not None:
+                    merged[r["databaseId"]] = r
+        if not merged and errors:
+            return {"ok": False, "error": errors[0]}
+        runs = []
+        for r in sorted(merged.values(),
+                        key=lambda r: str(r.get("createdAt") or ""),
+                        reverse=True):
             if r.get("status") != "completed" \
                     or r.get("conclusion") not in CI_BAD_CONCLUSIONS:
                 continue
@@ -983,7 +1007,10 @@ def _collect_ci_failures(repo: Path, run=subprocess.run) -> dict:
                 "url": r.get("url") or "",
                 "createdAt": r.get("createdAt") or "",
             })
-        return {"ok": True, "repo": slug, "runs": runs}
+        out = {"ok": True, "repo": slug, "runs": runs}
+        if errors:
+            out["error"] = "; ".join(errors)[:200]
+        return out
     except FileNotFoundError as e:
         return {"ok": False, "error": f"missing binary: {e.filename}"}
     except subprocess.TimeoutExpired:
