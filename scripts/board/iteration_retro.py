@@ -12,6 +12,10 @@ what the loop proposed vs what the board actually did:
   - hold-reason histogram (which gate binds most)
   - verdict churn per item + carried-streak distribution
   - source-health failure counts
+  - per-sub-line (between-iteration) run stats: proposals, due ticks,
+    last observed producer run (emit_run last_run/rc/hosts) — reads
+    decision.summary.subline_runs (iteration-sublime-scheduler) plus
+    kind=subline plan items for older ledger rows
 
 Read-only: never touches the board. Usage:
 
@@ -65,6 +69,31 @@ def load_ledger(path: Path, since: str | None = None) -> list[dict]:
     return recs
 
 
+def _subline_entry(sublines: dict, key: str, seed: dict) -> dict:
+    rec = sublines.get(key)
+    if rec is not None:
+        return rec
+    jobs = seed.get("jobs")
+    rec = {"key": key, "id": seed.get("id"), "line": seed.get("line"),
+           "phase": seed.get("phase"), "cadence": seed.get("cadence"),
+           "jobs": ([str(j) for j in jobs] if isinstance(jobs, list)
+                    else ([str(jobs)] if jobs else [])),
+           "ticks_seen": 0, "due_ticks": 0, "proposals": 0,
+           "first_due_at": None, "last_due_at": None,
+           "last_run": None, "last_rc": None, "run_hosts": [],
+           "basis": None, "last_proposed": None}
+    sublines[key] = rec
+    return rec
+
+
+def _merge_subline_fields(rec: dict, src: dict) -> None:
+    for f in ("last_run", "last_rc", "basis", "last_proposed"):
+        if src.get(f) is not None:
+            rec[f] = src[f]
+    if src.get("run_hosts"):
+        rec["run_hosts"] = src["run_hosts"]
+
+
 def analyze(recs: list[dict]) -> dict:
     ticks = len(recs)
     verdict_hist = Counter()
@@ -72,6 +101,7 @@ def analyze(recs: list[dict]) -> dict:
     plan_sizes = []
     src_fail = Counter()
     actuation = []
+    sublines: dict[str, dict] = {}
 
     # per-id timelines: id -> [(at, kind, verdict, executor, line)]
     timelines: dict[str, list] = defaultdict(list)
@@ -86,9 +116,32 @@ def analyze(recs: list[dict]) -> dict:
             timelines[p.get("id") or ""].append(
                 (at, p.get("kind"), v, p.get("executor"),
                  p.get("line"), p.get("reroute_to")))
+            if p.get("kind") == "subline":
+                sl = p.get("subline") or {}
+                key = sl.get("key") or p.get("id") or ""
+                if key:
+                    rec = _subline_entry(sublines, key, sl)
+                    rec["proposals"] += 1
+                    _merge_subline_fields(rec, sl)
             if v == "would-hold":
                 reason = str(p.get("reason") or "")
                 hold_reasons[reason.split(":")[0].split(" (")[0]] += 1
+        # per-tick sub-line status block — every declared
+        # between-iteration sub-line, due or not (last_run evidence).
+        for s in ((dec.get("summary") or {}).get("subline_runs")
+                  or []):
+            if not isinstance(s, dict):
+                continue
+            key = s.get("key") or ""
+            if not key:
+                continue
+            rec = _subline_entry(sublines, key, s)
+            rec["ticks_seen"] += 1
+            if s.get("due"):
+                rec["due_ticks"] += 1
+                rec["first_due_at"] = rec["first_due_at"] or at
+                rec["last_due_at"] = at
+            _merge_subline_fields(rec, s)
         for name, h in (r.get("sources") or {}).items():
             if isinstance(h, dict) and h.get("ok") is False:
                 src_fail[name] += 1
@@ -170,6 +223,7 @@ def analyze(recs: list[dict]) -> dict:
         "churniest_items": churn.most_common(10),
         "carried_max": dict(carried_max),
         "source_failures": dict(src_fail),
+        "sublines": {k: v for k, v in sorted(sublines.items())},
         "actuation_events": len(actuation),
         "actuation_sample": actuation[-5:],
     }
@@ -203,6 +257,26 @@ def render(rep: dict) -> str:
     out.append("\n## carried streak max by verdict")
     for v, n in rep["carried_max"].items():
         out.append(f"- {v}: {n}")
+    if rep.get("sublines"):
+        out.append("\n## sub-lines (between-iteration)")
+        for key, s in rep["sublines"].items():
+            bits = [f"proposals={s['proposals']}",
+                    f"due_ticks={s['due_ticks']}/"
+                    f"{s['ticks_seen'] or '?'}"]
+            if s.get("last_run"):
+                bits.append(f"last_run={str(s['last_run'])[:19]}")
+                if s.get("last_rc") is not None:
+                    bits.append(f"rc={s['last_rc']}")
+                if s.get("run_hosts"):
+                    bits.append(f"hosts={len(s['run_hosts'])}")
+            elif s.get("basis") == "emit_run":
+                bits.append("last_run=never")
+            if s.get("basis"):
+                bits.append(f"basis={s['basis']}")
+            jobs = ",".join(s.get("jobs") or [])
+            out.append(f"- {key} ({s.get('cadence') or '?'}"
+                       + (f", jobs={jobs}" if jobs else "")
+                       + "): " + " ".join(bits))
     if rep["source_failures"]:
         out.append("\n## source health failures")
         for s, n in rep["source_failures"].items():

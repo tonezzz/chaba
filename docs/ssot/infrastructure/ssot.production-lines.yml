@@ -37,6 +37,18 @@ intake:
 # Top-level lines. Each line declares its sub-line registry, the
 # resources it consumes, its cost class, and its gates. Sub-lines are
 # the unit the DECIDE phase matches work items against.
+#
+# sub_lines entries are bare strings (phase:per-tick — items flow
+# catalog->decide every tick) or objects:
+#   {id, phase, cadence, cost, emits, jobs?, label?, ...}
+# phase:between-iteration sub-lines run on their OWN producer (a
+# ssot.jobs.yml systemd job between ticks); DECIDE only rules on
+# eligibility and emits would-run-subline when the cadence is due.
+# `jobs:` names the emit_run-declared producer job ids — COLLECT reads
+# the job-runs ledger for their last_run and the cadence gate compares
+# now-last_run (a dead producer stays due -> carried streak grows).
+# Without `jobs:` the gate falls back to proposal cadence
+# (sublines-state.json last_proposed) — a once-per-window heartbeat.
 lines:
 
   agent-work:
@@ -54,6 +66,7 @@ lines:
         phase: between-iteration
         cadence: 30m
         cost: free
+        jobs: [opencode-feedstock]   # emit_run ledger evidence for last_run
         emits: >-
           up to --target-queued envelope-staged report/read_only cards
           via board-api /card + /action queue, only while
@@ -118,6 +131,11 @@ lines:
         phase: between-iteration   # own timers; iteration decides eligibility only
         cadence: weekly
         cost: zero
+        # jobs: maps the cadence-defining (weekly) producers only — the
+        # daily_loop/god-benchmark members run faster than the declared
+        # cadence, so including them would pin last_run inside the
+        # window and the sub-line would never read as due.
+        jobs: [trading-lifecycle-sweep, trading-exploration-catalog]
         emits: [stage-map, exploration-catalog, digest]
         label: >-
           scheduled research machinery heartbeat (OPS-3954 decision 2 —
@@ -412,6 +430,7 @@ lines:
         phase: between-iteration   # own timer; iteration decides eligibility only (OPS-3936)
         cadence: daily
         cost: zero
+        jobs: [session-hygiene-audit]   # emit_run ledger evidence for last_run
         emits: [focus-inbox, job-ledger]
         label: >-
           session-close litter audit (OPS-3935) — per-host sweep for
