@@ -1,7 +1,7 @@
 id: chaba-app-kanban-subapp
 title: 'Chaba App: Kanban subapp — swipe-column board'
-column: doing
-updated: 2027-01-02 08:33
+column: review
+updated: 2027-01-02 08:39
 brief: 'New Kanban tile in Chaba App: swipe left/right between Doing, Needs Tony, Backlog, Review, Lab, Done panels.
   Tap a card for a detail sheet with answers/actions. All data via existing board-api reads; no backend changes.'
 priority: medium
@@ -28,7 +28,7 @@ spec: "Add a 'kanban' module to the Chaba Android app (~/CascadeProjects/chaba-p
   after refresh)."
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798810103
   executor: devin
   repo: chaba
@@ -41,36 +41,13 @@ action:
     verify_deferred: 2026-12-30 22:45
     close_held: 2027-01-01 00:31
     spec_cov_carded: chaba-app-kanban-subapp-spec-gap
-  result: 'exit=0 le=github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25700101-001154-add-a-kanban-module-to-the-cha.service:
-    Consumed 17min 25.037s CPU time over 13min 15.492s wall clock time, 3.9G memory peak, 3.1G memory swap peak.'
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20270102-083043-add-a-kanban-module-to-the-cha/transcript.json
+    | devin-task-20270102-083043-add-a-kanban-module-to-the-cha.service: Consumed 1min 4.230s CPU time, 639.9M memory
+    peak, 0B memory swap peak.'
   runner: idc02
   task_id: 20270102-083043-add-a-kanban-module-to-the-cha
+  verified: true
 comms:
-- at: 2026-12-31 08:26
-  from: chaba
-  text: 'primer injected 8 lesson(s): [chaba-app-kanban-subapp] primer injected 8 lesson(s): [kanban-mcp-board-tools]
-    ; [kanban-mcp-board-tools] Completed read-only phase inline (2026-12-29, tony-dell; Response-time option actions
-    in board-api (_exec_option_action) detect refusals ; [chaba-app-kanban-subapp] finished (failed): exit=1 evin-task-20261230-160741-ad;
-    [chaba-app-kanban-subapp] finished (failed): exit=1 evin-task-20261230-224124-ad; [chaba-app-kanban-subapp]
-    primer injected 8 lesson(s): [chaba'
-- at: 2026-12-31 08:28
-  from: tony-omen
-  text: 'finished (failed): exit=1 evin-task-20261231-082607-add-a-kanban-module-to-the-cha.service: Failed with
-    result ''exit-code''. | devin-task-20 — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
-    it'
-- at: 2026-12-31 08:28
-  from: chaba
-  text: 'tony-omen retry backoff: fail 2/3 — next claim not before 12-31 09:28'
-- at: 2026-12-31 11:29
-  from: chaba
-  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
-    fresh failure budget
-- at: 2026-12-31 11:30
-  from: chaba
-  text: 'tony-omen defers: devin-lane gate: daily_cap'
-- at: 2026-12-31 11:30
-  from: chaba
-  text: 'tony-dell defers: host overloaded (5m load/core 0.77 > 0.7)'
 - at: 2026-12-31 11:33
   from: chaba
   text: 'mn01 defers: host overloaded (5m load/core 0.87 > 0.75)'
@@ -762,6 +739,26 @@ comms:
     source inspection on tony-dell: Modules.kt:47 kanban tile, ChabaHome.kt:251 route, KanbanScreen+KanbanController
     six panels in spec order, ui/board/BoardComponents.kt shared composables, done panel bounded (limit=50 compact=1
     recentOnly over cap-1000 fetch + client updated-desc), move'
+- at: 2027-01-02 08:39
+  from: idc02
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20270102-083043-add-a-kanban-module-to-the-cha/transcript.json
+    | devin-task-'
+- at: 2027-01-02 08:39
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2027-01-02 08:39
+  from: chaba
+  text: pushed dispatch/20270102-083043-add-a-kanban-module-to-the-cha to origin
+- at: 2027-01-02 08:39
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2027-01-02 08:39
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2027-01-02 08:39
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
 note: 'Repo: ~/CascadeProjects/chaba-phone (dev.chaba.phone, Kotlin/Compose). NOT in devin-dispatch repos.conf whitelist
   — manual/session work, not auto-dispatchable.'
 ref: KNB-3729
@@ -770,7 +767,6 @@ ansible: 'na: local repo work in ~/CascadeProjects/chaba-phone — no live infra
   is the read/write door'
 claim:
   since: 2027-01-02 08:29
-  session: 20270102-083043-add-a-kanban-module-to-the-cha
 requests:
 - id: feat-kanban-module-is-done-verified-on-t-188b82
   ask: feat/kanban-module is done + verified on tony-dell (rebased on main@61254b7, assembleDebug green, 12/12 kanban
