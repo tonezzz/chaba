@@ -1,7 +1,7 @@
 id: worktree-drift-fix-fleet
 title: 'Worktree/checkout drift: clean or codify divergent checkouts fleet-wide'
 column: doing
-updated: 2027-01-02 07:17
+updated: 2027-01-02 07:18
 priority: high
 tags:
 - ansible
@@ -47,6 +47,8 @@ action:
   runner: idc02
   attempts: 1
   task_id: 20270102-071745-source-reports-ansible-benchma
+  sweep:
+    stale_running: 2027-01-02 07:18
 ansible: 'na: uncategorized — triage on first touch'
 comms:
 - at: 2027-01-01 13:36
@@ -596,6 +598,10 @@ comms:
     repo-sync-recover RECOVER: classes fp=con01:chaba=be; repo-sync-recover wip-behind rescue commits ALL tracked
     WIP to rescue/<host>-wip; [ansible-repo-sync-recover] repo-sync-recover RECOVER: classes fp=idc03:chaba-to;
     [ansible-repo-sync-recover] repo-sync-recover REPORT: classes'
+- at: 2027-01-02 07:18
+  from: chaba
+  text: 'merge-sweep: devin-task-20270102-071745-source-reports-ansible-benchma no longer active on idc02 but card
+    still says running — sweeping its branch'
 ref: AUD-3947
 claim:
   since: 2027-01-02 07:16
