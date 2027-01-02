@@ -1,7 +1,7 @@
 id: job-mddb-follower-con01-bind-addr-spec-gap
 title: 'job-mddb-follower-con01-bind-addr: spec-gap remainder (1 item(s))'
 column: doing
-updated: 2027-01-02 16:16
+updated: 2027-01-02 16:18
 brief: 'Auto-carded by merge-sweep: dispatch 20261231-155845-job-mddb-follower-service-on-c covered only part of
   job-mddb-follower-con01-bind-addr''s spec — these items were declared not-done/partial in its outcome doc.'
 ansible: ansible/playbooks/jobs-units-converge.yml
@@ -43,9 +43,6 @@ action:
   attempts: 1
   task_id: 20270102-161456-remainder-of-job-mddb-follower
 comms:
-- at: 2027-01-01 04:21
-  from: chaba
-  text: 'tony-macbook defers: staggered release window (~227s left)'
 - at: 2027-01-01 04:21
   from: chaba
   text: 'mn01 defers: fleet devin daily completed cap reached (~1178m until ICT reset)'
@@ -720,6 +717,13 @@ comms:
   text: 'progress: live quadlet on con01 confirmed stale (missing ExecStartPre/RestartSec=10/TimeoutStartSec=360;
     live unit TimeoutStartUSec=90s default). Deploying stacks/con01/mddb-follower/mddb-follower.container per container-quadlet-converge.yml
     semantics (copy + daemon-reload, no forced restart beyond verification).'
+- at: 2027-01-02 16:18
+  from: devin
+  text: 'done: deployed updated quadlet to con01 and verified live unit properties. Live ~/.config/containers/systemd/mddb-follower.container
+    now == stacks canonical (was stale Dec-29 version). daemon-reload regenerated unit: ExecStartPre tailscale0
+    100.72.146.39 poll + RestartSec=10 + TimeoutStartSec=360 (show: TimeoutStartUSec=6min, RestartUSec=10s). Restarted
+    2027-01-02 16:16:41+07 — startup 1m6.8s, bound :11123, /v1/health healthy, replication connected=true lag=0.
+    Zero drift across all other con01 q'
 ref: OPS-3867
 claim:
   since: 2027-01-02 16:13
