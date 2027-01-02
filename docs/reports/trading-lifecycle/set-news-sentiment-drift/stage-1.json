@@ -1,0 +1,53 @@
+{
+ "schema_version": "trl-stage-artifact/v1",
+ "card": "set-news-sentiment-drift",
+ "strategy": "set-news-sentiment-drift",
+ "stage": 1,
+ "verdict": "dead",
+ "metrics": {
+  "cells_tested": 21,
+  "canonical_cell": "rev-ls@set",
+  "canonical": {
+   "window": [
+    "2021-01-05",
+    "2026-12-17"
+   ],
+   "years": 5.95,
+   "total_ret_pct": -3.53,
+   "cagr_pct": -0.6,
+   "sharpe": -0.098,
+   "maxdd_pct": -16.01,
+   "benchmark_total_ret_pct": -4.44,
+   "gross_total_ret_pct": 29.23,
+   "cost_paid_pct_of_book": 29.25
+  },
+  "cells_negative_net": 20,
+  "cells_total": 21,
+  "drift_direction_gross_set_pct": -18.58,
+  "reversal_gross_set_pct": 29.23,
+  "cost_model": "flat-15bps-side",
+  "ic_sent_fwd1": -0.0301,
+  "n_eff_days": 90.0
+ },
+ "reproduce_cmd": "python3 experiments/trading-strategy-eval/set_news_sentiment_eval.py --data ~/CascadeProjects/chaba-data/gold-thb-usd-causality/data --out docs/reports/trading-strategy-eval/set-news-sentiment-drift-2027-01-02",
+ "data_snapshot": {
+  "window": [
+   "2021-01-05",
+   "2026-12-17"
+  ],
+  "sources": [
+   "news_sentiment_set_hist.csv",
+   "set.csv/set50.csv/set100.csv",
+   "set_constituents_pit.csv",
+   "set_pit_stocks_tr/"
+  ]
+ },
+ "cost_model_version": "flat-15bps-side",
+ "created": "2027-01-02",
+ "evidence": [
+  "docs/reports/trading-strategy-eval/set-news-sentiment-drift-2027-01-02/scorecard.json",
+  "docs/reports/trading-strategy-eval/set-news-sentiment-drift-2027-01-02/results.json",
+  "docs/reports/trading-strategy-eval/set-news-sentiment-drift-2027-01-02.md"
+ ],
+ "notes": "Screen kill: 20/21 cells negative net of 0.15%/side; canonical rev-ls@set -3.53%/Sharpe -0.098. Drift direction gross-negative (-18.6%); reversal gross +29.2% fully consumed by 29.3% cost drag \u2014 signal real, execution-cost bound. Sole positive cell (floor 0.20 sensitivity, +2.4%/Sharpe 0.22) fails MTC with IS->OOS decay. Consistent with OPS-2290/OPS-2456 NULLs and H_sent_solo prior. Re-entry only via a different cost model (new card), not parameter tweaks."
+}

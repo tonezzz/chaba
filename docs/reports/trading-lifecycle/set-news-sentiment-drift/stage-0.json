@@ -1,0 +1,36 @@
+{
+ "schema_version": "trl-stage-artifact/v1",
+ "card": "set-news-sentiment-drift",
+ "strategy": "set-news-sentiment-drift",
+ "stage": 0,
+ "verdict": "pass",
+ "metrics": {
+  "graveyard_search": {
+   "query": "SET news sentiment GDELT daily score -> short-horizon drift/reversal on SET index + SET50 names (trading-gods-assessment-2026-12-31 untapped asset)",
+   "hits": [
+    "OPS-2290 sentiment-backfill-backtest: sign(sent)->next-day direction = NULL on this construct",
+    "OPS-2456 sentiment-overlay-eval: sentiment as regime gate/overlay on existing books = NULL; construct-seam caveat (hist GDELT != live lexicon/llm scorer)",
+    "set_backtest_results.json H_sent_solo (drift-long, 0.15%/side): Sharpe -1.2..-1.6 across SET indices \u2014 direction-level prior",
+    "docs/reports/2026-12-18-set-pead-study.md unrelated (earnings PEAD)"
+   ],
+   "not_a_rerun_justification": "Prior art tested sentiment->direction accuracy (OPS-2290) and sentiment gates/overlays on existing books (OPS-2456, H_sent_solo drift-long in set_backtest_results.json). None scored the tradeable-book contract this card specifies: drift AND reversal arms x long-flat/long-short x SET index + PIT SET50 stock basket, full NAV/cost/benchmark/stress/MTC evidence. Book-level scoring of the reversal arm and the basket leg were genuinely untested."
+  },
+  "registry_status_at_entry": "unregistered (wave-3 candidate pending eval artifacts per trading-gods-wave3-registry)"
+ },
+ "reproduce_cmd": "python3 experiments/trading-strategy-eval/set_news_sentiment_eval.py --data ~/CascadeProjects/chaba-data/gold-thb-usd-causality/data --out docs/reports/trading-strategy-eval/set-news-sentiment-drift-2027-01-02",
+ "data_snapshot": {
+  "window": [
+   "2021-01-01",
+   "2026-12-16"
+  ],
+  "sources": [
+   "news_sentiment_set_hist.csv (GDELT daily, 2151 covered rows)",
+   "set.csv/set50.csv/set100.csv",
+   "set_constituents_pit.csv",
+   "set_pit_stocks_tr/*.csv"
+  ]
+ },
+ "cost_model_version": "flat-15bps-side",
+ "created": "2027-01-02",
+ "notes": "Idea-stage gate: graveyard search documented; not a rerun \u2014 the book-level scored contract (reversal arms + PIT basket + stress/MTC) was never run on this construct. Screen proceeded and killed it at stage 1."
+}
