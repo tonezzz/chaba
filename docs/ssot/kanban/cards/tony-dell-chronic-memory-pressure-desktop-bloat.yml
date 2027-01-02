@@ -1,7 +1,7 @@
 id: tony-dell-chronic-memory-pressure-desktop-bloat
 title: tony-dell chronic memory pressure — swap 92%+ and PSI memory ~9% sustained under desktop+build load
-column: doing
-updated: 2027-01-02 07:08
+column: review
+updated: 2027-01-02 07:16
 brief: 'Found during OPS-3369 netdata-alert-flood investigation (2026-12-31): tony-dell is the only host with LIVE
   memory PSI (some avg60=4.5, avg300=8.7; full avg60=3.2). Swap 15.5G/16G (~95%) used, MemAvailable ~2.1G of 15.3G.
   Load ~20 sustained. Drivers: gradle/kotlin daemon building chaba-phone (141%+35% CPU), TWO antigravity IDE instances
@@ -20,7 +20,7 @@ spec: 'Decision card for Tony — options: (a) schedule/limit heavy builds off d
 ansible: 'na: uncategorized — triage on first touch'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1798792772
   touched_paths:
   - host:idc02
@@ -29,26 +29,13 @@ action:
   lane_source: fallback
   repo: chaba
   attempts: 2
-  result: 'start failed: devin-lane gate: fleet devin daily completed cap reached (~500m until ICT reset)'
+  result: 'exit=0 or-tony-options.md`. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20270102-070434-decision-card-for-tony-options/transcript.json
+    | devin-task-20270102-070434-decision-card-for-tony-options.service: Consumed 34.128s CPU time.'
   last_failure: 'start failed: devin-lane gate: fleet devin daily completed cap reached (~500m until ICT reset)'
   runner: idc02
   task_id: 20270102-070434-decision-card-for-tony-options
+  verified: true
 comms:
-- at: 2027-01-01 03:17
-  from: chaba
-  text: 'con01 defers: staggered release window (~110s left)'
-- at: 2027-01-01 03:18
-  from: chaba
-  text: 'tony-dell defers: staggered release window (~155s left)'
-- at: 2027-01-01 03:18
-  from: chaba
-  text: 'mn01 defers: staggered release window (~42s left)'
-- at: 2027-01-01 03:18
-  from: chaba
-  text: 'tony-omen defers: staggered release window (~158s left)'
-- at: 2027-01-01 03:19
-  from: chaba
-  text: 'mn01 defers: fleet devin daily completed cap reached (~1240m until ICT reset)'
 - at: 2027-01-01 03:20
   from: chaba
   text: 'con01 defers: fleet devin daily completed cap reached (~1239m until ICT reset)'
@@ -722,10 +709,25 @@ comms:
   text: 'DONE — decision pack delivered. Request tony-dell-memory-pressure-is-workload-bo-7cf1cf open with options
     (a) builds-to-omen, (b) hygiene policy, (c) zram-swap, (d) netdata-dell, (a+b) bundle [suggested], no-action.
     Report: docs/reports/2026-01-02-tony-dell-memory-pressure-options.md. No host changes — awaiting Tony pick.'
+- at: 2027-01-02 07:16
+  from: idc02
+  text: 'finished (ok): exit=0 or-tony-options.md`. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20270102-070434-decision-card-f'
+- at: 2027-01-02 07:16
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2027-01-02 07:16
+  from: chaba
+  text: pushed dispatch/20270102-070434-decision-card-for-tony-options to origin
+- at: 2027-01-02 07:16
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2027-01-02 07:16
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
 ref: OPS-3856
 claim:
   since: 2027-01-02 07:03
-  session: 20270102-070434-decision-card-for-tony-options
 requests:
 - id: tony-dell-memory-pressure-is-workload-bo-7cf1cf
   ask: 'tony-dell memory pressure is workload-bound (parent card OPS-3369, you answered close/no-action 12-31).
@@ -755,3 +757,4 @@ requests:
   - id: no-action
     label: No action — monitor only (echoes your 12-31 answer on the parent card)
   suggested: a-plus-b
+review_kind: verify
