@@ -1,0 +1,83 @@
+id: chaba-phone-revive-idle-gate-land
+title: 'chaba-phone: land orphaned revive idle-gate fix (29b8db4 on feat/debug-status-signals)'
+column: backlog
+updated: 2027-01-02 10:03
+brief: Orphan commit 29b8db4 on origin/feat/debug-status-signals was never merged to chaba-phone main — the status-signals
+  landing (6be6864/6ae16f1) took only the diagnostics commits. Branch is stale; fix is lost if branch is deleted.
+priority: medium
+spec_verified: '2026-01-02'
+ansible: 'na: local repo work in chaba-phone clone — no live infra touched'
+tags:
+- chaba-phone
+- release
+spec: 'Orphaned commit 29b8db4 "fix(revive): gate Termux focus-stealing paths on device idle state" sits on origin/feat/debug-status-signals@5225cd7
+  of github tonezzz/chaba-phone but was never merged to main.
+
+
+  Fix content: reviveTermux fired launcher/TermuxActivity intents unconditionally — every auto-revive (~30min while
+  Termux dead) and every revive/termux_up cmd popped TermuxActivity to the foreground during active use. The commit
+  mirrors phone-watchdog v3.5 INUSE_GATE: while the screen is interactive with keyguard dismissed only background-safe
+  attempts run (NoDisplay widget shortcut, TermuxService probe) and the result reports "fg-paths=deferred"; when
+  idle/asleep/locked the full path runs (FileReceiver poke both component spellings, launcher + TermuxActivity,
+  then HOME intent so launcher stays frontmost on unlock).
+
+
+  Task: verify the diff still applies to current origin/main (DeviceOps.kt has drifted — main reviveTermux ~line
+  275 is the unguarded 4-path version), then produce a patch/bundle handoff under docs/reports/ per the chaba-phone
+  foreign-repo dispatch pattern (see dispatch-outcome-20270101-002420-two-part-signal-upgrade-for-th.md and docs/reports/2027-01-01-chaba-phone-status-signals-597caff.patch).
+  Flag the handoff on this card for the OPS-3754 tony-dell release session to land. Do NOT run publish-apk.sh —
+  release ownership is consolidated to that session (focus-inbox 2026-12-31-175424).
+
+
+  Done-when: a git-am-able patch or bundle carrying the idle-gate onto current main exists in docs/reports/; card
+  comms note addresses the OPS-3754 owner; JVM suite + assembleDebug verified on the merged tree where a build host
+  exists (else mark build-verify pending honestly).'
+ref: OPS-4041
+comms:
+- at: 2027-01-02 10:03
+  from: tony
+  text: card captured via board-api
+- at: 2027-01-02 10:03
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is 2026-01-02 is >90d old — re-verify
+    the references and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2027-01-02 10:03
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2027-01-02 10:03
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:tony-dell);
+    aihub-bridge-auth-token-activation (host:tony-dell); aihub-eval-js-wedged-tab-auto-recovery-f-d762aa-spec-gap
+    (host:tony-dell); conformance-deploy-agy-cli-scope-gate (host:tony-dell) — auto-extracted hints, verify before
+    parallel dispatch'
+- at: 2027-01-02 10:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-status-signals'' (doing/running shares debug, deviceop,
+    diagnostic, version, while)'
+- at: 2027-01-02 10:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-termux-sshd-flap-recurrence'' (review/done shares cmd, pattern,
+    revive, termux, while)'
+- at: 2027-01-02 10:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/done shares diff, else, pending,
+    safe, stay, task)'
+- at: 2027-01-02 10:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-status-signals-spec-gap'' (backlog/queued shares 002420,
+    20270101, two, upgrade)'
+- at: 2027-01-02 10:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-signed-release-migration'' (backlog/queued shares apk,
+    debug, release)'
+- at: 2027-01-02 10:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''shadow-eval-prune-stale-worktrees'' (backlog/idle shares branch,
+    cmd, orphan)'
+- at: 2027-01-02 10:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gev-upstream-update-procedure'' (backlog/idle shares exist, main)'
+- at: 2027-01-02 10:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (review/done shares lost, merged)'
