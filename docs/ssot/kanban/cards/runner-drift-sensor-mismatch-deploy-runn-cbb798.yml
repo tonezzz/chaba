@@ -1,6 +1,6 @@
 id: runner-drift-sensor-mismatch-deploy-runn-cbb798
 title: 'runner-drift sensor mismatch: deploy-runner-tools --check clean while bootstrap audit reports violations'
-column: doing
+column: review
 updated: 2027-01-02 07:03
 priority: high
 tags:
@@ -24,7 +24,7 @@ action:
   - host:kk-mac
   - host:mn01
   - host:tony-dell
-  status: running
+  status: done
   queued_at: 1798787387
   lane: codemod
   lane_source: kw
@@ -33,6 +33,10 @@ action:
   task_id: 20270102-062701-bug-found-2026-01-01-iteration
   sweep:
     stale_running: 2027-01-02 07:03
+  result: 'exit=0 /.local/share/devin-dispatch/tasks/20270102-062701-bug-found-2026-01-01-iteration/transcript.json
+    | devin-task-20270102-062701-bug-found-2026-01-01-iteration.service: Consumed 14min 32.981s CPU time, 529.4M
+    memory peak, 0B memory swap peak.'
+  verified: true
 ansible: 'na: uncategorized — triage on first touch'
 comms:
 - at: 2027-01-01 14:09
@@ -613,7 +617,18 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20270102-062701-bug-found-2026-01-01-iteration no longer active on idc02 but card
     still says running — sweeping its branch'
+- at: 2027-01-02 07:03
+  from: idc02
+  text: 'finished (ok): exit=0 /.local/share/devin-dispatch/tasks/20270102-062701-bug-found-2026-01-01-iteration/transcript.json
+    | devin-task-20'
+- at: 2027-01-02 07:03
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2027-01-02 07:03
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20270102-062701-bug-found-2026-01-01-iteration,
+    branch dispatch/20270102-062701-bug-found-2026-01-01-iteration'
 ref: OPS-3957
 claim:
   since: 2027-01-02 06:26
-  session: 20270102-062701-bug-found-2026-01-01-iteration
+review_kind: verify
