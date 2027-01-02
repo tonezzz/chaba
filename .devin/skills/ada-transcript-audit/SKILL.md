@@ -25,8 +25,10 @@ If the user names a specific session or time range, use that instead.
 ### 2. List every transcript in the window
 
 ```bash
-ssh idc01 'ls -lt --time-style=+%F\ %T ~/.local/share/ada/transcripts/2026-*.md | head -20'
+ssh idc03 'ls -lt --time-style=+%F\ %T ~/.local/share/ada/transcripts/20[0-9][0-9]-*.md | head -20'
 ```
+
+(The live ada-ha-tony unit runs on idc03 post-migration; idc01 keeps only the archive. The `20[0-9][0-9]-` prefix is year-agnostic — never hardcode the year, it blinds the audit every Jan 1.)
 
 Pick all files with mtime > marker. If ambiguous which one the user means (e.g. they just ran a tour), grep for topic keywords to identify the right session — but still audit all files in the window, not just the matching one.
 
@@ -41,7 +43,7 @@ Do not skim. For every user→Ada turn, note:
 ### 4. Pull every tool call for those sessions
 
 ```bash
-ssh idc01 'journalctl --user -u ada-ha-tony --since "<window_start>" --no-pager |
+ssh idc03 'journalctl --user -u ada-ha-tony --since "<window_start>" --no-pager |
   grep "session=<id>" | grep -E "function_call (received|result)"'
 ```
 

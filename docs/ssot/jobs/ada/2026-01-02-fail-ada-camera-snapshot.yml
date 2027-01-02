@@ -1,0 +1,58 @@
+title: 'fail:ada_camera_snapshot — VMS archive fallout (correct-by-design) + audit year-rollover bug'
+subtitle: 5 fails on 2027-01-01 were honest "service unreachable" results after Tony archived xmeye-vms/vms-snap on mn01; session-audit itself had gone transcript-blind on the year rollover — fixed
+icon: 🔬
+context:
+  trigger: "kanban audit-fail-ada-camera-snapshot: fail:ada_camera_snapshot 5x on 2027-01-01, 'camera snapshot failed: camera snapshot service unreachable'"
+  units: "ada-ha-tony (idc03), vms-snap.service + xmeye-vms.service (mn01, archived), session-audit.py transcript fetch"
+
+finding:
+  evidence_calls: "session 5b49c8c49e (chaba-phone, Tony testing) — 5 ada_camera_snapshot calls 2027-01-01 18:11–18:28 +07 (=11:11–11:28 UTC): {source:'vms',camera:'guard'}, {camera:'guard'}, {camera:'1'}, {camera:'1',source:'vms'}, {camera:'living_room'} — every result {'error':'camera snapshot failed: camera snapshot service unreachable','ok':False} in ~4s."
+  evidence_archive: "card mn01-xmeye-vms-archived-2027-01-01 (OPS-3926): Tony stopped+disabled xmeye-vms.service and vms-snap.service on mn01 ~10:36 +07 same day to offload 700M RSS + ~38% CPU (VMS.exe under Wine). Verified live on mn01 2027-01-02: both units inactive/disabled, :8377/health connection refused."
+  evidence_tool_path: "ada-voice backend/vms_camera.py snapshot(): httpx to ADA_VMS_SNAP_URL (mn01:8377) — connection refused -> RuntimeError('camera snapshot service unreachable'). realtime_provider._camera_snapshot except-Exception branch then tries vms_camera.stale_snapshot() (camwall last-good manifests on tony-dell) — 'guard'/'1'/'living_room' match no cam slug (nearest real name is 'guard-view'), so the honest ok:false error is returned. Ada relayed it correctly ('ภาพจากกล้อง...ดึงไม่ได้')."
+  evidence_args: "args were reasonable per schema — 'guard' is a literal example in VMS_INSTRUCTIONS and 'guard view' in the declaration's view description; the model followed the docs."
+  audit_blindness: "audit/session-2027-01-01 reported sessions:0 findings:5 — every finding tagged '(no transcript in window)'. Root cause: fetch_transcripts ran find -name '2026-*.md'; all 2027 transcripts are named 2027-*.md. Transcript 2027-01-01-5b49c8c49e.md existed with mtime inside the window. Same hardcoded glob in .devin/skills/ada-transcript-audit/SKILL.md (which also still pointed at archive-host idc01)."
+
+verdict:
+  class: "correct-by-design friction (signature) + tool bug (audit pipeline)"
+  detail: >
+    The fail signature is TRUE signal, not a defect: property-cam asks
+    cannot be served while the VMS stack is intentionally archived, and
+    the tool's honest 'service unreachable' + stale-frame fallback behaved
+    exactly as designed. No tool bug, no schema-description issue, no
+    display-side problem. The audit pipeline DID have a real bug — the
+    year-hardcoded transcript glob blinded it to every 2027 session,
+    which is why the report looked orphaned ('no transcript in window').
+
+fix:
+  where: "scripts/ada/session-audit.py + .devin/skills/ada-transcript-audit/SKILL.md (this worktree)"
+  changes:
+    - "session-audit.py fetch_transcripts: find -name '2026-*.md' -> '20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*.md' (year-agnostic, same YYYY-MM-DD-<sid>.md contract); docstring updated"
+    - "SKILL.md: same year-agnostic glob; host idc01 -> idc03 (live ada-ha-tony unit post-migration; idc01 keeps only the archive) in both the ls and journalctl snippets"
+    - "verified: --selftest PASS; live find on idc03 returns the ten 2027-01-01 transcripts incl. 5b49c8c49e"
+  not_done: >
+    Deploy: the audit runs from a self-contained install at
+    ~/.local/share/session-audit/ on tony-dell — goes live on the next
+    install-session-audit.sh run (dispatch scope: no deploy). Until then
+    the daily audit stays transcript-blind for 2027.
+    Recurrence: fail:ada_camera_snapshot will keep firing while VMS stays
+    archived and property-cam asks arrive — that is honest signal, not
+    noise; it stops when Tony restores the stack (mn01-xmeye-vms-archived
+    card has the restore command) or stops asking for property cams.
+
+followups:
+  - "ada-voice resilience gap (filed as kanban card): on vms-snap unreachable/timeout, _camera_snapshot only tries the go2rtc/_cctv_grab fallback on LookupError (404 channel-miss) — never on service-down. While VMS is archived, home-cam asks ('coffee corner', 'c201', 'c100') fail even though go2rtc on tony-dell is alive. Fix shape: in the generic except, try _cctv_grab ONLY when the channel resolves in _CCTV_CAMS/_YT_CAMS (a blind call would hang ~150s on the dead shim via _vms_publish's 75s timeouts), else keep the stale_snapshot path."
+  - "optional: stale_snapshot slug match is exact — 'guard' misses 'guard-view'. A difflib close-match like the 404 path's would let near-miss names still get the stale frame."
+
+evidence:
+  - cmd: "ssh idc03 journalctl --user -u ada-ha-tony --since '2026-12-31 20:00' | grep 5b49c8c49e | grep ada_camera_snapshot"
+    observed: "5 received/result pairs 18:11:46-18:28:58 +07, all result={'error':'camera snapshot failed: camera snapshot service unreachable','ok':False}"
+  - cmd: "ssh mn01 systemctl --user is-active xmeye-vms.service vms-snap.service; curl :8377/health"
+    observed: "inactive/inactive/disabled; :8377 connection refused — archive confirmed live"
+  - cmd: "cat idc03:~/.local/share/ada/transcripts/2027-01-01-5b49c8c49e.md"
+    observed: "Tony (chaba-phone) session: memory/gold checks then camera ask at [11:12:00]; Ada honestly reported the frame could not be pulled"
+  - cmd: "curl mddb ada-ha-scenario-reports audit/session-2027-01-01"
+    observed: "sessions:0 findings:5(fail) surfaced fail:ada_camera_snapshot 5x 1d -> card"
+  - cmd: "python3 scripts/ada/session-audit.py --selftest"
+    observed: "PASS — kinds unchanged (teardown:1, no_result:1 retained)"
+  - cmd: "ssh idc03 find ~/.local/share/ada/transcripts -name '20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]-*.md' -newermt @1767137400"
+    observed: "returns 2027-01-01-*.md x10 incl. 5b49c8c49e — pattern verified against the live dir"
