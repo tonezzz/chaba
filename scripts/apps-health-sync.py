@@ -55,10 +55,33 @@ def main():
         "services": services,
     }
 
-    OUT_YML.parent.mkdir(parents=True, exist_ok=True)
-    with open(OUT_YML, "w") as f:
+def _checkout_role(root: Path) -> str:
+    try:
+        r = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--git-common-dir"],
+            capture_output=True, text=True, timeout=5,
+        )
+        if r.returncode == 0 and r.stdout.strip():
+            gdir = Path(r.stdout.strip())
+            if not gdir.is_absolute():
+                gdir = (root / gdir).resolve()
+            rf = gdir / "chaba-role"
+            if rf.exists():
+                return rf.read_text().strip()
+    except Exception:
+        pass
+    return ""
+
+
+    out_yml = (
+        REPO / "reports" / "ssot.health.home.apps.yml"
+        if _checkout_role(REPO) in ("exec", "readonly", "job")
+        else OUT_YML
+    )
+    out_yml.parent.mkdir(parents=True, exist_ok=True)
+    with open(out_yml, "w") as f:
         yaml.safe_dump(out, f, sort_keys=False, allow_unicode=True)
-    print(f"Wrote {len(services)} app health checks to {OUT_YML}")
+    print(f"Wrote {len(services)} app health checks to {out_yml}")
 
     if not args.generate_only:
         # Known Caddy file_server SSH aliases. Add new app hosts here as they

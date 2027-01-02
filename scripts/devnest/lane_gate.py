@@ -1239,6 +1239,24 @@ def review(stage_state: dict = None, recs: list = None) -> dict:
             "resolved_single_card_holds": resolved_single_card_holds}
 
 
+def _checkout_role(root: Path) -> str:
+    try:
+        r = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--git-common-dir"],
+            capture_output=True, text=True, timeout=5,
+        )
+        if r.returncode == 0 and r.stdout.strip():
+            gdir = Path(r.stdout.strip())
+            if not gdir.is_absolute():
+                gdir = (root / gdir).resolve()
+            rf = gdir / "chaba-role"
+            if rf.exists():
+                return rf.read_text().strip()
+    except Exception:
+        pass
+    return ""
+
+
 def cmd_review(args):
     st = load_stage()
     r = review(st)
@@ -1246,9 +1264,14 @@ def cmd_review(args):
     st.setdefault("reviews", []).append(
         {"at": r["at"], "stage": r["stage"], "decision": r["decision"]})
     save_stage(st)
-    REPORTS.mkdir(parents=True, exist_ok=True)
+    reports_dir = (
+        REPO / "reports"
+        if _checkout_role(REPO) in ("exec", "readonly", "job")
+        else REPORTS
+    )
+    reports_dir.mkdir(parents=True, exist_ok=True)
     day = datetime.now().strftime("%Y-%m-%d")
-    (REPORTS / f"{day}-promotion-review.json").write_text(
+    (reports_dir / f"{day}-promotion-review.json").write_text(
         json.dumps(r, indent=1))
     md = [f"# OpenCode lane promotion review — {day}", "",
           f"stage: **{r['stage']}**  decision: **{r['decision'].upper()}**",
@@ -1277,7 +1300,7 @@ def cmd_review(args):
             for p, b in sorted(r["by_profile"].items())]
     if r["gate"]:
         md += ["", f"gate note: {r['gate']['note']}"]
-    (REPORTS / f"{day}-promotion-review.md").write_text("\n".join(md))
+    (reports_dir / f"{day}-promotion-review.md").write_text("\n".join(md))
     print(json.dumps({k: r[k] for k in ("stage", "decision",
                                         "promote_to", "rollback_to",
                                         "reasons")}, indent=1))

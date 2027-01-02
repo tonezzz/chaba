@@ -932,11 +932,30 @@ def render_md(sb: dict) -> str:
     return "\n".join(L)
 
 
+def _checkout_role(root: Path) -> str:
+    import subprocess
+    try:
+        r = subprocess.run(
+            ["git", "-C", str(root), "rev-parse", "--git-common-dir"],
+            capture_output=True, text=True, timeout=5,
+        )
+        if r.returncode == 0 and r.stdout.strip():
+            gdir = Path(r.stdout.strip())
+            if not gdir.is_absolute():
+                gdir = (root / gdir).resolve()
+            rf = gdir / "chaba-role"
+            if rf.exists():
+                return rf.read_text().strip()
+    except Exception:
+        pass
+    return ""
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--date", default=None,
                     help="report date tag (default: today, local)")
-    ap.add_argument("--out-dir", default=str(REPORTS))
+    ap.add_argument("--out-dir", default=None)
     ap.add_argument("--set-dir", default=str(PAPER_DIRS["set-eval"]))
     ap.add_argument("--gold-dir", default=str(PAPER_DIRS["gold-eval"]))
     ap.add_argument("--no-gold", action="store_true",
@@ -950,7 +969,12 @@ def main() -> int:
                           not args.no_gold)
     sb["date"] = tag
 
-    out_dir = Path(args.out_dir)
+    if args.out_dir is not None:
+        out_dir = Path(args.out_dir)
+    elif _checkout_role(REPO) in ("exec", "readonly", "job"):
+        out_dir = REPO / "reports"
+    else:
+        out_dir = REPORTS
     out_dir.mkdir(parents=True, exist_ok=True)
     js_path = out_dir / f"vi-scoreboard-{tag}.json"
     md_path = out_dir / f"vi-scoreboard-{tag}.md"
