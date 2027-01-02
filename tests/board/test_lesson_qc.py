@@ -172,6 +172,33 @@ class LessonQcTest(unittest.TestCase):
             self.assertEqual(st2["corpus"]["total_lines"],
                              st["corpus"]["total_lines"])
 
+    def test_exec_role_writes_to_reports_dir(self):
+        import subprocess
+        with tempfile.TemporaryDirectory() as td:
+            base = Path(td)
+            subprocess.run(["git", "init", "-q", str(base)], check=True)
+            (base / ".git" / "chaba-role").write_text("exec\n")
+            (base / "docs/ssot/jobs/kanban").mkdir(parents=True)
+            (base / "reports").mkdir()
+            state = base / "state.json"
+            old = sys.argv
+            try:
+                sys.argv = [
+                    "lesson_qc.py",
+                    "--root", str(base),
+                    "--state", str(state),
+                    "--date", "2027-01-02",
+                    "--no-ops-event",
+                ]
+                self.assertEqual(self.mod.main(), 0)
+            finally:
+                sys.argv = old
+            self.assertFalse(
+                (base / "docs/ssot/jobs/kanban/2027-01-02-lesson-qc.yml").exists()
+            )
+            self.assertTrue((base / "reports/lesson-qc-2027-01-02.yml").exists())
+            self.assertTrue((base / "reports/lesson-qc-2027-01-02.md").exists())
+
 
 if __name__ == "__main__":
     unittest.main()
