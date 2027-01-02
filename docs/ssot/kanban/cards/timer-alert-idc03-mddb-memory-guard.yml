@@ -1,0 +1,25 @@
+id: timer-alert-idc03-mddb-memory-guard
+title: Timer mddb-memory-guard on idc03 unarmed — no next elapse
+column: backlog
+updated: 2027-01-02 10:14
+priority: high
+auto_done_when:
+- job_green:mddb-memory-guard@idc03
+autonomy: t2
+tags:
+- timer-alert
+- auto
+- by:timer-sentinel
+note: '`mddb-memory-guard.timer` on `idc03` is enabled+active but has NO next elapse on either clock (active-elapsed
+  / Trigger:n/a) — last trigger 01-02 09:59. Fix: `systemctl --user restart mddb-memory-guard.timer` on the host
+  (jobs-units-converge re-arms these on its next apply). See CMS `timer-timeline-idc03`.'
+ref: MEM-4043
+comms:
+- at: 2027-01-02 10:14
+  from: devin
+  text: card captured via board-api
+- at: 2027-01-02 10:14
+  from: chaba
+  text: 'NOTE: possible file/host overlap with active card(s): ada-memory-merge-proposals-cms-publish-hardening
+    (host:idc03); ada-voice-chaba-mode-session-summary-wri-1c17d7 (host:idc03); chaba-vault-git-sync-strategy (host:idc03);
+    conformance-deploy-agy-cli-scope-gate (host:idc03) — auto-extracted hints, verify before parallel dispatch'
