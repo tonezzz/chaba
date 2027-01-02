@@ -1,7 +1,7 @@
 id: iteration-sublime-scheduler
 title: Iteration sub-line scheduler — per-tick vs between-iteration phases with cadence gating
 column: doing
-updated: 2027-01-02 10:26
+updated: 2027-01-02 10:47
 priority: medium
 tags:
 - iteration
@@ -603,6 +603,13 @@ comms:
   text: 'dispatch 20270102-102138: verified PR #697 mechanic is merged; found 3 spec gaps vs agreed design — DECIDE
     gated on last_proposed not emit_run last_run, COLLECT never reads job-runs ledger, iteration_retro has no per-sub-line
     stats. Implementing jobs:-mapped emit_run gating + inbox signals + retro stats now.'
+- at: 2027-01-02 10:47
+  from: devin
+  text: 'DONE — sub-line scheduler spec completed on dispatch/20270102-102138 (commit 19f78965a57, not pushed).
+    Beyond the #697 skeleton: sub_lines objects gained jobs: -> emit_run producer ids (all 3 real sub-lines declared,
+    verified in ssot.jobs.yml); COLLECT reads the job-runs MDDB ledger for last_run (30d window, job-scoped); DECIDE
+    gates would-run-subline on now-last_run>=cadence with proposal-cadence fallback when no jobs:/ledger down; proposals
+    carry carried-streak + focus-inbox signal matches; ev'
 ref: OPS-3936
 claim:
   since: 2027-01-02 10:20
