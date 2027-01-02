@@ -3456,6 +3456,20 @@ jobs:
   note: 'OPS-3935 — between-iteration sub-line intake-services/hygiene/
     session-hygiene-audit (cadence daily). Catches sessions that never
     run finish-and-close; silent when clean.'
+- id: session-hygiene-audit
+  name: Session-close litter audit (stashes, conflict artifacts, worktrees, stale checkouts -> inbox on anomaly)
+  host: macbook
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 05:10:00'
+  persistent: true
+  exec: 'python3 %h/CascadeProjects/chaba/scripts/ops/session-hygiene-audit.py'
+  note: 'OPS-3935 + card session-close-hygiene-audit-job — kk_macbook in
+    the 2027-01-01 weak-point audit = this host (kk-macbook tailnet name
+    is dead; live host key is macbook, hostname tony-macbook, Ubuntu
+    26.04 systemd user runtime). Completes the session-capable census
+    (findings-sync hosts). macbook is often offline — persistent:true
+    catches up on wake; misses are acceptable for a hygiene sweep.'
 - id: fleet-restic-backup
   name: Daily fleet restic backup to tony-dell sdb (rebuild set)
   host: idc02
