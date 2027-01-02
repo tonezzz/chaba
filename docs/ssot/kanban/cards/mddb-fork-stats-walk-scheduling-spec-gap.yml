@@ -1,7 +1,7 @@
 id: mddb-fork-stats-walk-scheduling-spec-gap
 title: 'mddb-fork-stats-walk-scheduling: spec-gap remainder (1 item(s))'
 column: doing
-updated: 2027-01-02 16:36
+updated: 2027-01-02 18:02
 brief: 'Auto-carded by merge-sweep: dispatch 20270101-235723-goal-make-the-whole-database-s covered only part of
   mddb-fork-stats-walk-scheduling''s spec — these items were declared not-done/partial in its outcome doc.'
 ansible: 'na: mddb-fork behavior change; rollout/deploy handled separately'
@@ -420,6 +420,13 @@ comms:
     — the exact gap this card covers. Plan: land commit on tony-dell canonical mddb-fork (bundle, git-push blocked
     in dispatch), build localhost/mddb:2.19.17-statsched on tony-dell per vectorskip precedent, ship to idc03, repin
     quadlet + MDDB_STATS_WARMUP_S/WINDOW, rest'
+- at: 2027-01-02 18:02
+  from: devin
+  text: 'DONE — deploy executed + verified live on idc03. Fork commit 9adf97ee landed on tony-dell canonical mddb-fork
+    branch feat/stats-walk-scheduling (git-bundle; push guard-blocked — github push is a noted follow-up). Built
+    localhost/mddb:2.19.17-statsched on tony-dell, loaded on idc03, mddb-cms quadlet repinned (live+canonical) with
+    MDDB_STATS_WARMUP_S=900 + MDDB_STATS_WINDOW=02:00-05:00. Two restarts: #1 temp window 17:30-18:30 proved warmup
+    suppression (~52min journal silence under /v1/stats deman'
 ref: OPS-4004
 claim:
   since: 2027-01-02 16:28
