@@ -1,0 +1,40 @@
+{
+ "id": "set-news-sentiment-drift",
+ "name": "SET News-Sentiment Extremes (GDELT daily -> SET drift/reversal)",
+ "wave": 3,
+ "status": "reject",
+ "status_reason": "Scored 2027-01-02 (card set-news-sentiment-drift / OPS-3814, trading-gods-assessment-2026-12-31): 21 variants across drift/reversal x long-flat/long-short x SET index + SET50-PIT-EW basket, all negative net of 0.15%/side. Drift direction strongly anti-predictive (net -27% to -44%); reversal has real gross contrarian edge (+29% gross on rev-ls@set) but costs consume it entirely. Reject \u2014 consistent with OPS-2290/OPS-2456 NULL findings at book level.",
+ "registered": "2027-01-02",
+ "asset_class": "thai-equities",
+ "primary_horizon": "H1-day-to-H1-week",
+ "edge_hypothesis": "Extreme daily GDELT SET news sentiment predicts short-horizon drift or reversal on the SET index and liquid SET50 names \u2014 contrarian reading: extreme bullish news marks local tops, extreme bearish news marks local bottoms.",
+ "universe": {
+  "primary": "SET index (set.csv/set50.csv/set100.csv close) + SET50-PIT-EW basket (set_constituents_pit.csv membership, tr_close returns, 50M THB/day liquidity gate)",
+  "signal": "news_sentiment_set_hist.csv GDELT daily score [-1,+1], n_headlines==0 masked, ffill+shift(1) T+1 guard",
+  "execution_caveat": "Index legs are price-index (no TR series); basket leg is TR but long/flat only (LS needs SBL borrow model); basket liquidity gate warms up ~126td into the window (conservative, hits benchmark equally)."
+ },
+ "exact_rules": {
+  "definition_hash": "e1620922a6390dcb",
+  "floor": 0.1,
+  "arms": "drift-lf/drift-ls/rev-lf/rev-ls (see scorecard evidence.sensitivities for all 21 scored cells)",
+  "scored_grid": "12 index cells + 2 basket cells + 7 sensitivity cells (next-open x4, floor {0.05,0.20} x2, cost-x2 x1) = 21 new variants",
+  "eval_script": "experiments/trading-strategy-eval/set_news_sentiment_eval.py"
+ },
+ "evidence": {
+  "scorecard": "docs/reports/trading-strategy-eval/set-news-sentiment-drift-2027-01-02/scorecard.json",
+  "results": "docs/reports/trading-strategy-eval/set-news-sentiment-drift-2027-01-02/results.json",
+  "ledgers": "docs/reports/trading-strategy-eval/set-news-sentiment-drift-2027-01-02/ledgers/",
+  "report": "docs/reports/trading-strategy-eval/set-news-sentiment-drift-2027-01-02.md",
+  "window": "2021-01-05 -> 2026-12-17 (5.95y, 1440 covered decision days)",
+  "finding": "canonical rev-ls@set: -3.53% total / Sharpe -0.098 / maxDD -16.0% vs buy-hold -4.44%; gross +29.2% fully consumed by 29.3% cost drag. All 14 canonical cells negative; best sensitivity (floor 0.20) +2.39%/Sharpe 0.22 fails MTC with OOS decay."
+ },
+ "multiple_testing": {
+  "scored_variants": 21,
+  "note": "cumulative_scored_variants += 21 for the registry-sync path; DSR moot \u2014 verdict is reject at screen level."
+ },
+ "execution_notes": [
+  "Verdict fields go through registry-sync/milestone path \u2014 this block is the proposed entry, strategy-registry.json NOT edited directly (card constraint).",
+  "Construct seam: GDELT hist scorer != live news_sentiment_set lexicon/llm scorer; live-construct retest = forward accumulation per OPS-2456.",
+  "If a future cheaper execution venue (basket-level netting, lower venue cost) is scored, the gross reversal edge (+29%/6y on index, cost-bound) is the documented headroom \u2014 re-entry would need a new card with a different cost model, not a parameter tweak."
+ ]
+}
