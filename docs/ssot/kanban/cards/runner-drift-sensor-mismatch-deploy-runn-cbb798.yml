@@ -1,7 +1,7 @@
 id: runner-drift-sensor-mismatch-deploy-runn-cbb798
 title: 'runner-drift sensor mismatch: deploy-runner-tools --check clean while bootstrap audit reports violations'
 column: doing
-updated: 2027-01-02 06:38
+updated: 2027-01-02 07:00
 priority: high
 tags:
 - iteration
@@ -593,6 +593,13 @@ comms:
     pins plus local-bin deploys + clone-stale classes no mapped playbook checks. Fix = (a) canonical origin/master
     staging in the converge playbooks + (b) policy rows mapping runner-auto findings to local-bin-repo-converge
     + fleet-repo-sync (with a real --check drift dete
+- at: 2027-01-02 07:00
+  from: devin
+  text: 'implementation complete on dispatch branch: stage-canonical-tooling.py stages manifest+sources at origin/master
+    (the audit reference) for deploy-runner-tools + local-bin-repo-converge; fleet-repo-sync gains real --check
+    detectors (stat sha256 pin drift + slurp/ref rev-list staleness — command/shell skip under --check on ansible-core>=2.19);
+    dispatch_iteration now checks EVERY matching policy row per runner-auto finding with per-row apply gating; SSOT
+    rows added (local-bin apply armed, fleet-repo'
 ref: OPS-3957
 claim:
   since: 2027-01-02 06:26
