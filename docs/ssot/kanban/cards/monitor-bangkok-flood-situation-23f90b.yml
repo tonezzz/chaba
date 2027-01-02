@@ -1,7 +1,7 @@
 id: monitor-bangkok-flood-situation-23f90b
 title: Monitor Bangkok flood situation
-column: backlog
-updated: 2027-01-02 05:47
+column: doing
+updated: 2027-01-02 11:14
 verify: Check for new BMA flood alerts or traffic advisories and update flood-report if needed.
 ref: OPS-2557
 comms:
@@ -331,6 +331,9 @@ comms:
 - at: 2027-01-02 05:47
   from: chaba
   text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2027-01-02 11:14
+  from: tony-dell
+  text: claimed
 requests:
 - id: the-card-monitor-bangkok-flood-83dc4e
   ask: The card 'Monitor Bangkok flood situation' lacks any specified implementation details, data sources, notification
@@ -352,10 +355,13 @@ ansible: 'na: monitoring script + systemd job; implement via ssot.jobs.yml/ansib
 spec_verified: '2026-12-29'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1798718947
   target_host: tony-dell
   lane: devin
   lane_source: jevos
-claim: {}
-awaiting_action: true
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2027-01-02 11:14
