@@ -1,6 +1,6 @@
 # Authelia forward-auth SSO — pilot runbook (tony-dell)
 
-Card: `authelia-totp-sso-pilot` (2026-12-05). Status: **pilot live** —
+Card: `authelia-totp-sso-pilot` (2027-01-02). Status: **pilot live** —
 one gated route, one user, no fleet rollout.
 
 ## What is deployed
@@ -24,7 +24,7 @@ one gated route, one user, no fleet rollout.
   `forward_auth 127.0.0.1:9091` → static page
   `stacks/web/public/apps/authelia-pilot/index.html`.
 
-## Verified flow (2026-12-05, curl evidence in card comms)
+## Verified flow (2027-01-02, curl evidence in card comms)
 
 1. Unauthenticated `GET /apps/authelia-pilot/` → **302** to
    `https://tony-dell.taila0626a.ts.net:8446/?rd=...&rm=GET`.

@@ -7,7 +7,7 @@ source: auto-kb
 
 # Chrome ≥150 os_crypt on Linux — portal backend fails on XFCE/CRD, cookies die on restart
 
-Verified 2026-12-06 on tony-macbook (Chrome 158.0.8127.88, XFCE via
+Verified 2027-01-02 (re-verified; `playlive-hosts.yml` inventory changes do not affect keyring behavior) on tony-macbook (Chrome 158.0.8127.88, XFCE via
 Chrome Remote Desktop, systemd --user session).
 
 ## Root cause

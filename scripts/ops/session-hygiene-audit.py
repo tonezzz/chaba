@@ -78,7 +78,7 @@ BEHIND_MAX = int(os.environ.get("BEHIND_MAX", "50"))
 UNTRACKED_MAX = int(os.environ.get("UNTRACKED_MAX", "25"))
 GC_RETAIN_DAYS = int(os.environ.get("GC_RETAIN_DAYS", "7"))
 SESSION_LOOKBACK_DAYS = int(os.environ.get("SESSION_LOOKBACK_DAYS", "30"))
-DOC_SCAN_MAX = int(os.environ.get("DOC_SCAN_MAX", "40"))
+DOC_SCAN_MAX = int(os.environ.get("DOC_SCAN_MAX", "20"))
 DOC_MAX_REFS = int(os.environ.get("DOC_MAX_REFS", "30"))
 SSHD_LEFTOVER_HOURS = int(os.environ.get("SSHD_LEFTOVER_HOURS", "48"))
 TMUX_LEFTOVER_HOURS = int(os.environ.get("TMUX_LEFTOVER_HOURS", "72"))
@@ -414,7 +414,7 @@ PATH_RE = re.compile(
     r"[A-Za-z0-9_./-]+\.(?:py|sh|yml|yaml|md|service|timer|json|toml|"
     r"cfg|ini|mjs|ts|js))`")
 DOC_ROOTS = ("docs/kb", "docs/bench")
-DOC_LOOKBACK_DAYS = int(os.environ.get("DOC_LOOKBACK_DAYS", "21"))
+DOC_LOOKBACK_DAYS = int(os.environ.get("DOC_LOOKBACK_DAYS", "14"))
 
 
 def _base_ref() -> str:

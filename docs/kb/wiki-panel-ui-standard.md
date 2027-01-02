@@ -3,7 +3,7 @@ title: Wiki docs panel UI standard (native MediaWiki)
 description: Standard for structuring Education, Infrastructure and Reports wiki pages as native MediaWiki panels with Mermaid, Cargo and the Panel template.
 tags: [wiki, mediawiki, ui-standard, panels, education]
 created: 2026-11-24
-updated: 2026-12-19
+updated: 2027-01-02
 category: operations
 related: [board-api-write-door.md, app-ssot-standards-content.md, ssot.docs-map.yml, ssot.mediawiki-news.yml]
 search_keywords: [panel, mermaid, cargo, template panel, wikitext, education hierarchy, wiki page door]

@@ -11,7 +11,7 @@
 > `idc02:~/backups/mddb-embed-11028-retired-20261220/`).
 
 Date: 2026-11-19 · impl: ada-voice `backend/bge_memory_shadow.py` ·
-validation: `scripts/bge-shadow-validate.py`, `tests/test_bge_memory_shadow.py`
+validation: `tests/test_bge_memory_shadow.py` (retired: `bge-shadow-validate.py`, `bge-shadow-probe.py`)
 
 ## What it is
 
@@ -120,10 +120,10 @@ deadline once → `status=empty dense_ms≈timeout`. Warm runs are
 # Full 10-scenario live matrix (idc02 staging; read-only):
 cd ~/CascadeProjects/ada-voice
 set -a; source ~/.config/secrets/ada-lab.env; set +a
-PYTHONPATH=. .venv/bin/python scripts/bge-shadow-validate.py   # expect 10/10 PASS
+PYTHONPATH=. .venv/bin/python bge-shadow-validate.py   # (retired) expect 10/10 PASS
 
 # Single live sample:
-PYTHONPATH=. .venv/bin/python scripts/bge-shadow-probe.py      # expect status=ok
+PYTHONPATH=. .venv/bin/python bge-shadow-probe.py      # (retired) expect status=ok
 
 # Unit tests (12):
 .venv/bin/python -m pytest tests/test_bge_memory_shadow.py -x -q
@@ -136,7 +136,7 @@ PYTHONPATH=. .venv/bin/python scripts/bge-shadow-probe.py      # expect status=o
   from ~4–6.6 s to ~130 ms).
 - Validation branch (local on idc02, unpushed):
   `dispatch/20261119-130636-bge-shadow-validation` commit `c802286`
-  (+8 unit tests, `scripts/bge-shadow-validate.py`).
+  (+8 unit tests, retired `bge-shadow-validate.py`).
 - Evidence: `docs/ssot/jobs/ada/2026-11-19-bge-shadow-validation.yml`
   (chaba repo).
 - Card: `ada-bge-memory-search-shadow` (ADA-1299).
