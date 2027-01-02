@@ -11,8 +11,8 @@
 #   iteration-shadow-timer (dead-man)     -> enable --now timer
 #
 # Apply gate: board_pipeline_apply=true (default false = detect-only,
-# same contract as jobs_units_apply). Optional -e card_id=<id> rides the
-# ansible-run ledger like every gated apply.
+# same contract as jobs_units_apply). Gated apply requires -e card_id=<id>
+# (or card_ref / board_pipeline_card_id) to ride the ansible-run ledger.
 #
 # Usage (via scripts/ansible-run.sh):
 #   scripts/ansible-run.sh playbooks/board-pipeline-converge.yml --check --diff
@@ -28,6 +28,22 @@
     statics_max_age_s: 1800
     served_checkout: "/home/{{ ansible_user }}/CascadeProjects/chaba-tony-dell"
     board_pipeline_apply: false
+    board_pipeline_card_id: ""
+
+  pre_tasks:
+    - name: Require card traceability for a gated apply run
+      ansible.builtin.assert:
+        that:
+          - (board_pipeline_card_id | default('') | length > 0) or card_id is defined or card_ref is defined
+        fail_msg: >-
+          Gated apply (-e board_pipeline_apply=true) requires
+          traceability: re-run with -e card_id=<card>, -e card_ref=<ref>, or
+          -e board_pipeline_card_id=<card> (ssot.ansible-change-procedure
+          gated_apply var contract).
+      when:
+        - board_pipeline_apply | bool
+        - not ansible_check_mode
+      tags: [always]
 
   tasks:
     - name: Probe local surfaces (services, timers, statics)
